@@ -46,8 +46,16 @@ export function useCollection<T extends { id: string }>(
   return { list, create, update, remove };
 }
 
-// Active platform names, for the platform dropdowns.
-export function usePlatformNames(): string[] {
+// Platforms as records reference them (by id). `options` feeds the platform
+// dropdowns: the active ones, plus the one already selected so editing a record
+// whose platform was deactivated still shows it. `name` resolves an id for
+// display, inactive platforms included.
+export function usePlatforms() {
   const { list } = useCollection<PlatformRecord>("platforms", { sort: "name" });
-  return (list.data ?? []).filter((p) => p.active !== false).map((p) => p.name);
+  const all = list.data ?? [];
+  const names = new Map(all.map((p) => [p.id, p.name]));
+  return {
+    options: (selected?: string) => all.filter((p) => p.active !== false || p.id === selected),
+    name: (id?: string) => (id ? (names.get(id) ?? "") : ""),
+  };
 }

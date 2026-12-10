@@ -8,7 +8,7 @@
     {
       "id": "smpclient000001",
       "name": "Acme Corp",
-      "default_platform": "Deel",
+      "default_platform": "smpplatform0001",
       "monthly_amount": 6500,
       "billing_type": "monthly",
       "pay_frequency": "monthly",
@@ -17,7 +17,7 @@
     {
       "id": "smpclient000002",
       "name": "Globex Labs",
-      "default_platform": "Wise",
+      "default_platform": "smpplatform0002",
       "monthly_amount": 45,
       "billing_type": "hourly",
       "pay_frequency": "weekly",
@@ -26,7 +26,7 @@
     {
       "id": "smpclient000003",
       "name": "Initech (encerrado)",
-      "default_platform": "Husky",
+      "default_platform": "smpplatform0003",
       "monthly_amount": 3000,
       "billing_type": "monthly",
       "pay_frequency": "monthly",
@@ -34,20 +34,20 @@
     }
   ],
   "remittances": [
-    { "id": "smpremittanc001", "client": "smpclient000001", "platform": "Deel", "amount_usd": 6500, "pay_day": "2026-01-05 00:00:00.000Z", "notes": "" },
-    { "id": "smpremittanc002", "client": "smpclient000002", "platform": "Wise", "amount_usd": 7200, "pay_day": "2026-01-12 00:00:00.000Z", "notes": "" },
-    { "id": "smpremittanc003", "client": "smpclient000001", "platform": "Deel", "amount_usd": 6500, "pay_day": "2026-02-05 00:00:00.000Z", "notes": "" },
-    { "id": "smpremittanc004", "client": "smpclient000002", "platform": "Wise", "amount_usd": 7200, "pay_day": "2026-02-12 00:00:00.000Z", "notes": "" },
-    { "id": "smpremittanc005", "client": "smpclient000001", "platform": "Deel", "amount_usd": 6500, "pay_day": "2026-03-05 00:00:00.000Z", "notes": "" },
-    { "id": "smpremittanc006", "client": "smpclient000002", "platform": "Wise", "amount_usd": 8400, "pay_day": "2026-03-12 00:00:00.000Z", "notes": "mes com horas extras" }
+    { "id": "smpremittanc001", "client": "smpclient000001", "platform": "smpplatform0001", "amount_usd": 6500, "pay_day": "2026-01-05 00:00:00.000Z", "notes": "" },
+    { "id": "smpremittanc002", "client": "smpclient000002", "platform": "smpplatform0002", "amount_usd": 7200, "pay_day": "2026-01-12 00:00:00.000Z", "notes": "" },
+    { "id": "smpremittanc003", "client": "smpclient000001", "platform": "smpplatform0001", "amount_usd": 6500, "pay_day": "2026-02-05 00:00:00.000Z", "notes": "" },
+    { "id": "smpremittanc004", "client": "smpclient000002", "platform": "smpplatform0002", "amount_usd": 7200, "pay_day": "2026-02-12 00:00:00.000Z", "notes": "" },
+    { "id": "smpremittanc005", "client": "smpclient000001", "platform": "smpplatform0001", "amount_usd": 6500, "pay_day": "2026-03-05 00:00:00.000Z", "notes": "" },
+    { "id": "smpremittanc006", "client": "smpclient000002", "platform": "smpplatform0002", "amount_usd": 8400, "pay_day": "2026-03-12 00:00:00.000Z", "notes": "mes com horas extras" }
   ],
   "imports": [
-    { "id": "smpimport000001", "platform": "Deel", "amount_usd": 6500, "convert_day": "2026-01-08 00:00:00.000Z", "rate": 5.12, "amount_brl": 33280, "notes": "" },
-    { "id": "smpimport000002", "platform": "Wise", "amount_usd": 3000, "convert_day": "2026-01-15 00:00:00.000Z", "rate": 5.08, "amount_brl": 15240, "notes": "" },
-    { "id": "smpimport000003", "platform": "Deel", "amount_usd": 6500, "convert_day": "2026-02-09 00:00:00.000Z", "rate": 5.2, "amount_brl": 33800, "notes": "" },
-    { "id": "smpimport000004", "platform": "Wise", "amount_usd": 2800, "convert_day": "2026-02-16 00:00:00.000Z", "rate": 5.25, "amount_brl": 14700, "notes": "abaixo dos R$50k no mes" },
-    { "id": "smpimport000005", "platform": "Deel", "amount_usd": 9000, "convert_day": "2026-03-06 00:00:00.000Z", "rate": 5.3, "amount_brl": 47700, "notes": "" },
-    { "id": "smpimport000006", "platform": "Wise", "amount_usd": 3000, "convert_day": "2026-03-18 00:00:00.000Z", "rate": 5.28, "amount_brl": 15840, "notes": "mes acima de R$50k: mensalidade contabil sobe" }
+    { "id": "smpimport000001", "platform": "smpplatform0001", "amount_usd": 6500, "convert_day": "2026-01-08 00:00:00.000Z", "rate": 5.12, "amount_brl": 33280, "notes": "" },
+    { "id": "smpimport000002", "platform": "smpplatform0002", "amount_usd": 3000, "convert_day": "2026-01-15 00:00:00.000Z", "rate": 5.08, "amount_brl": 15240, "notes": "" },
+    { "id": "smpimport000003", "platform": "smpplatform0001", "amount_usd": 6500, "convert_day": "2026-02-09 00:00:00.000Z", "rate": 5.2, "amount_brl": 33800, "notes": "" },
+    { "id": "smpimport000004", "platform": "smpplatform0002", "amount_usd": 2800, "convert_day": "2026-02-16 00:00:00.000Z", "rate": 5.25, "amount_brl": 14700, "notes": "abaixo dos R$50k no mes" },
+    { "id": "smpimport000005", "platform": "smpplatform0001", "amount_usd": 9000, "convert_day": "2026-03-06 00:00:00.000Z", "rate": 5.3, "amount_brl": 47700, "notes": "" },
+    { "id": "smpimport000006", "platform": "smpplatform0002", "amount_usd": 3000, "convert_day": "2026-03-18 00:00:00.000Z", "rate": 5.28, "amount_brl": 15840, "notes": "mes acima de R$50k: mensalidade contabil sobe" }
   ],
   "expenses": [
     { "id": "smpexpense00001", "date": "2026-01-10 00:00:00.000Z", "category": "INTERNET", "amount": 149.9, "notes": "", "scheduled": false, "paid": true, "payment_type": "auto" },

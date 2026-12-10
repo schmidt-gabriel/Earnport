@@ -10,6 +10,7 @@ export default function Platforms() {
     sort: "name",
   });
   const [open, setOpen] = useState(false);
+  const [error, setError] = useState("");
   const [editing, setEditing] = useState<PlatformRecord | null>(null);
   const [form, setForm] = useState<Record<string, unknown>>(empty);
 
@@ -29,12 +30,23 @@ export default function Platforms() {
     else await create.mutateAsync(form);
     setOpen(false);
   }
+  // Remittances and imports require their platform, so the backend refuses to
+  // delete one still in use; deactivating it is the way to retire it.
+  async function removePlatform(id: string) {
+    setError("");
+    try {
+      await remove.mutateAsync(id);
+    } catch {
+      setError("Plataforma em uso. Desative em vez de excluir.");
+    }
+  }
 
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
         <Button onClick={openNew}>+ Adicionar</Button>
       </div>
+      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
       <Card className="overflow-hidden">
         <table className="w-full text-sm">
@@ -54,7 +66,7 @@ export default function Platforms() {
                   <Button variant="ghost" onClick={() => openEdit(p)}>
                     Editar
                   </Button>
-                  <Button variant="danger" onClick={() => remove.mutate(p.id)}>
+                  <Button variant="danger" onClick={() => removePlatform(p.id)}>
                     Excluir
                   </Button>
                 </td>

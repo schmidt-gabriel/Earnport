@@ -1,4 +1,5 @@
-// Platforms are now managed in their own collection, so a platform is just a name.
+// A platform reference is the id of a `platforms` record (a relation), so a
+// rename in Config reaches every record. Resolve it with usePlatforms().name.
 export type Platform = string;
 
 export interface BaseRecord {

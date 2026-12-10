@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { useCollection, usePlatformNames } from "../lib/useCollection";
+import { useCollection, usePlatforms } from "../lib/useCollection";
 import { MONTHS, useYear } from "../lib/year";
 import type { Client, Remittance } from "../lib/types";
 import { usd, fmtDate, toDateInput, fromDateInput } from "../lib/pb";
@@ -39,7 +39,7 @@ export default function Remittances() {
     expand: "client",
   });
   const clients = useCollection<Client>("clients", { sort: "name" });
-  const platforms = usePlatformNames();
+  const platforms = usePlatforms();
 
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Remittance | null>(null);
@@ -121,7 +121,7 @@ export default function Remittances() {
               <tr key={r.id} className="border-t border-neutral-100 dark:border-neutral-800">
                 <td className="px-4 py-3">{fmtDate(r.pay_day)}</td>
                 <td className="px-4 py-3 font-medium">{r.expand?.client?.name ?? "—"}</td>
-                <td className="px-4 py-3 text-neutral-600 dark:text-neutral-400">{r.platform}</td>
+                <td className="px-4 py-3 text-neutral-600 dark:text-neutral-400">{platforms.name(r.platform)}</td>
                 <td className="px-4 py-3 text-right">{usd(r.amount_usd)}</td>
                 <td className="px-4 py-3 text-right whitespace-nowrap">
                   <Button variant="ghost" onClick={() => openEdit(r)}>
@@ -168,7 +168,7 @@ export default function Remittances() {
                   setForm({
                     ...form,
                     client: e.target.value,
-                    platform: c?.default_platform ?? form.platform,
+                    platform: c?.default_platform || form.platform,
                     // pre-fill with the computed default; stays editable for
                     // differences (e.g. vacation).
                     amount_usd: c ? defaultAmount(c) || form.amount_usd : form.amount_usd,
@@ -190,9 +190,9 @@ export default function Remittances() {
                 onChange={(e) => setForm({ ...form, platform: e.target.value })}
               >
                 <option value="">Selecione…</option>
-                {platforms.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
+                {platforms.options(form.platform as string).map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
                   </option>
                 ))}
               </Select>

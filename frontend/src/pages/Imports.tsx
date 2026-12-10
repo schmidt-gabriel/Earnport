@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { useCollection, usePlatformNames } from "../lib/useCollection";
+import { useCollection, usePlatforms } from "../lib/useCollection";
 import { MONTHS, useYear } from "../lib/year";
 import type { ImportRecord } from "../lib/types";
 import { pb, brl, usd, fmtDate, quote, toDateInput, fromDateInput } from "../lib/pb";
@@ -17,7 +17,7 @@ export default function Imports() {
   const [form, setForm] = useState<Record<string, string>>(empty);
   const [fetchingFx, setFetchingFx] = useState(false);
   const [fxError, setFxError] = useState("");
-  const platforms = usePlatformNames();
+  const platforms = usePlatforms();
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Reacts to the query string, not just to mounting: the sidebar "+" links
@@ -123,7 +123,7 @@ export default function Imports() {
             {rows.map((i) => (
               <tr key={i.id} className="border-t border-neutral-100 dark:border-neutral-800">
                 <td className="px-4 py-3">{fmtDate(i.convert_day)}</td>
-                <td className="px-4 py-3 text-neutral-600 dark:text-neutral-400">{i.platform}</td>
+                <td className="px-4 py-3 text-neutral-600 dark:text-neutral-400">{platforms.name(i.platform)}</td>
                 <td className="px-4 py-3 text-right">{usd(i.amount_usd)}</td>
                 <td className="px-4 py-3 text-right">{quote(i.rate)}</td>
                 <td className="px-4 py-3 text-right font-medium">{brl(i.amount_brl)}</td>
@@ -172,9 +172,9 @@ export default function Imports() {
                 onChange={(e) => setForm({ ...form, platform: e.target.value })}
               >
                 <option value="">Selecione…</option>
-                {platforms.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
+                {platforms.options(form.platform).map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
                   </option>
                 ))}
               </Select>
