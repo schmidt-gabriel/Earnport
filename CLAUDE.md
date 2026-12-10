@@ -89,6 +89,14 @@ curl -s -X POST "http://localhost:8090/api/import/backup?mode=overwrite" \
 
 Regenerate it from the running DB: `GET /api/export/backup` piped to the file.
 
+A backup exported **before** platforms became relations stores platform names and is
+refused by the import (422). Convert it first; names missing from the platform list
+become inactive platforms, listed on stderr:
+
+```bash
+cd backend && go run ./cmd/platformids < old.json > new.json
+```
+
 **`sample_data.json`** (in the repo root) is a small synthetic dataset in the same
 format, for testing without touching real numbers. It covers both sides of the
 R$50k thresholds: Feb/2026 invoices R$48.5k (below) and Mar/2026 R$63.5k (above),
@@ -102,9 +110,9 @@ curl -s -X POST "http://localhost:8090/api/import/backup?mode=overwrite" \
 
 ## Collections
 
-`clients` (name, default_platform, monthly_amount, billing_type monthly|hourly,
+`clients` (name, default_platform→, monthly_amount, billing_type monthly|hourly,
 pay_frequency monthly|weekly, active), `platforms` (name, active),
-`remittances` (client→, platform, amount_usd, pay_day), `imports` (platform, amount_usd,
+`remittances` (client→, platform→, amount_usd, pay_day), `imports` (platform→, amount_usd,
 convert_day, rate, amount_brl), `expenses` (date, payee, category free text, amount, notes,
 scheduled, paid, payment_type auto|manual, currency BRL|USD),
 `recurring_services` (name, category, exp_day, default_amount, payment_type auto|manual),
@@ -129,8 +137,16 @@ The settings singleton used to carry the simulation's `amount` and `months` as w
 both were dropped with the Simulação page by
 `migrations/1751950000_invest_drop_simulation.go`.
 
-Platform is free text sourced from the `platforms` collection (not a fixed enum), so
-new platforms can be added in Config.
+Platforms are records of the `platforms` collection (not a fixed enum), so new ones
+are added in Config. `remittances.platform`, `imports.platform` and
+`clients.default_platform` are **relations** to it, so a rename reaches every record;
+the frontend resolves the id with `usePlatforms().name` (`lib/useCollection.ts`), and
+the dropdowns list active platforms plus the one already selected. A platform still
+used by a remittance or import cannot be deleted (both require it): deactivate it
+instead. Deleting one only a client defaults to clears that default. They used to be
+free text; `migrations/1752040000_platform_relation.go` converted them in place,
+creating an inactive platform for any name missing from the list. CSV exports write
+every relation column as the related record's name, never the id.
 
 ## Modalidades (CNPJ / Pessoa Física)
 

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 
 	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
@@ -165,6 +166,18 @@ func collectionToCSV(app core.App, name string) ([]byte, error) {
 		return nil, err
 	}
 
+	// A relation column holds record ids, which mean nothing in a spreadsheet,
+	// so it is written as the related record's presentable value instead
+	// ("Deel", not the platform's id). The JSON backup keeps the ids.
+	labels := map[string]map[string]string{}
+	for _, f := range fields {
+		if rel, ok := f.(*core.RelationField); ok {
+			if labels[f.GetName()], err = relationLabels(app, rel.CollectionId); err != nil {
+				return nil, err
+			}
+		}
+	}
+
 	var buf bytes.Buffer
 	w := csv.NewWriter(&buf)
 	if err := w.Write(columns); err != nil {
@@ -173,6 +186,17 @@ func collectionToCSV(app core.App, name string) ([]byte, error) {
 	for _, r := range records {
 		row := make([]string, len(columns))
 		for i, name := range columns {
+			if byId, ok := labels[name]; ok {
+				ids := r.GetStringSlice(name)
+				names := make([]string, len(ids))
+				for j, id := range ids {
+					if names[j] = byId[id]; names[j] == "" {
+						names[j] = id
+					}
+				}
+				row[i] = strings.Join(names, ", ")
+				continue
+			}
 			row[i] = fmt.Sprintf("%v", r.Get(name))
 		}
 		if err := w.Write(row); err != nil {
@@ -184,4 +208,38 @@ func collectionToCSV(app core.App, name string) ([]byte, error) {
 		return nil, err
 	}
 	return buf.Bytes(), nil
+}
+
+// relationLabels maps every record id of a collection to its presentable text
+// fields joined by a space, falling back to the id when none is set.
+func relationLabels(app core.App, collectionId string) (map[string]string, error) {
+	col, err := app.FindCollectionByNameOrId(collectionId)
+	if err != nil {
+		return nil, err
+	}
+	var presentable []string
+	for _, f := range col.Fields {
+		if tf, ok := f.(*core.TextField); ok && tf.Presentable {
+			presentable = append(presentable, f.GetName())
+		}
+	}
+	records, err := app.FindAllRecords(col)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]string, len(records))
+	for _, r := range records {
+		parts := make([]string, 0, len(presentable))
+		for _, n := range presentable {
+			if v := r.GetString(n); v != "" {
+				parts = append(parts, v)
+			}
+		}
+		if len(parts) == 0 {
+			out[r.Id] = r.Id
+			continue
+		}
+		out[r.Id] = strings.Join(parts, " ")
+	}
+	return out, nil
 }

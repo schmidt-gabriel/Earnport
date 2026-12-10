@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useCollection } from "../lib/useCollection";
+import { useCollection, usePlatforms } from "../lib/useCollection";
 import { MONTHS, useYear } from "../lib/year";
 import type { Client, Expense, ImportRecord, ProfitDistribution, RecurringService, Remittance } from "../lib/types";
 import {
@@ -324,6 +324,7 @@ export function ExpensesMeter() {
 export function LastImport() {
   const { year } = useYear();
   const imports = useCollection<ImportRecord>("imports", { sort: "-convert_day" });
+  const platforms = usePlatforms();
   const last = (imports.list.data ?? []).find((r) => yearOf(r.convert_day) === year);
   if (!last) {
     return (
@@ -336,13 +337,14 @@ export function LastImport() {
     );
   }
   const effective = last.amount_usd > 0 ? last.amount_brl / last.amount_usd : 0;
+  const platformName = platforms.name(last.platform);
   return (
     <Meter
       compact
       label={`Última importação · ${fmtDate(last.convert_day)}`}
       value={brl(last.amount_brl)}
       hint={`${usd(last.amount_usd)}${effective ? ` a ${quote(effective)}` : ""}${
-        last.platform ? ` · ${last.platform}` : ""
+        platformName ? ` · ${platformName}` : ""
       }`}
     />
   );

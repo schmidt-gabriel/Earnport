@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useCollection, usePlatformNames } from "../lib/useCollection";
+import { useCollection, usePlatforms } from "../lib/useCollection";
 import type { Client } from "../lib/types";
 import { usd } from "../lib/pb";
 import { Button, Card, Field, Input, Modal, MoneyInput, Select } from "../components/ui";
@@ -29,7 +29,7 @@ export default function Clients() {
   const { list, create, update, remove } = useCollection<Client>("clients", {
     sort: "name",
   });
-  const platforms = usePlatformNames();
+  const platforms = usePlatforms();
   const [editing, setEditing] = useState<Client | null>(null);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<Record<string, unknown>>(empty);
@@ -85,7 +85,7 @@ export default function Clients() {
             {list.data?.map((c) => (
               <tr key={c.id} className="border-t border-neutral-100 dark:border-neutral-800">
                 <td className="px-4 py-3 font-medium">{c.name}</td>
-                <td className="px-4 py-3 text-neutral-600 dark:text-neutral-400">{c.default_platform || "—"}</td>
+                <td className="px-4 py-3 text-neutral-600 dark:text-neutral-400">{platforms.name(c.default_platform) || "—"}</td>
                 <td className="px-4 py-3 text-neutral-600 dark:text-neutral-400">{BILLING_LABEL[c.billing_type ?? ""] ?? "—"}</td>
                 <td className="px-4 py-3 text-neutral-600 dark:text-neutral-400">{FREQ_LABEL[c.pay_frequency ?? ""] ?? "—"}</td>
                 <td className="px-4 py-3 text-right">
@@ -129,9 +129,9 @@ export default function Clients() {
                 onChange={(e) => setForm({ ...form, default_platform: e.target.value })}
               >
                 <option value="">—</option>
-                {platforms.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
+                {platforms.options(form.default_platform as string).map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
                   </option>
                 ))}
               </Select>
