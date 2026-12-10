@@ -130,7 +130,10 @@ both were dropped with the Simulação page by
 `migrations/1751950000_invest_drop_simulation.go`.
 
 Platform is free text sourced from the `platforms` collection (not a fixed enum), so
-new platforms can be added in Config.
+new platforms can be added in Config. Since records store the name, not a relation,
+renaming a platform rewrites `remittances.platform`, `imports.platform` and
+`clients.default_platform` in the same transaction (`bindPlatformRename` in
+`api/platforms.go`).
 
 ## Modalidades (CNPJ / Pessoa Física)
 

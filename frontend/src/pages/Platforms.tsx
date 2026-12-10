@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useCollection } from "../lib/useCollection";
 import type { PlatformRecord } from "../lib/types";
 import { Button, Card, Field, Input, Modal } from "../components/ui";
@@ -9,6 +10,7 @@ export default function Platforms() {
   const { list, create, update, remove } = useCollection<PlatformRecord>("platforms", {
     sort: "name",
   });
+  const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<PlatformRecord | null>(null);
   const [form, setForm] = useState<Record<string, unknown>>(empty);
@@ -25,8 +27,16 @@ export default function Platforms() {
   }
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (editing) await update.mutateAsync({ id: editing.id, data: form });
-    else await create.mutateAsync(form);
+    if (editing) {
+      await update.mutateAsync({ id: editing.id, data: form });
+      // The backend carries a rename over to the records that store the platform
+      // by name, so their cached lists are stale now.
+      if (form.name !== editing.name) {
+        for (const name of ["remittances", "imports", "clients"]) {
+          qc.invalidateQueries({ queryKey: [name] });
+        }
+      }
+    } else await create.mutateAsync(form);
     setOpen(false);
   }
 

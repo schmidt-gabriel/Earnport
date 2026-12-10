@@ -47,6 +47,8 @@ func Register(app core.App) {
 
 	webhookClient := &http.Client{Timeout: 10 * time.Second}
 
+	bindPlatformRename(app)
+
 	// Auto-debited items record themselves on their due date: recurring services
 	// post their monthly expense, and expenses the user scheduled as automatic
 	// get marked paid. The same pass announces fixed-income positions close to
