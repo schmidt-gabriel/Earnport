@@ -29,6 +29,8 @@ export interface CardRule {
 }
 
 export const UNKNOWN = "Não identificado";
+// Known but not worth a category. Only ever picked by hand, never inferred.
+export const OTHER = "Outros";
 
 const plain = (s: string) =>
   s
@@ -82,11 +84,15 @@ const INFERENCE: [category: string, pattern: RegExp][] = [
   ],
 ];
 
-// Categories always offered when correcting, alphabetical with the fallback last.
-export const DEFAULT_CATEGORIES = [
-  ...[...new Set(INFERENCE.map(([category]) => category))].sort((a, b) => a.localeCompare(b, "pt-BR")),
-  UNKNOWN,
-];
+// Every category offered when correcting: the inferred ones plus those the user
+// created, alphabetical, with the two catch-alls last.
+export function categoryOptions(used: (string | undefined)[]) {
+  const names = new Set(INFERENCE.map(([category]) => category));
+  for (const c of used) if (c) names.add(c);
+  names.delete(OTHER);
+  names.delete(UNKNOWN);
+  return [...[...names].sort((a, b) => a.localeCompare(b, "pt-BR")), OTHER, UNKNOWN];
+}
 
 export function inferCategory(merchant: string): string {
   const name = plain(merchant);
@@ -220,4 +226,60 @@ export function openInstallments(month: string, transactions: CardTransaction[])
       amount: t.amount * remaining(t),
     }))
     .sort((a, b) => b.amount - a.amount);
+}
+
+export interface MonthInvoice {
+  month: string;
+  transactions: CardTransaction[];
+}
+
+const sum = (transactions: ParsedTransaction[]) => transactions.reduce((s, t) => s + t.amount, 0);
+
+// Lengths for a cash + installments bar. A refund larger than its own part comes
+// off the other one, so the bar adds up to the total (none when negative).
+export function barParts({ cash, installments }: { cash: number; installments: number }) {
+  return {
+    cash: Math.max(0, cash + Math.min(0, installments)),
+    installments: Math.max(0, installments + Math.min(0, cash)),
+  };
+}
+
+// One entry per invoice, oldest first, with its parts ready to chart.
+export function invoiceTotals(invoices: MonthInvoice[]) {
+  return [...invoices]
+    .sort((a, b) => a.month.localeCompare(b.month))
+    .map(({ month, transactions }) => ({
+      month,
+      ...barParts({
+        cash: sum(transactions.filter((t) => !t.installments)),
+        installments: sum(transactions.filter((t) => t.installments)),
+      }),
+    }));
+}
+
+export const refundTotal = (transactions: ParsedTransaction[]) =>
+  -sum(transactions.filter((t) => t.amount < 0));
+
+export const PROJECTION_MONTHS = 6;
+const AVERAGE_INVOICES = 3;
+
+// The next invoices after the latest one: its installments still to come, which
+// are certain, plus the average cash spending of the last invoices, which is an
+// estimate. Refunds stay out of the average: they are not a habit.
+export function projection(invoices: MonthInvoice[]) {
+  const recent = [...invoices].sort((a, b) => b.month.localeCompare(a.month)).slice(0, AVERAGE_INVOICES);
+  if (!recent.length) return { invoices: 0, months: [] };
+  const cash =
+    recent.reduce((s, i) => s + sum(i.transactions.filter((t) => !t.installments && t.amount > 0)), 0) /
+    recent.length;
+  const [latest] = recent;
+  const committed = installmentForecast(latest.month, latest.transactions);
+  return {
+    invoices: recent.length,
+    months: Array.from({ length: PROJECTION_MONTHS }, (_, i) => ({
+      month: addMonths(latest.month, i + 1),
+      installments: committed[i]?.amount ?? 0,
+      cash,
+    })),
+  };
 }
