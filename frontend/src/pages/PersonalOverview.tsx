@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ColumnChart } from "../components/charts";
-import { CategoryBreakdown, PeriodHeader, StatCards, monthLabel, type PeriodView } from "../components/spending";
+import { CategoryBreakdown, PeriodHeader, StatCards, TopSpending, monthLabel, type PeriodView } from "../components/spending";
 import { GapWarnings } from "../components/statements";
 import { Card } from "../components/ui";
 import {
@@ -12,7 +12,7 @@ import {
   type AccountTransaction,
 } from "../lib/account";
 import type { CardInvoice, CardRule, CardTransaction } from "../lib/card";
-import { paidPurchases, spentByCategory } from "../lib/overview";
+import { paidPurchases, spentByCategory, topSpent, type SpentRow } from "../lib/overview";
 import { brl, num } from "../lib/pb";
 import type { ProfitDistribution } from "../lib/types";
 import { useCollection } from "../lib/useCollection";
@@ -21,6 +21,8 @@ const RECEIVED = "var(--viz-s1)";
 const SPENT = "var(--viz-s2)";
 const CARD = "var(--viz-s3)";
 const CHART_MONTHS = 6;
+
+const rowOf = (r: SpentRow) => ({ ...r, detail: r.source === "card" ? "Cartão" : "Conta" });
 
 // Landing page of the PF side: what came in and where it was spent. Read only;
 // everything is imported and corrected on Conta and Cartão.
@@ -129,8 +131,13 @@ export default function PersonalOverview() {
                 { value: g.account, color: SPENT },
                 { value: g.card, color: CARD },
               ],
-              rows: g.rows.map((r) => ({ ...r, detail: r.source === "card" ? "Cartão" : "Conta" })),
+              rows: g.rows.map(rowOf),
             }))}
+            total={summary.spending}
+          />
+          <TopSpending
+            subtitle="Conta + Cartão"
+            items={topSpent(spent).map((s) => ({ ...s, rows: s.rows.map(rowOf) }))}
             total={summary.spending}
           />
           <ColumnChart

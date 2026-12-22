@@ -300,7 +300,7 @@ The "Fatura | Ano" switch swaps the page for a year (by invoice month): totals, 
 column per invoice, the categories of the year and "Projeção das próximas faturas" (6
 months). The projection always starts from the latest invoice: its installments still to
 come plus the average cash purchases of the last 3 invoices, refunds excluded.
-Both views list the "Top 10 gastos" by merchant, net of refunds; a row opens its
+Both views (and Geral, which joins account and card) list the "Top 10 gastos" by merchant, net of refunds; a row opens its
 purchases of the period in a modal. The icons
 (`components/cardIcons.tsx`) are neutral on purpose: blue and orange already mean cash and
 installments.

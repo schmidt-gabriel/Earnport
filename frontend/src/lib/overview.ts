@@ -8,7 +8,7 @@ import {
   sideOf,
   type AccountTransaction,
 } from "./account";
-import { categoryOf, type CardInvoice, type CardTransaction } from "./card";
+import { categoryOf, merchantKey, type CardInvoice, type CardTransaction } from "./card";
 
 export interface SpentRow {
   id: string;
@@ -80,4 +80,24 @@ export function spentByCategory(
   }
   for (const g of groups.values()) g.rows.sort((a, b) => a.date.localeCompare(b.date));
   return [...groups.values()].sort((a, b) => b.total - a.total);
+}
+
+// Where the most money went, by name and net of what came back, whether paid
+// from the account or on the card.
+export function topSpent(groups: SpentGroup[], limit = 10) {
+  const byName = new Map<string, { key: string; name: string; category: string; total: number; rows: SpentRow[] }>();
+  for (const { category, rows } of groups) {
+    for (const row of rows) {
+      const key = merchantKey(row.name);
+      const entry = byName.get(key) ?? { key, name: row.name, category, total: 0, rows: [] };
+      byName.set(key, entry);
+      entry.total += row.amount;
+      entry.rows.push(row);
+    }
+  }
+  for (const e of byName.values()) e.rows.sort((a, b) => a.date.localeCompare(b.date));
+  return [...byName.values()]
+    .filter((e) => e.total > 0)
+    .sort((a, b) => b.total - a.total)
+    .slice(0, limit);
 }
