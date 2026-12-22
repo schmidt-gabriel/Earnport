@@ -100,9 +100,11 @@ The old `FABE_MASTER_*` variables remain accepted during migration.
   (`Data;Hora;Descricao;Valor;Saldo`). A tela mostra entradas e saídas por
   categoria, o saldo, o que foi para a conta investimento e se cada fatura do
   cartão bate com o pagamento. Compara também o que entrou da empresa com a
-  Distribuição de Lucros do lado CNPJ. Aceita também o
-  XLSX da conta de investimentos e confere as transferências. Extratos que se sobrepõem não duplicam, e dias
+  Distribuição de Lucros do lado CNPJ. Extratos que se sobrepõem não duplicam, e dias
   faltando geram um aviso. Informe o saldo atual para comparar com o extrato.
+- **Conta investimento** (`/pf/conta-investimento`): importe o XLSX do extrato da
+  corretora. A tela mostra o saldo parado, para onde foi o dinheiro (Tesouro,
+  renda fixa, bolsa), os rendimentos e se cada transferência bate com a conta.
 
 Uma possível evolução futura é atualizar cotações e importar proventos
 automaticamente. A versão atual usa somente os valores informados pelo usuário.

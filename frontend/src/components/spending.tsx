@@ -173,7 +173,7 @@ function CategoryRow({
   total?: number; // leaves the share out when missing
   open: boolean;
   onToggle: () => void;
-  onEdit: (id: string) => void;
+  onEdit?: (id: string) => void;
 }) {
   const parts = group.parts.filter((p) => p.value > 0);
   const width = (v: number) => `${peak > 0 ? (v / peak) * 100 : 0}%`;
@@ -227,13 +227,15 @@ function CategoryRow({
                   </td>
                   <td className="px-4 py-2 text-right tabular-nums">{brl(t.amount)}</td>
                   <td className="w-24 px-4 py-1 text-right">
-                    <Button
-                      variant="ghost"
-                      aria-label={`Corrigir categoria de ${t.name}`}
-                      onClick={() => onEdit(t.id)}
-                    >
-                      Corrigir
-                    </Button>
+                    {onEdit && (
+                      <Button
+                        variant="ghost"
+                        aria-label={`Corrigir categoria de ${t.name}`}
+                        onClick={() => onEdit(t.id)}
+                      >
+                        Corrigir
+                      </Button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -256,7 +258,7 @@ export function CategoryBreakdown({
   legend?: { label: string; color: string }[];
   groups: SpendingGroup[];
   total?: number;
-  onEdit: (id: string) => void;
+  onEdit?: (id: string) => void;
 }) {
   const [open, setOpen] = useState<Set<string>>(new Set());
   const peak = Math.max(0, ...groups.map((g) => g.total));

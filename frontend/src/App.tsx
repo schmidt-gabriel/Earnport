@@ -16,6 +16,7 @@ import Investments from "./pages/Investments";
 import PortfolioOverview from "./pages/PortfolioOverview";
 import Fiis from "./pages/Fiis";
 import BankAccount from "./pages/BankAccount";
+import BrokerAccount from "./pages/BrokerAccount";
 import CreditCard from "./pages/CreditCard";
 
 // Landing route. The CNPJ Dashboard owns "/", so a reload while the Pessoa
@@ -50,6 +51,7 @@ export default function App() {
           <Route path="pf/geral" element={<PortfolioOverview />} />
           <Route path="pf" element={<Investments />} />
           <Route path="pf/fiis" element={<Fiis />} />
+          <Route path="pf/conta-investimento" element={<BrokerAccount />} />
           <Route path="pf/conta" element={<BankAccount />} />
           <Route path="pf/cartao" element={<CreditCard />} />
         </Route>

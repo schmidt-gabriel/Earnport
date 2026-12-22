@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { useCollection } from "../lib/useCollection";
-import { brl, fmtDate, num, pb } from "../lib/pb";
+import { brl, fmtDate, num } from "../lib/pb";
 import type { ProfitDistribution } from "../lib/types";
 import { DEFAULT_CDI } from "../lib/invest";
 import { type CardInvoice, type CardTransaction } from "../lib/card";
@@ -13,18 +12,14 @@ import {
   accountCategoryOptions,
   accountSummary,
   balanceAt,
-  brokerSummary,
   closingBalances,
   directionOf,
   matchCardBills,
   matchProfits,
   matchTransfers,
-  parseBrokerRows,
-  parseStatementCsv,
   partyKey,
   partyOf,
   profitPayers,
-  statementGaps,
   topRecipients,
   type AccountGroup,
   type AccountRule,
@@ -32,10 +27,7 @@ import {
   type BillMatch,
   type BrokerTransaction,
   type ProfitMatch,
-  type StatementRow,
-  type TransferMatch,
 } from "../lib/account";
-import { isZip, readXlsx } from "../lib/xlsx";
 import { ColumnChart, LineChart } from "../components/charts";
 import {
   CategoryBreakdown,
@@ -46,7 +38,16 @@ import {
   monthLabel,
   type PeriodView,
 } from "../components/spending";
-import { Button, Card, Field, Input, Modal, MoneyInput } from "../components/ui";
+import {
+  Figure,
+  GapWarnings,
+  ImportModal,
+  InvestmentTransfers,
+  WARN,
+  dayMonth,
+  same,
+} from "../components/statements";
+import { Button, Card, Field, Modal, MoneyInput } from "../components/ui";
 
 const IN = "var(--viz-s1)";
 const OUT = "var(--viz-s2)";
@@ -55,108 +56,10 @@ const FLOW_MONTHS = 6;
 
 type AccountSettings = { id: string; account_balance?: number; account_balance_at?: string };
 
-const same = (a: number, b: number) => Math.round(a * 100) === Math.round(b * 100);
-// "2026-12-22 ..." -> "22/12"
-const dayMonth = (date: string) => fmtDate(date).slice(0, 5);
-
 // The device's wall clock, comparable with the statement's.
 function now() {
   const d = new Date();
   return `${new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 19).replace("T", " ")}.000Z`;
-}
-
-type Statement = { account: "bank" | "broker"; rows: StatementRow[] };
-
-// The bank exports a CSV and the broker a spreadsheet, so the file itself says
-// which account it is.
-async function readStatement(file: File): Promise<Statement> {
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  if (!isZip(bytes)) return { account: "bank", rows: parseStatementCsv(new TextDecoder().decode(bytes)) };
-  let sheet;
-  try {
-    sheet = await readXlsx(bytes);
-  } catch {
-    throw new Error("Não foi possível ler a planilha.");
-  }
-  return { account: "broker", rows: parseBrokerRows(sheet) };
-}
-
-function ImportModal({
-  transactions,
-  broker,
-  onClose,
-  onImported,
-}: {
-  transactions: AccountTransaction[];
-  broker: BrokerTransaction[];
-  onClose: () => void;
-  onImported: (month: string) => void;
-}) {
-  const qc = useQueryClient();
-  const [parsed, setParsed] = useState<Statement | null>(null);
-  const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
-  const first = parsed?.rows[0];
-  const last = parsed?.rows.at(-1);
-  const stored: StatementRow[] = parsed?.account === "broker" ? broker : transactions;
-  const replaced = first && last ? stored.filter((t) => t.date >= first.date && t.date <= last.date).length : 0;
-
-  async function readFile(file?: File) {
-    setParsed(null);
-    setError("");
-    if (!file) return;
-    try {
-      setParsed(await readStatement(file));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Não foi possível ler o arquivo.");
-    }
-  }
-
-  async function save(e: React.FormEvent) {
-    e.preventDefault();
-    if (!parsed || !last) return;
-    setSaving(true);
-    setError("");
-    try {
-      await pb.send("/api/account/import", { method: "POST", body: { account: parsed.account, transactions: parsed.rows } });
-      await qc.invalidateQueries({
-        queryKey: [parsed.account === "broker" ? "broker_transactions_invest" : "account_transactions_invest"],
-      });
-      onImported(last.date.slice(0, 7));
-    } catch {
-      setError("Não foi possível importar o extrato.");
-      setSaving(false);
-    }
-  }
-
-  return (
-    <Modal title="Importar extrato" onClose={onClose}>
-      <form onSubmit={save} className="space-y-4">
-        <Field label="CSV da conta ou XLSX da corretora">
-          <Input type="file" accept=".csv,text/csv,.xlsx" onChange={(e) => readFile(e.target.files?.[0])} />
-        </Field>
-        {parsed && first && last && (
-          <div className="space-y-1 text-sm tabular-nums text-neutral-500 dark:text-neutral-400">
-            <p className="font-medium text-neutral-900 dark:text-neutral-100">
-              {parsed.account === "broker" ? "Conta investimento" : "Conta digital"}
-            </p>
-            <p>
-              {num(parsed.rows.length)} lançamentos · {fmtDate(first.date)} a {fmtDate(last.date)}
-            </p>
-            <p>Saldo final: {brl(last.balance)}</p>
-            {replaced > 0 && (
-              <p className="text-amber-600 dark:text-amber-400">Atualiza {num(replaced)} já importados.</p>
-            )}
-          </div>
-        )}
-        {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-        <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
-          <Button type="submit" disabled={!parsed || saving}>{saving ? "Importando..." : "Importar"}</Button>
-        </div>
-      </form>
-    </Modal>
-  );
 }
 
 function BalanceModal({
@@ -211,18 +114,6 @@ function BalanceModal({
   );
 }
 
-function Figure({ label, value, tone = "" }: { label: string; value: string; tone?: string }) {
-  return (
-    <div>
-      <p className="text-xs text-neutral-500 dark:text-neutral-400">{label}</p>
-      <p className={`mt-1 text-lg font-semibold tabular-nums ${tone}`}>{value}</p>
-    </div>
-  );
-}
-
-const WARN = "text-amber-600 dark:text-amber-400";
-const GOOD = "text-emerald-700 dark:text-emerald-400";
-
 // The balance typed in by hand against the statement's at that same moment.
 function BalanceCheck({
   transactions,
@@ -246,13 +137,7 @@ function BalanceCheck({
       {at && (
         <>
           <Figure label={`Saldo atual em ${fmtDate(at)}`} value={brl(typed)} />
-          {statement && (
-            <Figure
-              label="Diferença"
-              value={same(difference, 0) ? "Confere" : brl(difference)}
-              tone={same(difference, 0) ? GOOD : WARN}
-            />
-          )}
+          {statement && !same(difference, 0) && <Figure label="Diferença" value={brl(difference)} tone={WARN} />}
         </>
       )}
       <Button variant="ghost" className="ml-auto" onClick={onEdit}>
@@ -273,7 +158,6 @@ function CardBills({ bills, unmatched }: { bills: BillMatch[]; unmatched: Accoun
       )}
       <ul className="mt-2 divide-y divide-neutral-100 dark:divide-neutral-800">
         {bills.map((b) => {
-          const matches = same(b.paid, b.total);
           return (
             <li key={b.month} className={row}>
               <div>
@@ -284,10 +168,8 @@ function CardBills({ bills, unmatched }: { bills: BillMatch[]; unmatched: Accoun
               </div>
               <div className="text-right tabular-nums">
                 <p className="text-sm font-medium">{brl(b.total)}</p>
-                {b.paidAt && (
-                  <p className={`text-xs ${matches ? GOOD : WARN}`}>
-                    {matches ? "Confere" : `Diferença ${brl(b.paid - b.total)}`}
-                  </p>
+                {b.paidAt && !same(b.paid, b.total) && (
+                  <p className={`text-xs ${WARN}`}>Diferença {brl(b.paid - b.total)}</p>
                 )}
               </div>
             </li>
@@ -311,7 +193,6 @@ function CardBills({ bills, unmatched }: { bills: BillMatch[]; unmatched: Accoun
 function Profits({ items }: { items: ProfitMatch[] }) {
   const registered = items.reduce((s, i) => s + i.registered, 0);
   const received = items.reduce((s, i) => s + i.received, 0);
-  const matches = items.every((i) => same(i.registered, i.received));
   return (
     <Card className="p-4">
       <h2 className="text-sm font-semibold text-neutral-700 dark:text-neutral-300">Distribuição de lucros</h2>
@@ -323,18 +204,16 @@ function Profits({ items }: { items: ProfitMatch[] }) {
           <div className="mt-3 grid grid-cols-3 gap-4">
             <Figure label="CNPJ" value={brl(registered)} />
             <Figure label="Conta" value={brl(received)} />
-            <Figure
-              label="Diferença"
-              value={matches ? "Confere" : brl(received - registered)}
-              tone={matches ? GOOD : WARN}
-            />
+            {!same(registered, received) && (
+              <Figure label="Diferença" value={brl(received - registered)} tone={WARN} />
+            )}
           </div>
           <ul className="mt-3 divide-y divide-neutral-100 dark:divide-neutral-800">
             {items.map((i, at) => (
               <li key={`${i.date}-${at}`} className="flex items-center justify-between gap-4 py-2 text-sm tabular-nums">
                 <span className="text-neutral-500 dark:text-neutral-400">{fmtDate(i.date)}</span>
-                <span className={`flex-1 ${same(i.registered, i.received) ? GOOD : WARN}`}>
-                  {!i.registered ? "Sem registro no CNPJ" : !i.received ? "Não entrou na conta" : "Confere"}
+                <span className={`flex-1 ${WARN}`}>
+                  {!i.registered ? "Sem registro no CNPJ" : !i.received ? "Não entrou na conta" : ""}
                 </span>
                 <span className="font-medium">{brl(i.received || i.registered)}</span>
               </li>
@@ -342,92 +221,6 @@ function Profits({ items }: { items: ProfitMatch[] }) {
           </ul>
         </>
       )}
-    </Card>
-  );
-}
-
-const TRANSFER_STATUS: Record<TransferMatch["status"], string> = {
-  ok: "Confere",
-  "not-in-broker": "Não chegou na corretora",
-  "not-in-bank": "Não está na conta",
-  unknown: "Sem extrato da corretora",
-};
-
-function InvestmentTransfers({
-  totals,
-  transfers,
-}: {
-  totals: { sent: number; redeemed: number; net: number };
-  transfers: TransferMatch[];
-}) {
-  return (
-    <Card className="p-4">
-      <h2 className="text-sm font-semibold text-neutral-700 dark:text-neutral-300">Conta investimento</h2>
-      <p className="mt-0.5 text-[11px] text-neutral-400 dark:text-neutral-500">Conta x corretora</p>
-      <div className="mt-3 grid grid-cols-3 gap-4">
-        <Figure label="Enviado" value={brl(totals.sent)} />
-        <Figure label="Resgatado" value={brl(totals.redeemed)} />
-        <Figure label="Líquido" value={brl(totals.net)} />
-      </div>
-      <ul className="mt-3 divide-y divide-neutral-100 dark:divide-neutral-800">
-        {transfers.map((t, i) => (
-          <li key={`${t.date}-${i}`} className="flex items-center justify-between gap-4 py-2 text-sm tabular-nums">
-            <span className="text-neutral-500 dark:text-neutral-400">{fmtDate(t.date)}</span>
-            <span className="w-20">{t.amount < 0 ? "Enviado" : "Resgatado"}</span>
-            <span
-              className={`flex-1 ${
-                t.status === "ok" ? GOOD : t.status === "unknown" ? "text-neutral-500 dark:text-neutral-400" : WARN
-              }`}
-            >
-              {TRANSFER_STATUS[t.status]}
-            </span>
-            <span className="font-medium">{brl(Math.abs(t.amount))}</span>
-          </li>
-        ))}
-      </ul>
-    </Card>
-  );
-}
-
-// Where the money went once at the broker.
-function BrokerActivity({
-  summary,
-  balance,
-}: {
-  summary: ReturnType<typeof brokerSummary>;
-  balance: BrokerTransaction;
-}) {
-  return (
-    <Card className="p-4">
-      <h2 className="text-sm font-semibold text-neutral-700 dark:text-neutral-300">Na corretora</h2>
-      <p className="mt-0.5 text-[11px] text-neutral-400 dark:text-neutral-500">Para onde foi o dinheiro</p>
-      <div className="mt-3 grid grid-cols-3 gap-4">
-        <Figure label="Aplicado" value={brl(summary.applied)} />
-        <Figure label="Rendimentos" value={brl(summary.earnings)} />
-        <Figure label={`Parado em ${dayMonth(balance.date)}`} value={brl(balance.balance)} />
-      </div>
-      <div className="mt-3 divide-y divide-neutral-100 text-sm tabular-nums dark:divide-neutral-800">
-        {summary.kinds.map((k) => (
-          <details key={k.kind}>
-            <summary className="flex cursor-pointer items-center justify-between gap-4 py-2">
-              <span>
-                {k.kind}{" "}
-                <span className="text-xs text-neutral-500 dark:text-neutral-400">({num(k.transactions.length)})</span>
-              </span>
-              <span className="font-medium">{brl(Math.abs(k.total))}</span>
-            </summary>
-            <ul className="pb-2 text-xs text-neutral-500 dark:text-neutral-400">
-              {k.transactions.map((t) => (
-                <li key={t.id} className="flex justify-between gap-4 py-1">
-                  <span className="shrink-0">{fmtDate(t.date)}</span>
-                  <span className="min-w-0 flex-1">{t.description}</span>
-                  <span className="shrink-0">{brl(t.amount)}</span>
-                </li>
-              ))}
-            </ul>
-          </details>
-        ))}
-      </div>
     </Card>
   );
 }
@@ -495,10 +288,6 @@ export default function BankAccount() {
   const last = current.at(-1);
   const summary = accountSummary(current, rules);
   const broker = brokerRecords.list.data ?? [];
-  const gaps = [
-    ...statementGaps(all).map((g) => ({ ...g, where: "na conta" })),
-    ...statementGaps(broker).map((g) => ({ ...g, where: "na corretora" })),
-  ];
 
   const flowMonths =
     view === "year" ? months.filter((m) => m.startsWith(year)) : months.slice(0, months.indexOf(month) + 1).slice(-FLOW_MONTHS);
@@ -530,7 +319,6 @@ export default function BankAccount() {
     all,
     broker,
   );
-  const brokerBalance = broker.filter((t) => t.date.slice(0, period.length) <= period).at(-1);
 
   const edit = (id: string) => setEditing(all.find((t) => t.id === id) ?? null);
   const ruleOf = (t: AccountTransaction) => allRules.find((r) => r.party === partyKey(t));
@@ -571,7 +359,7 @@ export default function BankAccount() {
     <div className="viz space-y-6">
       <PeriodHeader
         title="Conta"
-        subtitle="Extratos importados"
+        subtitle="Extrato importado"
         monthLabel="Mês"
         months={months}
         years={years}
@@ -589,15 +377,11 @@ export default function BankAccount() {
 
       {!ready || !last ? (
         <Card className="p-10 text-center text-sm text-neutral-500 dark:text-neutral-400">
-          {failed ? "Não foi possível carregar o extrato." : ready ? (broker.length ? "Falta o extrato da conta." : "Nenhum extrato importado.") : "Carregando..."}
+          {failed ? "Não foi possível carregar o extrato." : ready ? "Nenhum extrato importado." : "Carregando..."}
         </Card>
       ) : (
         <>
-          {gaps.map((g) => (
-            <p key={`${g.where}-${g.to}`} role="status" className={`text-sm tabular-nums ${WARN}`}>
-              Faltam lançamentos {g.where} entre {fmtDate(g.from)} e {fmtDate(g.to)} ({brl(g.amount)}).
-            </p>
-          ))}
+          <GapWarnings transactions={all} />
           <BalanceCheck transactions={all} settings={stored} onEdit={() => setTyping(true)} />
           <StatCards
             items={[
@@ -652,18 +436,10 @@ export default function BankAccount() {
                 unmatched={unmatched.filter((t) => t.date.startsWith(period))}
               />
             </div>
-            <div className="space-y-4">
-              <InvestmentTransfers
-                totals={summary.investments}
-                transfers={transfers.filter((t) => t.date.startsWith(period))}
-              />
-              {brokerBalance && (
-                <BrokerActivity
-                  summary={brokerSummary(broker.filter((t) => t.date.startsWith(period)))}
-                  balance={brokerBalance}
-                />
-              )}
-            </div>
+            <InvestmentTransfers
+              totals={summary.investments}
+              transfers={transfers.filter((t) => t.date.startsWith(period))}
+            />
           </div>
           <CategoryBreakdown
             title="Entradas por categoria"
@@ -681,8 +457,8 @@ export default function BankAccount() {
 
       {importing && ready && (
         <ImportModal
-          transactions={all}
-          broker={broker}
+          account="bank"
+          stored={all}
           onClose={() => setImporting(false)}
           onImported={(m) => {
             setPickedMonth(m);

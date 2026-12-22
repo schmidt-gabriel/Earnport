@@ -173,7 +173,7 @@ reload (the `/` route bounces to `/pf/geral` when PF was the side in use, via th
 component in `App.tsx`: an inline ternary in the `element` prop would be frozen at
 whatever the mode was when `App` last rendered). PF has no month/year filter, so
 the sidebar hides those selectors there and groups its pages under **Investimentos**
-(Geral, Renda fixa, FIIs) and **Conta** (Conta, Cartão).
+(Geral, Renda fixa, FIIs, Conta investimento) and **Conta** (Conta, Cartão).
 
 ### Pessoa Física: a carteira
 
@@ -313,11 +313,13 @@ side it undoes. "Investimentos" and "Entre contas" only move money, so they stay
 Entradas and Saídas. The card payment ("PAGAMENTO DE FATURA") is one line, "Cartão", and
 "Faturas do cartão" ties it to the imported invoice (same amount first, then nearest
 month). The broker's statement (XLSX, read by `lib/xlsx.ts` with browser APIs, no library)
-goes through the same endpoint with `account: "broker"`; "Conta investimento" pairs each
-transfer with it and "Na corretora" shows where the money went. It never touches Renda fixa
-or FIIs. "Distribuição de lucros" pairs `profit_distributions` (net of IRRF) with what
+goes through the same endpoint with `account: "broker"` and has its own page, **Conta
+investimento** (`/pf/conta-investimento`): idle balance, what was applied by kind and what
+was earned. Each page imports only its own file (shared pieces in `components/statements.tsx`); both show the
+transfers paired between the two statements. It never touches Renda fixa or FIIs. "Distribuição de lucros" pairs `profit_distributions` (net of IRRF) with what
 arrived, read only: whoever sent exactly a registered amount on its day is taken as the
-company, so any other transfer from them shows as "Sem registro no CNPJ". "Saldo atual" is typed by hand and compared with the statement at that moment.
+company, so any other transfer from them shows as "Sem registro no CNPJ". "Saldo atual" is typed by hand and compared with the statement at that moment. These checks only speak up
+when something does not match: no "Confere" labels.
 
 UI text on the PF side is deliberately terse: labels of at most 5 words, one badge
 per fact. No tooltips, no educational paragraphs. Percentages go through `pct()` in

@@ -518,7 +518,9 @@ export function LineChart({
   // A rate never starts at zero: frame the actual range with a little air.
   // A flat line gets air too: equal ticks would share a React key.
   const spread = max - min;
-  const lo = min - (spread ? spread * 0.25 : Math.abs(min) * 0.02);
+  const below = min - (spread ? spread * 0.25 : Math.abs(min) * 0.02);
+  // No negative axis for values that never go below zero.
+  const lo = min >= 0 ? Math.max(0, below) : below;
   const hi = max + (spread ? spread * 0.15 : Math.abs(max) * 0.02 || 1);
   const x = (i: number) => pad.left + (data.length === 1 ? plotW / 2 : (i / (data.length - 1)) * plotW);
   const y = (v: number) => pad.top + plotH - ((v - lo) / (hi - lo || 1)) * plotH;

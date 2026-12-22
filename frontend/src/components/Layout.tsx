@@ -25,6 +25,7 @@ const navInvestments = [
   { to: "/pf/geral", label: "Geral", end: true },
   { to: "/pf", label: "Renda fixa", end: true, newTo: "/pf?new=1" },
   { to: "/pf/fiis", label: "FIIs", end: true, newTo: "/pf/fiis?new=1" },
+  { to: "/pf/conta-investimento", label: "Conta investimento", end: true, newTo: "/pf/conta-investimento?new=1" },
 ];
 const navAccount = [
   { to: "/pf/conta", label: "Conta", end: true, newTo: "/pf/conta?new=1" },

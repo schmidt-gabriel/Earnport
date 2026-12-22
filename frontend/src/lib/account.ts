@@ -225,7 +225,7 @@ export function topRecipients(transactions: AccountTransaction[], rules: Map<str
 
 // The balance after the last transaction of each day (10) or month (7), the
 // length being how much of the date identifies the period. Expects oldest first.
-export function closingBalances(transactions: AccountTransaction[], length: 7 | 10) {
+export function closingBalances(transactions: StatementRow[], length: 7 | 10) {
   const closing = new Map<string, number>();
   for (const t of transactions) closing.set(t.date.slice(0, length), t.balance);
   return [...closing].map(([period, balance]) => ({ period, balance }));
@@ -360,15 +360,19 @@ const BROKER_KINDS: [kind: string, pattern: RegExp][] = [
 const brokerKind = (t: StatementRow) =>
   BROKER_KINDS.find(([, pattern]) => pattern.test(merchantKey(t.description)))?.[0] ?? OTHER;
 
-// What the broker did with the money: how much went into each kind of
+// What the broker did with the money: how much arrived (net), how much went into each kind of
 // investment (net of what came back) and what they paid.
 export function brokerSummary(transactions: BrokerTransaction[]) {
   const byKind = new Map<string, { kind: string; total: number; transactions: BrokerTransaction[] }>();
+  let received = 0;
   let applied = 0;
   let earnings = 0;
   for (const t of transactions) {
     const kind = brokerKind(t);
-    if (kind === TRANSFER) continue;
+    if (kind === TRANSFER) {
+      received += t.amount;
+      continue;
+    }
     const group = byKind.get(kind) ?? { kind, total: 0, transactions: [] };
     byKind.set(kind, group);
     group.total += t.amount;
@@ -376,7 +380,7 @@ export function brokerSummary(transactions: BrokerTransaction[]) {
     if (kind === EARNINGS) earnings += t.amount;
     else applied -= t.amount;
   }
-  return { applied, earnings, kinds: [...byKind.values()].sort((a, b) => a.total - b.total) };
+  return { received, applied, earnings, kinds: [...byKind.values()].sort((a, b) => a.total - b.total) };
 }
 
 export interface TransferMatch {
