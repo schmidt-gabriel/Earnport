@@ -173,12 +173,12 @@ reload (the `/` route bounces to `/pf/geral` when PF was the side in use, via th
 component in `App.tsx`: an inline ternary in the `element` prop would be frozen at
 whatever the mode was when `App` last rendered). PF has no month/year filter, so
 the sidebar hides those selectors there and groups its pages under **Investimentos**
-(Geral, Renda fixa, FIIs, Conta investimento) and **Conta** (Conta, Cartão).
+(Geral, Renda Fixa, Tesouro Direto, Fundos Imobiliários, Conta investimento) and **Conta** (Conta, Cartão).
 
 ### Pessoa Física: a carteira
 
-**Geral** (`/pf/geral`) is the PF landing page. Its modality card shows
-fixed-income invested principal. The "Valor atual" summary adds each fixed-income
+**Geral** (`/pf/geral`) is the PF landing page. Its modality cards show
+the invested principal of Renda Fixa and Tesouro apart. "Fixed income" below means both. The "Valor atual" summary adds each fixed-income
 position's typed-in `current_value` (its invested principal when not set, never the
 estimate), the FIIs at market value (quantity × quote, quantity × average price
 without a quote) and the last balance of the imported broker statement; it never
@@ -187,7 +187,7 @@ fixed-income principal plus the FII cost. The "Resultado" summary totals, per
 fixed-income position, `current_value - amount` when the current value is set and
 the estimated net gain otherwise, plus the FII price changes. Cash distributions are
 shown separately. The Result breakdown lists each asset's contribution to that total,
-in the order the Renda fixa and FIIs pages were last sorted by. It also lists the
+in the order the Renda Fixa, Tesouro and FIIs pages were last sorted by. It also lists the
 invested principal in active daily-liquidity positions and the maturity dates and
 projected net values of active positions redeemable only at maturity. A missing IPCA
 or Selic reference leaves that projected value pending. Future applications and
@@ -195,7 +195,7 @@ missing application dates are excluded. If a position without `current_value` la
 its IPCA or Selic estimate, "Resultado" is marked pending instead of showing a
 partial total.
 
-**Renda fixa** (`/pf`) is the real carteira of fixed-income titles actually
+**Renda Fixa** (`/pf`) is the real carteira of fixed-income titles actually
 bought. Each record carries `amount` (valor aplicado), `applied_at` and
 `broker` ("XP"). The card leads with the **invested principal** and shows the
 application date, the typed-in "Valor atual" (only when set) and contracted rate below it. The maturity value is labeled as
@@ -206,10 +206,11 @@ The CDI reference remains in `settings_invest` for existing projections but has 
 modal input. An IPCA or Selic position has no estimated value until the user
 provides that estimate.
 
-**Tesouro Direto** is a third `kind` (`tesouro`, label "Tesouro") on the same page,
-not a page of its own. The modal offers each kind only its indexers
-(`indexersFor`): Tesouro takes Selic, IPCA or prefixado; CDB and LCI/LCA take CDI,
-IPCA or prefixado. Choosing Tesouro defaults the liquidez to diária.
+**Tesouro Direto** (`/pf/tesouro`) is a page of its own for the third `kind` (`tesouro`), split
+from Renda Fixa by `isTesouro`. Same collection, card and form (`Investments.tsx` with the
+`tesouro` prop), without the Tipo field. The modal offers each kind only its indexers
+(`indexersFor`): Tesouro takes Selic, IPCA or prefixado, with liquidez diária by default;
+CDB and LCI/LCA take CDI, IPCA or prefixado.
 
 There used to be a second page, **Simulação** (`/pf`), a hypothetical "CDB ou LCI?"
 comparator with its own valor/prazo and the tie-rate (`equivalentTaxFreePct`). It
@@ -230,7 +231,7 @@ Investimentos **sorts** by application date, oldest first, with positions withou
 name (A-Z, pt-BR collation); FIIs offers the same selector, sorting by the record's
 `created` date ("Data de cadastro", no schema field for a purchase date) or by ticker.
 Each page remembers its choice in localStorage (`lib/useSortPref.ts`, keys
-`sort:renda-fixa` and `sort:fiis`). A backup overwrite import recreates the FII
+`sort:renda-fixa`, `sort:tesouro` and `sort:fiis`). A backup overwrite import recreates the FII
 records, so their `created` becomes the import time. The % líquido do CDI is still
 computed in `yieldFor` but neither shown nor used for ordering.
 
@@ -269,7 +270,7 @@ a gross/net/IR breakdown out. Rules:
 - **Avisos** (badges, nunca parágrafos): um título já vencido marca "Vencido" e um
   sem data de aplicação marca "Sem data de aplicação".
 
-**FIIs** (`/pf/fiis`) is the renda variável page. Each holding is a snapshot of
+**Fundos Imobiliários** (`/pf/fiis`, FIIs below) is the renda variável page. Each holding is a snapshot of
 its ticker, number of cotas, average purchase price and manually entered quote.
 The FII broker field suggests brokers already used in either PF portfolio.
 Cash distributions are separate dated records, linked to the FII. The page
@@ -315,10 +316,10 @@ Entradas and Saídas. The card payment ("PAGAMENTO DE FATURA") is one line, "Car
 month). The broker's statement (XLSX, read by `lib/xlsx.ts` with browser APIs, no library)
 goes through the same endpoint with `account: "broker"` and has its own page, **Conta
 investimento** (`/pf/conta-investimento`): idle balance, what was applied by kind and what
-was earned. Each page imports only its own file (shared pieces in `components/statements.tsx`); both show the
+was earned. It opens on the year, listed first. Each page imports only its own file (shared pieces in `components/statements.tsx`); both show the
 transfers paired between the two statements. "Ativos" (`lib/assets.ts`, pure, read only)
 closes the chain Distribuição de lucros -> Conta -> Conta investimento -> Ativos: purchases
-against Renda fixa (exact amount, days apart, or one title bought in parts) and FIIs (cost
+against Renda Fixa and Tesouro (exact amount, days apart, or one title bought in parts) and FIIs (cost
 within 0,1%, since the notes carry fees) and distributions per ticker. Geral adds the
 statement's last balance to "Valor atual". "Distribuição de lucros" pairs `profit_distributions` (net of IRRF) with what
 arrived, read only: whoever sent exactly a registered amount on its day is taken as the

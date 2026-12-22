@@ -64,7 +64,7 @@ const BY_CATEGORY: Record<string, IconName> = {
   Rendimento: "trend",
   Saque: "cash",
   "Tesouro Direto": "shield",
-  "Renda fixa": "clock",
+  "Renda Fixa": "clock",
   Bolsa: "bars",
   Rendimentos: "arrowIn",
   [CARD_BILL]: "card",

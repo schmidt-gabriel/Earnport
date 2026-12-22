@@ -85,9 +85,11 @@ The old `FABE_MASTER_*` variables remain accepted during migration.
   variação estimada por ativo; proventos recebidos ficam em separado.
   Também mostra o principal dos títulos com liquidez diária e as próximas
   datas de resgate com seus valores líquidos estimados.
-- **Renda fixa** (`/pf`): CDB e LCI/LCA com taxa CDI, IPCA + taxa ou prefixada.
+- **Renda Fixa** (`/pf`): CDB e LCI/LCA com taxa CDI, IPCA + taxa ou prefixada.
   O valor aplicado aparece em destaque. A estimativa de IPCA é informada no modal do investimento.
-- **FIIs** (`/pf/fiis`): informe manualmente ticker, cotas, preço médio,
+- **Tesouro Direto** (`/pf/tesouro`): títulos do Tesouro Direto (Selic, IPCA + taxa ou
+  prefixado), separados da renda fixa.
+- **Fundos Imobiliários** (`/pf/fiis`): informe manualmente ticker, cotas, preço médio,
   cotação e proventos recebidos. A tela mostra o valor atual, a variação de
   preço e o histórico de proventos.
 - **Cartão** (`/pf/cartao`): importe o CSV da fatura
@@ -105,7 +107,7 @@ The old `FABE_MASTER_*` variables remain accepted during migration.
 - **Conta investimento** (`/pf/conta-investimento`): importe o XLSX do extrato da
   corretora. A tela mostra o saldo parado, para onde foi o dinheiro (Tesouro,
   renda fixa, bolsa), os rendimentos e o que não bate com a conta ou com os
-  ativos cadastrados em Renda fixa e FIIs.
+  ativos cadastrados em Renda Fixa, Tesouro Direto e Fundos Imobiliários.
 
 Uma possível evolução futura é atualizar cotações e importar proventos
 automaticamente. A versão atual usa somente os valores informados pelo usuário.

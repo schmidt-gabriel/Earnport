@@ -175,7 +175,7 @@ export default function Fiis() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold">FIIs</h1>
+          <h1 className="text-2xl font-semibold">Fundos Imobiliários</h1>
           <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
             Renda variável · cotações e proventos manuais
           </p>

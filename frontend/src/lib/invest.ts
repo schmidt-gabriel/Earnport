@@ -43,6 +43,8 @@ export const DEFAULT_CDI = 13.9;
 
 export const kindLabel = (k: InvestKind) =>
   k === "cdb" ? "CDB" : k === "tesouro" ? "Tesouro" : "LCI/LCA";
+/** Tesouro Direto has its own page; every other kind lives in Renda Fixa. */
+export const isTesouro = (inv: Investment) => inv.kind === "tesouro";
 /** Indexers the form offers for each kind. The first one is the default. */
 export const indexersFor = (k: InvestKind): Indexer[] =>
   k === "tesouro" ? ["selic", "ipca", "fixed"] : ["cdi", "ipca", "fixed"];

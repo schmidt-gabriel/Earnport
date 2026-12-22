@@ -25,19 +25,24 @@ const RECEIVED = "var(--viz-s1)";
 const APPLIED = "var(--viz-s2)";
 const CHART_MONTHS = 6;
 
-const ASSET_GROUPS: AssetGroup[] = ["Tesouro Direto", "Renda fixa", "Bolsa", "Rendimentos"];
+const ASSET_GROUPS: AssetGroup[] = ["Tesouro Direto", "Renda Fixa", "Bolsa", "Rendimentos"];
 
 // Only what does not match is worth a word.
 const assetNote = (m: AssetMatch) =>
   ({
     ok: "",
     unknown: m.statement ? "Houve resgate" : "Sem compra no extrato",
-    "not-registered": m.group === "Rendimentos" || m.group === "Bolsa" ? "Não está em FIIs" : "Não está em Renda fixa",
+    "not-registered":
+      m.group === "Tesouro Direto"
+        ? "Não está em Tesouro Direto"
+        : m.group === "Renda Fixa"
+          ? "Não está em Renda Fixa"
+          : "Não está em Fundos Imobiliários",
     "not-in-statement": "Não está no extrato",
     different: `Diferença ${brl(m.statement - m.registered)}`,
   })[m.status];
 
-// What was bought at the broker against Renda fixa and FIIs.
+// What was bought at the broker against Renda Fixa, Tesouro and FIIs.
 function Assets({ matches }: { matches: AssetMatch[] }) {
   return (
     <Card className="p-4">
@@ -75,7 +80,7 @@ export default function BrokerAccount() {
   const titles = useCollection<Investment>("investments_invest", { sort: "applied_at" });
   const fiis = useCollection<FiiHolding>("fiis_invest", { sort: "ticker" });
   const dividends = useCollection<FiiDividend>("fii_dividends_invest", { sort: "payment_date" });
-  const [view, setView] = useState<PeriodView>("month");
+  const [view, setView] = useState<PeriodView>("year");
   const [pickedMonth, setPickedMonth] = useState("");
   const [pickedYear, setPickedYear] = useState("");
   const [importing, setImporting] = useState(false);
@@ -153,6 +158,7 @@ export default function BrokerAccount() {
         onView={setView}
         onMonth={setPickedMonth}
         onYear={setPickedYear}
+        yearFirst
       >
         <Button className="whitespace-nowrap" disabled={!ready} onClick={() => setImporting(true)}>
           Importar extrato
@@ -232,7 +238,7 @@ export default function BrokerAccount() {
           onClose={() => setImporting(false)}
           onImported={(m) => {
             setPickedMonth(m);
-            setView("month");
+            setPickedYear(m.slice(0, 4));
             setImporting(false);
           }}
         />

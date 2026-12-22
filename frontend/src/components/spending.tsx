@@ -90,6 +90,7 @@ export function PeriodHeader({
   onView,
   onMonth,
   onYear,
+  yearFirst = false,
   children,
 }: {
   title: string;
@@ -103,12 +104,14 @@ export function PeriodHeader({
   onView: (view: PeriodView) => void;
   onMonth: (month: string) => void;
   onYear: (year: string) => void;
+  yearFirst?: boolean;
   children: ReactNode;
 }) {
   const views: { key: PeriodView; label: string }[] = [
     { key: "month", label: monthView },
     { key: "year", label: "Ano" },
   ];
+  if (yearFirst) views.reverse();
   return (
     <div className="grid items-center gap-4 xl:grid-cols-[1fr_minmax(0,auto)_1fr]">
       <div>
