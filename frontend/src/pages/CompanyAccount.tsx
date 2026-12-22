@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { ColumnChart } from "../components/charts";
+import NewCompanyRecord from "../components/NewCompanyRecord";
 import { StatCards } from "../components/spending";
 import { Figure, ImportModal, WARN } from "../components/statements";
 import { Button, Card, Field, Modal, Select } from "../components/ui";
@@ -183,6 +184,7 @@ function LinkModal({
   transactions,
   byName,
   onClose,
+  onAdd,
   onSave,
 }: {
   match: CompanyMatch;
@@ -190,6 +192,7 @@ function LinkModal({
   transactions: CompanyTransaction[];
   byName?: Mark; // what its name is marked as
   onClose: () => void;
+  onAdd: () => void;
   onSave: (link: string, wholeName: boolean, correction: Correction | null) => Promise<unknown>;
 }) {
   const t = match.transaction;
@@ -275,7 +278,12 @@ function LinkModal({
             <p className={`pt-1 ${WARN}`}>Corrigir o registro para {brl(correction.paid)}?</p>
           </div>
         )}
-        <div className="flex justify-end gap-2 pt-2">
+        <div className="flex flex-wrap justify-end gap-2 pt-2">
+          {noteOf(match) === UNREGISTERED && (
+            <Button type="button" variant="ghost" className="mr-auto -ml-3" disabled={saving} onClick={onAdd}>
+              {t.amount < 0 ? "Adicionar despesa" : "Adicionar nota"}
+            </Button>
+          )}
           <Button type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
           {correction ? (
             <>
@@ -307,6 +315,7 @@ export default function CompanyAccount() {
   const platforms = usePlatforms();
   const [importing, setImporting] = useState(false);
   const [editing, setEditing] = useState("");
+  const [adding, setAdding] = useState<CompanyTransaction | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
 
   useEffect(() => {
@@ -508,9 +517,14 @@ export default function CompanyAccount() {
           transactions={all}
           byName={ruleOf(picked.transaction)?.mark}
           onClose={() => setEditing("")}
+          onAdd={() => {
+            setAdding(picked.transaction);
+            setEditing("");
+          }}
           onSave={(link, wholeName, correction) => saveLink(picked.transaction, link, wholeName, correction)}
         />
       )}
+      {adding && <NewCompanyRecord transaction={adding} onClose={() => setAdding(null)} />}
     </div>
   );
 }
