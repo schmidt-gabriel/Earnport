@@ -303,5 +303,22 @@ export function matchCompany(
   return { matches, missing };
 }
 
+// What the statement shows for a record once `t` is tied to it, when that differs
+// from what is registered; null when they agree. `chosen` is the record picked by
+// hand; without it, the automatic one. Only invoices and expenses can be corrected
+// from here: a distribution's amount also moves its month's IRRF, and an
+// assessment is calculated.
+export function correctionFor(match: CompanyMatch, transactions: CompanyTransaction[], chosen?: CompanyRecord) {
+  const record = chosen ?? match.record;
+  if (!record || (record.kind !== "imports" && record.kind !== "expenses")) return null;
+  const [registered] = record.amounts;
+  const { transaction: t } = match;
+  const paid = chosen
+    ? transactions.reduce((s, o) => s + (o.id === t.id || o.link === chosen.key ? cents(o.amount) : 0), 0)
+    : cents(registered) + cents(match.difference);
+  if (paid === cents(registered) || paid > 0 !== registered > 0) return null;
+  return { record, registered: Math.abs(registered), paid: Math.abs(paid) / 100 };
+}
+
 // Expenses still to be paid are not expected in the statement.
 export const paidExpenses = (expenses: Expense[]) => expenses.filter(expensePaid);

@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { ColumnChart } from "../components/charts";
 import { StatCards } from "../components/spending";
 import { Figure, ImportModal, WARN } from "../components/statements";
 import { Button, Card, Field, Modal, Select } from "../components/ui";
-import { fmtDate, brl, num } from "../lib/pb";
+import { pb, fmtDate, brl, num } from "../lib/pb";
 import {
   KIND_LABEL,
   MARK_LABEL,
@@ -12,6 +13,7 @@ import {
   companyMeans,
   companyParty,
   companyRecords,
+  correctionFor,
   daysApart,
   isMark,
   matchCompany,
@@ -42,17 +44,39 @@ const noteOf = (m: CompanyMatch) => {
   return m.difference ? `Diferença ${brl(m.difference)}` : "";
 };
 
-function Movements({ matches, onPick }: { matches: CompanyMatch[]; onPick: (t: CompanyTransaction) => void }) {
+function Movements({
+  matches,
+  onPick,
+  selected,
+  onToggle,
+}: {
+  matches: CompanyMatch[];
+  onPick: (t: CompanyTransaction) => void;
+  selected?: Set<string>; // with it, what has no record gets a checkbox
+  onToggle?: (id: string) => void;
+}) {
   return (
     <ul className="mt-3 divide-y divide-neutral-100 dark:divide-neutral-800">
       {matches.map((m) => {
         const t = m.transaction;
         return (
-          <li key={t.id}>
+          <li key={t.id} className="flex items-center">
+            {selected && (
+              <span className="w-6 shrink-0">
+                {noteOf(m) === UNREGISTERED && (
+                  <input
+                    type="checkbox"
+                    aria-label={`Selecionar ${companyParty(t.description)}, ${fmtDate(t.date)}`}
+                    checked={selected.has(t.id)}
+                    onChange={() => onToggle?.(t.id)}
+                  />
+                )}
+              </span>
+            )}
             <button
               type="button"
               onClick={() => onPick(t)}
-              className="flex w-full items-center gap-4 rounded-lg px-2 py-2 text-left text-sm tabular-nums hover:bg-neutral-50 dark:hover:bg-neutral-800/50"
+              className="flex min-w-0 flex-1 items-center gap-4 rounded-lg px-2 py-2 text-left text-sm tabular-nums hover:bg-neutral-50 dark:hover:bg-neutral-800/50"
             >
               <span className="w-20 shrink-0 text-neutral-500 dark:text-neutral-400">{fmtDate(t.date)}</span>
               <span className="min-w-0 flex-1">
@@ -74,18 +98,99 @@ function Movements({ matches, onPick }: { matches: CompanyMatch[]; onPick: (t: C
   );
 }
 
+// The year's differences. What has no record can be marked several at a time; a
+// difference in amount is settled one by one, in "Relacionar".
+function PendingCard({
+  year,
+  matches,
+  onPick,
+  onMark,
+}: {
+  year: number;
+  matches: CompanyMatch[];
+  onPick: (t: CompanyTransaction) => void;
+  onMark: (list: CompanyTransaction[], mark: Mark, wholeName: boolean) => Promise<unknown>;
+}) {
+  const [ids, setIds] = useState<Set<string>>(new Set());
+  const [wholeName, setWholeName] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const markable = matches.filter((m) => noteOf(m) === UNREGISTERED).map((m) => m.transaction);
+  const chosen = markable.filter((t) => ids.has(t.id));
+
+  function toggle(id: string) {
+    const next = new Set(ids);
+    if (!next.delete(id)) next.add(id);
+    setIds(next);
+  }
+  async function mark(value: Mark) {
+    setSaving(true);
+    setError("");
+    try {
+      await onMark(chosen, value, wholeName);
+      setIds(new Set());
+    } catch {
+      setError("Não foi possível salvar tudo.");
+    }
+    setSaving(false);
+  }
+
+  return (
+    <Card className="p-4">
+      <div className="flex items-center justify-between gap-4">
+        <h2 className="font-semibold">Não bate em {year}</h2>
+        {markable.length > 1 && (
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={chosen.length === markable.length}
+              onChange={(e) => setIds(new Set(e.target.checked ? markable.map((t) => t.id) : []))}
+            />
+            Selecionar todos
+          </label>
+        )}
+      </div>
+      {chosen.length > 0 && (
+        <div className="sticky top-2 z-10 mt-3 space-y-2 rounded-lg border border-neutral-200 bg-white p-3 text-sm dark:border-neutral-700 dark:bg-neutral-900">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <span className="tabular-nums">
+              {num(chosen.length, 0)} · {brl(chosen.reduce((s, t) => s + Math.abs(t.amount), 0))}
+            </span>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={wholeName} onChange={(e) => setWholeName(e.target.checked)} />
+              Todos com estes nomes
+            </label>
+          </div>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="ghost" disabled={saving} onClick={() => mark("none")}>{MARK_LABEL.none}</Button>
+            {chosen.every((t) => t.amount < 0) && (
+              <Button disabled={saving} onClick={() => mark("personal")}>{MARK_LABEL.personal}</Button>
+            )}
+          </div>
+        </div>
+      )}
+      {error && <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p>}
+      <Movements matches={matches} onPick={onPick} selected={ids} onToggle={toggle} />
+    </Card>
+  );
+}
+
+type Correction = NonNullable<ReturnType<typeof correctionFor>>;
+
 function LinkModal({
   match,
   records,
+  transactions,
   byName,
   onClose,
   onSave,
 }: {
   match: CompanyMatch;
   records: CompanyRecord[];
+  transactions: CompanyTransaction[];
   byName?: Mark; // what its name is marked as
   onClose: () => void;
-  onSave: (link: string, wholeName: boolean) => Promise<unknown>;
+  onSave: (link: string, wholeName: boolean, correction: Correction | null) => Promise<unknown>;
 }) {
   const t = match.transaction;
   const [link, setLink] = useState(t.link || (!match.record && byName) || "");
@@ -96,12 +201,15 @@ function LinkModal({
     .filter((r) => r.key === t.link || (r.amounts[0] > 0 === t.amount > 0 && daysApart(r.date, t.date) <= LINK_DAYS))
     .sort((a, b) => daysApart(a.date, t.date) - daysApart(b.date, t.date));
 
-  async function save(e: React.FormEvent) {
-    e.preventDefault();
+  const chosen = records.find((r) => r.key === link);
+  // Back to automatic from a choice of its own: what it will find is not known yet.
+  const correction = isMark(link) || (!link && t.link) ? null : correctionFor(match, transactions, chosen);
+
+  async function save(correct: boolean) {
     setSaving(true);
     setError("");
     try {
-      await onSave(link, wholeName);
+      await onSave(link, wholeName, correct ? correction : null);
       onClose();
     } catch {
       setError("Não foi possível salvar.");
@@ -111,7 +219,13 @@ function LinkModal({
 
   return (
     <Modal title="Relacionar" onClose={onClose}>
-      <form onSubmit={save} className="space-y-4">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          save(false);
+        }}
+        className="space-y-4"
+      >
         <div className="flex justify-between gap-4 text-sm tabular-nums">
           <div className="min-w-0">
             <p>{companyParty(t.description)}</p>
@@ -148,9 +262,31 @@ function LinkModal({
           <p className={`text-sm ${WARN}`}>Volta a conferir todos deste nome.</p>
         )}
         {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+        {correction && (
+          <div className="space-y-1 text-sm tabular-nums">
+            <p className="flex justify-between gap-4">
+              <span className="text-neutral-500 dark:text-neutral-400">Registrado</span>
+              {brl(correction.registered)}
+            </p>
+            <p className="flex justify-between gap-4">
+              <span className="text-neutral-500 dark:text-neutral-400">No extrato</span>
+              {brl(correction.paid)}
+            </p>
+            <p className={`pt-1 ${WARN}`}>Corrigir o registro para {brl(correction.paid)}?</p>
+          </div>
+        )}
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
-          <Button type="submit" disabled={saving}>{saving ? "Salvando..." : "Salvar"}</Button>
+          {correction ? (
+            <>
+              <Button type="submit" variant="ghost" disabled={saving}>Manter</Button>
+              <Button type="button" disabled={saving} onClick={() => save(true)}>
+                {saving ? "Salvando..." : "Corrigir"}
+              </Button>
+            </>
+          ) : (
+            <Button type="submit" disabled={saving}>{saving ? "Salvando..." : "Salvar"}</Button>
+          )}
         </div>
       </form>
     </Modal>
@@ -158,8 +294,9 @@ function LinkModal({
 }
 
 // The company's bank statement against Notas Fiscais, Despesas, Distribuição de
-// Lucros and Impostos. It never changes those records.
+// Lucros and Impostos. It only changes those records when asked to correct an amount.
 export default function CompanyAccount() {
+  const queryClient = useQueryClient();
   const { year, setYear, month, setMonth } = useYear();
   const transactions = useCollection<CompanyTransaction>("account_transactions", { sort: "date,position" });
   const rules = useCollection<CompanyRule>("account_rules", { sort: "party" });
@@ -220,7 +357,17 @@ export default function CompanyAccount() {
 
   // A mark goes to the name or to this transaction only; back to automatic
   // undoes both.
-  async function saveLink(t: CompanyTransaction, link: string, wholeName: boolean) {
+  async function saveLink(t: CompanyTransaction, link: string, wholeName: boolean, correction: Correction | null) {
+    if (correction) {
+      const id = correction.record.key.split(":")[1];
+      if (correction.record.kind === "expenses") {
+        await expenses.update.mutateAsync({ id, data: { amount: correction.paid } });
+      } else {
+        const usd = imports.list.data?.find((i) => i.id === id)?.amount_usd ?? 0;
+        // The effective rate is BRL received / USD sent, as in Notas Fiscais.
+        await imports.update.mutateAsync({ id, data: { amount_brl: correction.paid, rate: usd > 0 ? correction.paid / usd : 0 } });
+      }
+    }
     const rule = ruleOf(t);
     const named = isMark(link) && wholeName;
     if (named && !rule) await rules.create.mutateAsync({ party: companyKey(t), mark: link });
@@ -228,6 +375,27 @@ export default function CompanyAccount() {
     if (rule && (link === "" || (isMark(link) && !wholeName))) await rules.remove.mutateAsync(rule.id);
     const own = named ? "" : link;
     if ((t.link ?? "") !== own) await transactions.update.mutateAsync({ id: t.id, data: { link: own } });
+  }
+
+  // Several at once, straight to the API so the lists reload only at the end.
+  async function markMany(list: CompanyTransaction[], mark: Mark, wholeName: boolean) {
+    const options = { requestKey: null };
+    const setLink = (t: CompanyTransaction, link: string) =>
+      pb.collection("account_transactions").update(t.id, { link }, options);
+    try {
+      if (wholeName) {
+        for (const party of new Set(list.map(companyKey))) {
+          await pb.collection("account_rules").create({ party, mark }, options);
+        }
+        for (const t of list) if (t.link) await setLink(t, "");
+      } else {
+        for (const t of list) await setLink(t, mark);
+      }
+    } finally {
+      await Promise.all(
+        ["account_rules", "account_transactions"].map((name) => queryClient.invalidateQueries({ queryKey: [name] })),
+      );
+    }
   }
 
   return (
@@ -280,10 +448,13 @@ export default function CompanyAccount() {
           )}
           <div className="grid items-start gap-4 lg:grid-cols-2">
             {pending.length > 0 && (
-              <Card className="p-4">
-                <h2 className="font-semibold">Não bate em {year}</h2>
-                <Movements matches={pending} onPick={(t) => setEditing(t.id)} />
-              </Card>
+              <PendingCard
+                key={year}
+                year={year}
+                matches={pending}
+                onPick={(t) => setEditing(t.id)}
+                onMark={markMany}
+              />
             )}
             {absent.length > 0 && (
               <Card className="p-4">
@@ -334,9 +505,10 @@ export default function CompanyAccount() {
         <LinkModal
           match={picked}
           records={records}
+          transactions={all}
           byName={ruleOf(picked.transaction)?.mark}
           onClose={() => setEditing("")}
-          onSave={(link, wholeName) => saveLink(picked.transaction, link, wholeName)}
+          onSave={(link, wholeName, correction) => saveLink(picked.transaction, link, wholeName, correction)}
         />
       )}
     </div>

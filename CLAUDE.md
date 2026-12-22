@@ -487,8 +487,10 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   everything with that name (`account_rules`, which never overrides a relation found).
   Personal expenses add to the registered distributions in "Distribuição de lucros em ANO",
   on this page only: they create no record and do not touch the IRRF. Several transactions may share a
-  record. "Não bate" and "Fora do extrato" list the year's differences; the page never
-  changes the records.
+  record. "Não bate" and "Fora do extrato" list the year's differences. In "Não bate"
+  several payments without a record can be selected and marked at once. "Relacionar"
+  asks whether to correct an invoice or expense to what the statement shows
+  (`correctionFor`); nothing else there changes a record.
 - **Config → Dados** holds everything about the data itself: backup JSON, CSV per
   collection and the link to the PocketBase Admin (`/_/`).
 - **Charts** are hand-rolled SVG in `components/charts.tsx` (columns grouped/stacked,
