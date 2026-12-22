@@ -79,4 +79,31 @@ func TestReplaceStatementPeriod(t *testing.T) {
 	if got := countRecords(t, app, name); got != 5 {
 		t.Errorf("bank transactions after a broker import = %d, want 5", got)
 	}
+
+	// The company's keeps the record chosen by hand.
+	const company = "account_transactions"
+	a.Balance, b.Balance = 0, 0
+	if err := replaceStatementPeriod(app, company, []accountTransaction{a, b}); err != nil {
+		t.Fatal(err)
+	}
+	linked, err := app.FindFirstRecordByData(company, "description", "B")
+	if err != nil {
+		t.Fatal(err)
+	}
+	linked.Set("link", "expenses:abc")
+	if err := app.Save(linked); err != nil {
+		t.Fatal(err)
+	}
+	if err := replaceStatementPeriod(app, company, []accountTransaction{a, b}); err != nil {
+		t.Fatal(err)
+	}
+	if linked, err = app.FindFirstRecordByData(company, "description", "B"); err != nil {
+		t.Fatal(err)
+	}
+	if got := linked.GetString("link"); got != "expenses:abc" {
+		t.Errorf("link after reimport = %q, want expenses:abc", got)
+	}
+	if got := countRecords(t, app, company); got != 2 {
+		t.Errorf("company transactions = %d, want 2", got)
+	}
 }

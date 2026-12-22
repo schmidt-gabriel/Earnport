@@ -130,6 +130,15 @@ export function irrfDueDate(ym: string): string {
   return `${due.getFullYear()}-${pad(due.getMonth() + 1)}-${pad(due.getDate())}`;
 }
 
+// Snapshot of a quarter's IRPJ/CSLL assessment, written by the backend when it locks.
+export interface TaxPeriod extends BaseRecord {
+  year: number;
+  quarter: number; // 1..4
+  irpj: number;
+  irpj_adicional: number;
+  csll: number;
+}
+
 export interface RecurringService extends BaseRecord {
   name: string;
   // Category given to the expense this service posts; empty falls back to the
