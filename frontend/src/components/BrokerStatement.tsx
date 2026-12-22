@@ -16,10 +16,10 @@ import {
 import { matchAssets, type AssetGroup, type AssetMatch } from "../lib/assets";
 import type { FiiDividend, FiiHolding } from "../lib/fiis";
 import type { Investment } from "../lib/invest";
-import { ColumnChart, LineChart } from "../components/charts";
-import { CategoryBreakdown, PeriodHeader, StatCards, monthLabel, type PeriodView } from "../components/spending";
-import { GapWarnings, ImportModal, InvestmentTransfers, WARN, dayMonth } from "../components/statements";
-import { Button, Card } from "../components/ui";
+import { ColumnChart, LineChart } from "./charts";
+import { CategoryBreakdown, PeriodHeader, StatCards, monthLabel, type PeriodView } from "./spending";
+import { GapWarnings, ImportModal, InvestmentTransfers, WARN, dayMonth } from "./statements";
+import { Button, Card } from "./ui";
 
 const RECEIVED = "var(--viz-s1)";
 const APPLIED = "var(--viz-s2)";
@@ -73,7 +73,8 @@ function Assets({ matches }: { matches: AssetMatch[] }) {
   );
 }
 
-export default function BrokerAccount() {
+// The investment account, as a section of Geral with its own period.
+export default function BrokerStatement() {
   const records = useCollection<BrokerTransaction>("broker_transactions_invest", { sort: "date,position" });
   const bankRecords = useCollection<AccountTransaction>("account_transactions_invest", { sort: "date,position" });
   const ruleRecords = useCollection<AccountRule>("account_rules_invest", { sort: "party" });
@@ -145,8 +146,9 @@ export default function BrokerAccount() {
     .sort((a, b) => ASSET_GROUPS.indexOf(a.group) - ASSET_GROUPS.indexOf(b.group) || a.date.localeCompare(b.date));
 
   return (
-    <div className="viz space-y-6">
+    <section className="viz space-y-6">
       <PeriodHeader
+        section
         title="Conta investimento"
         subtitle="Extrato da corretora"
         monthLabel="Mês"
@@ -243,6 +245,6 @@ export default function BrokerAccount() {
           }}
         />
       )}
-    </div>
+    </section>
   );
 }

@@ -104,7 +104,7 @@ The old `FABE_MASTER_*` variables remain accepted during migration.
   cartão bate com o pagamento. Compara também o que entrou da empresa com a
   Distribuição de Lucros do lado CNPJ. Extratos que se sobrepõem não duplicam, e dias
   faltando geram um aviso. Informe o saldo atual para comparar com o extrato.
-- **Conta investimento** (`/pf/conta-investimento`): importe o XLSX do extrato da
+- **Conta investimento** (em Geral, `/pf/geral`): importe o XLSX do extrato da
   corretora. A tela mostra o saldo parado, para onde foi o dinheiro (Tesouro,
   renda fixa, bolsa), os rendimentos e o que não bate com a conta ou com os
   ativos cadastrados em Renda Fixa, Tesouro Direto e Fundos Imobiliários.

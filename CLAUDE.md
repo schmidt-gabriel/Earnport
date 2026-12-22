@@ -173,7 +173,7 @@ reload (the `/` route bounces to `/pf/geral` when PF was the side in use, via th
 component in `App.tsx`: an inline ternary in the `element` prop would be frozen at
 whatever the mode was when `App` last rendered). PF has no month/year filter, so
 the sidebar hides those selectors there and groups its pages under **Investimentos**
-(Geral, Renda Fixa, Tesouro Direto, Fundos Imobiliários, Conta investimento) and **Conta** (Conta, Cartão).
+(Geral, Renda Fixa, Tesouro Direto, Fundos Imobiliários) and **Conta** (Conta, Cartão).
 
 ### Pessoa Física: a carteira
 
@@ -314,8 +314,8 @@ side it undoes. "Investimentos" and "Entre contas" only move money, so they stay
 Entradas and Saídas. The card payment ("PAGAMENTO DE FATURA") is one line, "Cartão", and
 "Faturas do cartão" ties it to the imported invoice (same amount first, then nearest
 month). The broker's statement (XLSX, read by `lib/xlsx.ts` with browser APIs, no library)
-goes through the same endpoint with `account: "broker"` and has its own page, **Conta
-investimento** (`/pf/conta-investimento`): idle balance, what was applied by kind and what
+goes through the same endpoint with `account: "broker"` and is the last section of
+Geral, **Conta investimento** (`components/BrokerStatement.tsx`): idle balance, what was applied by kind and what
 was earned. It opens on the year, listed first. Each page imports only its own file (shared pieces in `components/statements.tsx`); both show the
 transfers paired between the two statements. "Ativos" (`lib/assets.ts`, pure, read only)
 closes the chain Distribuição de lucros -> Conta -> Conta investimento -> Ativos: purchases

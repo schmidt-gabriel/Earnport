@@ -22,11 +22,10 @@ const navAnnual = [
 // Pessoa Física: a separate app sharing the same DB (collections suffixed
 // `_invest`). It has no month/year filter.
 const navInvestments = [
-  { to: "/pf/geral", label: "Geral", end: true },
+  { to: "/pf/geral", label: "Geral", end: true, newTo: "/pf/geral?new=1" },
   { to: "/pf", label: "Renda Fixa", end: true, newTo: "/pf?new=1" },
   { to: "/pf/tesouro", label: "Tesouro Direto", end: true, newTo: "/pf/tesouro?new=1" },
   { to: "/pf/fiis", label: "Fundos Imobiliários", end: true, newTo: "/pf/fiis?new=1" },
-  { to: "/pf/conta-investimento", label: "Conta investimento", end: true, newTo: "/pf/conta-investimento?new=1" },
 ];
 const navAccount = [
   { to: "/pf/conta", label: "Conta", end: true, newTo: "/pf/conta?new=1" },
