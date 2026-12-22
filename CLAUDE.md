@@ -484,7 +484,8 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   within 5%, then the exact sum of several payments in the month (a monthly distribution) or
   of two (an expense). An amount that came back within 10 days is "Estornado". Instead of a
   record a payment can be marked "Não relacionar" or "Gasto pessoal (PF)", itself or
-  everything with that name (`account_rules`, which never overrides a relation found).
+  everything with that name (`account_rules`, which never overrides a relation found; a
+  transaction's own mark is an exception to its name's).
   Personal expenses add to the registered distributions in "Distribuição de lucros em ANO",
   on this page only: they create no record and do not touch the IRRF. Several transactions may share a
   record. "Não bate" and "Fora do extrato" list the year's differences. In "Não bate"
