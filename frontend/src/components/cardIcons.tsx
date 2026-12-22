@@ -1,0 +1,78 @@
+import { OTHER, UNKNOWN } from "../lib/card";
+
+// Line icons of the Cartão page (24x24 stroke paths, drawn inline like the rest
+// of the app's icons). They only decorate: the label beside them says it all.
+const circle = (cx: number, cy: number, r: number) =>
+  `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
+
+const PATHS = {
+  cart: [circle(8, 21, 1), circle(19, 21, 1), "M2 2h2l2.7 12.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 1.9-1.6L22 7H5.1"],
+  bag: ["M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z", "M3 6h18", "M16 10a4 4 0 0 1-8 0"],
+  plane: [
+    "M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z",
+  ],
+  car: [
+    "M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2",
+    "M9 17h6",
+    circle(7, 17, 2),
+    circle(17, 17, 2),
+  ],
+  wrench: [
+    "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z",
+  ],
+  utensils: ["M3 2v7a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V2", "M7 2v20", "M21 15V2a5 5 0 0 0-5 5v6a2 2 0 0 0 2 2h3Zm0 0v7"],
+  shield: ["M12 2 4 5v7c0 5 3.5 8.5 8 10 4.5-1.5 8-5 8-10V5Z"],
+  pill: ["m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z", "m8.5 8.5 7 7"],
+  repeat: ["m17 2 4 4-4 4", "M3 11v-1a4 4 0 0 1 4-4h14", "m7 22-4-4 4-4", "M21 13v1a4 4 0 0 1-4 4H3"],
+  ticket: [
+    "M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z",
+    "M13 5v2M13 11v2M13 17v2",
+  ],
+  dots: [circle(5, 12, 1), circle(12, 12, 1), circle(19, 12, 1)],
+  question: [circle(12, 12, 10), "M9.1 9a3 3 0 0 1 5.8 1c0 2-2.9 3-2.9 3", "M12 17h.01"],
+  tag: ["M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z", "M7.5 7.5h.01"],
+  card: ["M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z", "M2 10h20"],
+  cash: ["M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z", circle(12, 12, 2), "M6 12h.01M18 12h.01"],
+  calendar: ["M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z", "M3 10h18M8 2v4M16 2v4"],
+  clock: [circle(12, 12, 10), "M12 6v6l4 2"],
+  bars: ["M5 20v-8M12 20V4M19 20v-5"],
+};
+
+export type IconName = keyof typeof PATHS;
+
+const BY_CATEGORY: Record<string, IconName> = {
+  Assinaturas: "repeat",
+  Carro: "car",
+  Cinema: "ticket",
+  Compras: "bag",
+  "Farmácia e beleza": "pill",
+  Mercado: "cart",
+  Reforma: "wrench",
+  Restaurantes: "utensils",
+  Seguro: "shield",
+  Viagem: "plane",
+  [OTHER]: "dots",
+  [UNKNOWN]: "question",
+};
+
+// Categories created by the user get a plain tag.
+export const categoryIcon = (category: string): IconName => BY_CATEGORY[category] ?? "tag";
+
+export function CardIcon({ name, size = 18 }: { name: IconName; size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="shrink-0 text-neutral-400 dark:text-neutral-500"
+    >
+      {PATHS[name].map((d) => <path key={d} d={d} />)}
+    </svg>
+  );
+}
