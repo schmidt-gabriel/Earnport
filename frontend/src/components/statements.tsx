@@ -133,15 +133,17 @@ const TRANSFER_STATUS: Record<TransferMatch["status"], string> = {
 };
 
 export function InvestmentTransfers({
+  title,
   totals,
   transfers,
 }: {
+  title: string;
   totals: { sent: number; redeemed: number; net: number };
   transfers: TransferMatch[];
 }) {
   return (
     <Card className="p-4">
-      <h2 className="text-sm font-semibold text-neutral-700 dark:text-neutral-300">Conta investimento</h2>
+      <h2 className="text-sm font-semibold text-neutral-700 dark:text-neutral-300">{title}</h2>
       <p className="mt-0.5 text-[11px] text-neutral-400 dark:text-neutral-500">Conta x corretora</p>
       <div className="mt-3 grid grid-cols-3 gap-4">
         <Figure label="Enviado" value={brl(totals.sent)} />
