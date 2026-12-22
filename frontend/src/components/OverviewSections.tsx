@@ -9,6 +9,7 @@ import {
   expensePaid,
   IRRF_MONTHLY_LIMIT,
   IRRF_START_YEAR,
+  serviceStarted,
   suggestedIrrf,
 } from "../lib/types";
 import { pb, brl, usd, fmtDate, num, pct, quote } from "../lib/pb";
@@ -373,15 +374,17 @@ export function UpcomingPayments() {
   );
 
   const items = [
-    ...(services.list.data ?? []).map((s) => ({
-      key: s.id,
-      name: s.name,
-      day: s.exp_day,
-      amount: 0,
-      usd: false,
-      paid: paidThisMonth(s.name),
-      auto: s.payment_type === "auto",
-    })),
+    ...(services.list.data ?? [])
+      .filter((s) => serviceStarted(s, expenses.list.data ?? [], ym))
+      .map((s) => ({
+        key: s.id,
+        name: s.name,
+        day: s.exp_day,
+        amount: 0,
+        usd: false,
+        paid: paidThisMonth(s.name),
+        auto: s.payment_type === "auto",
+      })),
     ...monthScheduled.map((e) => ({
       key: e.id,
       name: e.payee?.trim() || e.notes || e.category,

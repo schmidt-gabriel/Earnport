@@ -89,6 +89,12 @@ export const expenseMatchesService = (e: Expense, service: string) => {
   return (e.payee ?? "").trim().toUpperCase() === s || e.category.trim().toUpperCase() === s;
 };
 
+// A service is only due from its first expense on, or from when it was added:
+// months before that never had it. `ym` is "YYYY-MM".
+export const serviceStarted = (service: RecurringService, expenses: Expense[], ym: string) =>
+  (service.created ?? "").slice(0, 7) <= ym ||
+  expenses.some((e) => e.date.slice(0, 7) <= ym && expenseMatchesService(e, service.name));
+
 export interface ProfitDistribution extends BaseRecord {
   month: string;
   amount: number;

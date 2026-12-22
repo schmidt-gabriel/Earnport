@@ -387,7 +387,8 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
 - **Notas fiscais R$50k:** it is the accounting fee tier threshold, not a legal cap.
   Contador's table: ≤R$50k → R$295/mês; R$50k–100k → R$444; R$100k–1M → R$622; >R$1M → R$918.
 - **Recurring services** (`recurring_services`) have a due day; on the Dashboard a
-  service shows red "atrasado" if past its day with no matching expense that month.
+  service shows red "atrasado" if past its day with no matching expense that month. It is
+  only expected from its first expense (or from when it was added) on (`serviceStarted`).
   Matching is by payee: an expense whose `payee` equals the service name marks it paid
   (`expenseMatchesService`); the `category` is still accepted for the same match because
   that is how they matched before expenses had a payee. A service may carry its own
