@@ -166,7 +166,8 @@ two can never disagree; localStorage only remembers which side to land on after 
 reload (the `/` route bounces to `/pf/geral` when PF was the side in use, via the `Home`
 component in `App.tsx`: an inline ternary in the `element` prop would be frozen at
 whatever the mode was when `App` last rendered). PF has no month/year filter, so
-the sidebar hides those selectors there.
+the sidebar hides those selectors there and groups its pages under **Investimentos**
+(Geral, Renda fixa, FIIs) and **Conta** (Cartão).
 
 ### Pessoa Física: a carteira
 
@@ -283,6 +284,10 @@ The "Fatura | Ano" switch swaps the page for a year (by invoice month): totals, 
 column per invoice, the categories of the year and "Projeção das próximas faturas" (6
 months). The projection always starts from the latest invoice: its installments still to
 come plus the average cash purchases of the last 3 invoices, refunds excluded.
+Both views list the "Top 10 gastos" by merchant, net of refunds; a row opens its
+purchases of the period in a modal. The icons
+(`components/cardIcons.tsx`) are neutral on purpose: blue and orange already mean cash and
+installments.
 The category is **resolved on display**: the transaction's own `category`, else the
 merchant's rule, else `INFERENCE` in `lib/card.ts` (ordered, first match wins), else
 "Não identificado" ("Outros" is only ever picked by hand). So a stored `category`

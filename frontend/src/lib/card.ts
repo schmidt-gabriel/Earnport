@@ -198,6 +198,31 @@ export function invoiceSummary(transactions: CardTransaction[], rules: Map<strin
   return { total: cash + installments, cash, installments, upcoming, categories };
 }
 
+// Where the most money went, by merchant and net of refunds.
+export function topMerchants(transactions: CardTransaction[], rules: Map<string, string>, limit = 10) {
+  const byMerchant = new Map<
+    string,
+    { key: string; name: string; category: string; total: number; transactions: CardTransaction[] }
+  >();
+  for (const t of transactions) {
+    const key = merchantKey(t.merchant);
+    const entry = byMerchant.get(key) ?? {
+      key,
+      name: t.merchant,
+      category: categoryOf(t, rules),
+      total: 0,
+      transactions: [],
+    };
+    byMerchant.set(key, entry);
+    entry.total += t.amount;
+    entry.transactions.push(t);
+  }
+  return [...byMerchant.values()]
+    .filter((m) => m.total > 0)
+    .sort((a, b) => b.total - a.total)
+    .slice(0, limit);
+}
+
 // ("2027-11", 3) -> "2028-02"
 function addMonths(month: string, count: number) {
   const at = Number(month.slice(5, 7)) - 1 + count;

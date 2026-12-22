@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { useCollection } from "../lib/useCollection";
@@ -17,6 +17,7 @@ import {
   parseCardCsv,
   projection,
   samePurchase,
+  topMerchants,
   type CardInvoice,
   type CardRule,
   type CardTransaction,
@@ -24,6 +25,7 @@ import {
   type MonthInvoice,
   type ParsedTransaction,
 } from "../lib/card";
+import { CardIcon, categoryIcon, type IconName } from "../components/cardIcons";
 import { ColumnChart } from "../components/charts";
 import { Button, Card, Field, Input, Modal, Select } from "../components/ui";
 
@@ -274,7 +276,10 @@ function CategoryRow({
         onClick={onToggle}
         className="flex w-full items-center gap-4 px-4 py-3 text-left hover:bg-neutral-50 dark:hover:bg-neutral-800/50"
       >
-        <span className="w-36 shrink-0 text-sm font-medium">{group.category}</span>
+        <span className="flex w-44 shrink-0 items-center gap-3 text-sm font-medium">
+          <CardIcon name={categoryIcon(group.category)} />
+          <span className="min-w-0 truncate">{group.category}</span>
+        </span>
         <span className="flex h-4 min-w-0 flex-1 gap-0.5" aria-hidden="true">
           {bar.cash > 0 && (
             <span
@@ -331,12 +336,15 @@ function CategoryRow({
   );
 }
 
-function StatCards({ items }: { items: { label: string; value: number }[] }) {
+function StatCards({ items }: { items: { label: string; value: number; icon: IconName }[] }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {items.map((item) => (
         <Card key={item.label} className="p-4">
-          <p className="text-xs text-neutral-500 dark:text-neutral-400">{item.label}</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs text-neutral-500 dark:text-neutral-400">{item.label}</p>
+            <CardIcon name={item.icon} size={16} />
+          </div>
           <p className="mt-1 text-lg font-semibold tabular-nums">{brl(item.value)}</p>
         </Card>
       ))}
@@ -388,6 +396,69 @@ function CategoryBreakdown({
   );
 }
 
+function TopMerchants({ items, total }: { items: ReturnType<typeof topMerchants>; total: number }) {
+  const [openKey, setOpenKey] = useState("");
+  const opened = items.find((m) => m.key === openKey);
+  if (!items.length) return null;
+  return (
+    <Card className="p-4">
+      <h2 className="text-sm font-semibold text-neutral-700 dark:text-neutral-300">Top 10 gastos</h2>
+      <p className="mt-0.5 text-[11px] text-neutral-400 dark:text-neutral-500">Por loja</p>
+      {/* Two columns read top to bottom: 1 to 5, then 6 to 10. */}
+      <ol className="mt-3 grid gap-x-10 lg:grid-flow-col lg:grid-cols-2 lg:grid-rows-5">
+        {items.map((m, i) => (
+          <li key={m.key}>
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => setOpenKey(m.key)}
+              className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-neutral-50 dark:hover:bg-neutral-800/50"
+            >
+              <span className="w-5 shrink-0 text-right text-sm tabular-nums text-neutral-400 dark:text-neutral-500">
+                {num(i + 1)}
+              </span>
+              <CardIcon name={categoryIcon(m.category)} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm">{m.name}</span>
+                <span className="block text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
+                  {num(m.transactions.length)} {m.transactions.length === 1 ? "lançamento" : "lançamentos"}
+                </span>
+              </span>
+              <span className="shrink-0 text-right tabular-nums">
+                <span className="block text-sm font-medium">{brl(m.total)}</span>
+                <span className="block text-xs text-neutral-500 dark:text-neutral-400">{pct(total ? (m.total / total) * 100 : 0)}%</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+      {opened && (
+        <Modal title={opened.name} onClose={() => setOpenKey("")}>
+          <table className="w-full text-sm tabular-nums">
+            <tbody>
+              {opened.transactions.map((t) => (
+                <tr key={t.id} className="border-b border-neutral-100 dark:border-neutral-800">
+                  <td className="py-2">{fmtDate(t.date)}</td>
+                  <td className="px-3 py-2 text-neutral-500 dark:text-neutral-400">
+                    {t.installments > 0 && `${t.installment} de ${t.installments}`}
+                  </td>
+                  <td className="py-2 text-right">{brl(t.amount)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="font-semibold">
+                <td colSpan={2} className="pt-3">Total</td>
+                <td className="pt-3 text-right">{brl(opened.total)}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </Modal>
+      )}
+    </Card>
+  );
+}
+
 const shareOf = (v: number, total: number) => num(total ? (v / total) * 100 : 0);
 
 // The invoices due in one year, and what the next ones should look like.
@@ -403,17 +474,18 @@ function YearView({
   onEdit: (t: CardTransaction) => void;
 }) {
   const ofYear = invoices.filter((i) => i.month.startsWith(year));
-  const summary = invoiceSummary(ofYear.flatMap((i) => i.transactions), rules);
+  const transactions = ofYear.flatMap((i) => i.transactions);
+  const summary = invoiceSummary(transactions, rules);
   // Always from the latest invoice, whatever the year on screen.
   const next = projection(invoices);
   return (
     <>
       <StatCards
         items={[
-          { label: `Total de ${year}`, value: summary.total },
-          { label: `Média por fatura (${num(ofYear.length)})`, value: summary.total / Math.max(1, ofYear.length) },
-          { label: `À vista (${shareOf(summary.cash, summary.total)}%)`, value: summary.cash },
-          { label: `Parcelado (${shareOf(summary.installments, summary.total)}%)`, value: summary.installments },
+          { label: `Total de ${year}`, value: summary.total, icon: "card" },
+          { label: `Média por fatura (${num(ofYear.length)})`, value: summary.total / Math.max(1, ofYear.length), icon: "bars" },
+          { label: `À vista (${shareOf(summary.cash, summary.total)}%)`, value: summary.cash, icon: "cash" },
+          { label: `Parcelado (${shareOf(summary.installments, summary.total)}%)`, value: summary.installments, icon: "calendar" },
         ]}
       />
       <div className="grid gap-4 lg:grid-cols-2">
@@ -421,7 +493,7 @@ function YearView({
           title={`Faturas de ${year}`}
           subtitle="Por mês de vencimento"
           data={invoiceTotals(ofYear).map((i) => ({
-            label: monthLabel(i.month),
+            label: monthLabel(i.month).slice(0, 3),
             values: [i.installments, i.cash],
           }))}
           series={[
@@ -450,27 +522,52 @@ function YearView({
         />
       </div>
       <CategoryBreakdown summary={summary} onEdit={onEdit} />
+      <TopMerchants items={topMerchants(transactions, rules)} total={summary.total} />
     </>
   );
 }
 
 type View = "invoice" | "year";
 
-function ViewSwitch({ view, onChange }: { view: View; onChange: (view: View) => void }) {
-  const options: { key: View; label: string }[] = [
-    { key: "invoice", label: "Fatura" },
-    { key: "year", label: "Ano" },
-  ];
+const VIEWS: { key: View; label: string }[] = [
+  { key: "invoice", label: "Fatura" },
+  { key: "year", label: "Ano" },
+];
+
+// Row of options in a pill. One too long for its place scrolls sideways, with
+// the selected option kept in sight.
+function Segmented<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: { key: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = box.current;
+    const selected = el?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (el && selected) el.scrollLeft = selected.offsetLeft - (el.clientWidth - selected.offsetWidth) / 2;
+  }, [value, options.length]);
   return (
-    <div role="group" aria-label="Período" className="flex gap-1 rounded-lg bg-neutral-100 p-1 dark:bg-neutral-800">
+    <div
+      ref={box}
+      role="group"
+      aria-label={label}
+      className="relative flex max-w-full gap-1 overflow-x-auto rounded-lg bg-neutral-100 p-1 [scrollbar-width:thin] dark:bg-neutral-800"
+    >
       {options.map((o) => (
         <button
           key={o.key}
           type="button"
-          aria-pressed={view === o.key}
+          aria-pressed={value === o.key}
           onClick={() => onChange(o.key)}
-          className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-            view === o.key
+          className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium tabular-nums transition-colors ${
+            value === o.key
               ? "bg-white text-neutral-900 shadow-sm dark:bg-neutral-900 dark:text-neutral-100"
               : "text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200"
           }`}
@@ -491,7 +588,6 @@ export default function CreditCard() {
   const [pickedYear, setPickedYear] = useState("");
   const [importing, setImporting] = useState(false);
   const [editing, setEditing] = useState<CardTransaction | null>(null);
-  const [error, setError] = useState("");
   const [searchParams, setSearchParams] = useSearchParams();
 
   useEffect(() => {
@@ -552,46 +648,48 @@ export default function CreditCard() {
     if (rule) await ruleRecords.remove.mutateAsync(rule.id);
   }
 
-  async function deleteInvoice() {
-    if (!invoice || !window.confirm(`Excluir a fatura de ${monthLabel(invoice.month)}?`)) return;
-    setError("");
-    try {
-      await invoices.remove.mutateAsync(invoice.id);
-      setMonth("");
-    } catch {
-      setError("Não foi possível excluir a fatura.");
-    }
-  }
-
   return (
     <div className="viz space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="grid items-center gap-4 xl:grid-cols-[1fr_minmax(0,auto)_1fr]">
         <div>
           <h1 className="text-2xl font-semibold">Cartão</h1>
-          <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">Faturas importadas do CSV</p>
+          <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400 whitespace-nowrap">Faturas importadas do CSV</p>
         </div>
-        <div className="flex items-center gap-2">
-          {invoice && <ViewSwitch view={view} onChange={setView} />}
-          {invoice && view === "year" && (
-            <Select aria-label="Ano" value={year} onChange={(e) => setPickedYear(e.target.value)}>
-              {years.map((y) => <option key={y} value={y}>{y}</option>)}
-            </Select>
-          )}
-          {invoice && view === "invoice" && (
+        <div className="flex min-w-0 items-center justify-center gap-2 xl:max-w-xl 2xl:max-w-3xl">
+          {invoice && (
             <>
-              <Select aria-label="Fatura" value={invoice.month} onChange={(e) => setMonth(e.target.value)}>
-                {allInvoices.map((i) => <option key={i.id} value={i.month}>{monthLabel(i.month)}</option>)}
-              </Select>
-              <Button variant="danger" onClick={deleteInvoice}>Excluir</Button>
+              <div className="shrink-0">
+                <Segmented label="Período" options={VIEWS} value={view} onChange={setView} />
+              </div>
+              {/* Periods read left to right, oldest first. Both rows share one cell, the
+                  unused one invisible, so switching views never moves the start. */}
+              <div className="grid min-w-0 grid-cols-[minmax(0,auto)] justify-items-start">
+                <div className={`col-start-1 row-start-1 max-w-full ${view === "invoice" ? "" : "invisible"}`}>
+                  <Segmented
+                    label="Fatura"
+                    options={[...allInvoices].reverse().map((i) => ({ key: i.month, label: monthLabel(i.month) }))}
+                    value={invoice.month}
+                    onChange={setMonth}
+                  />
+                </div>
+                <div className={`col-start-1 row-start-1 max-w-full ${view === "year" ? "" : "invisible"}`}>
+                  <Segmented
+                    label="Ano"
+                    options={[...years].reverse().map((y) => ({ key: y, label: y }))}
+                    value={year}
+                    onChange={setPickedYear}
+                  />
+                </div>
+              </div>
             </>
           )}
+        </div>
+        <div className="flex xl:justify-end">
           <Button className="whitespace-nowrap" disabled={!ready} onClick={() => setImporting(true)}>
             Importar CSV
           </Button>
         </div>
       </div>
-
-      {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
       {!ready || !invoice ? (
         <Card className="p-10 text-center text-sm text-neutral-500 dark:text-neutral-400">
@@ -603,13 +701,14 @@ export default function CreditCard() {
         <>
           <StatCards
             items={[
-              { label: "Total da fatura", value: summary.total },
-              { label: `À vista (${shareOf(summary.cash, summary.total)}%)`, value: summary.cash },
-              { label: `Parcelado (${shareOf(summary.installments, summary.total)}%)`, value: summary.installments },
-              { label: "Ainda a vencer", value: summary.upcoming },
+              { label: "Total da fatura", value: summary.total, icon: "card" },
+              { label: `À vista (${shareOf(summary.cash, summary.total)}%)`, value: summary.cash, icon: "cash" },
+              { label: `Parcelado (${shareOf(summary.installments, summary.total)}%)`, value: summary.installments, icon: "calendar" },
+              { label: "Ainda a vencer", value: summary.upcoming, icon: "clock" },
             ]}
           />
           <CategoryBreakdown summary={summary} onEdit={setEditing} />
+          <TopMerchants items={topMerchants(current, rules)} total={summary.total} />
 
           {forecast.length > 0 && (
             <div className="grid gap-4 lg:grid-cols-2">

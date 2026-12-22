@@ -21,11 +21,17 @@ const navAnnual = [
 
 // Pessoa Física: a separate app sharing the same DB (collections suffixed
 // `_invest`). It has no month/year filter.
-const navPF = [
+const navInvestments = [
   { to: "/pf/geral", label: "Geral", end: true },
   { to: "/pf", label: "Renda fixa", end: true, newTo: "/pf?new=1" },
   { to: "/pf/fiis", label: "FIIs", end: true, newTo: "/pf/fiis?new=1" },
+];
+const navAccount = [
   { to: "/pf/cartao", label: "Cartão", end: true, newTo: "/pf/cartao?new=1" },
+];
+const navPF = [
+  { label: "Investimentos", items: navInvestments },
+  { label: "Conta", items: navAccount },
 ];
 
 type NavItem = { to: string; label: string; end?: boolean; newTo?: string };
@@ -228,7 +234,16 @@ export default function Layout() {
           )}
           <nav className="flex-1 space-y-1">
             {mode === "pf" ? (
-              navPF.map((item) => <NavRow key={item.to} item={item} />)
+              navPF.map((group) => (
+                <div key={group.label} role="group" aria-label={group.label} className="space-y-1 pb-3">
+                  <p className="px-3 pb-1 text-xs font-medium text-neutral-400 dark:text-neutral-500">
+                    {group.label}
+                  </p>
+                  {group.items.map((item) => (
+                    <NavRow key={item.to} item={item} />
+                  ))}
+                </div>
+              ))
             ) : (
               <>
                 {navMonthly.map((item) => (

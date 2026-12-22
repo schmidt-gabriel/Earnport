@@ -213,7 +213,6 @@ export function ColumnChart({
   // Without an axis there is no gutter to reserve, and the labels grow so they
   // stay readable in a half-width card.
   const padLeft = directLabels ? PAD.right : PAD.left;
-  const labelEvery = directLabels ? Math.ceil(data.length / 12) : 1;
   const plotW = W - padLeft - PAD.right;
   const padTop = directLabels ? 34 : PAD.top;
   const plotH = height - padTop - PAD.bottom;
@@ -227,6 +226,10 @@ export function ColumnChart({
   const y = (v: number) => padTop + plotH - (v / top) * plotH;
 
   const band = plotW / Math.max(data.length, 1);
+  // Skip labels when the widest one (about 10 units per character) would touch
+  // its neighbour.
+  const widest = Math.max(0, ...data.map((d, i) => Math.max(d.label.length, tick(totals[i]).length))) * 10;
+  const labelEvery = directLabels ? Math.ceil(widest / band) || 1 : 1;
   const barW = Math.min(directLabels ? 36 : BAR_MAX, (band * 0.62) / (stacked ? 1 : series.length));
   const groupW = stacked ? barW : barW * series.length + GAP * (series.length - 1);
 
