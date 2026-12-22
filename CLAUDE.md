@@ -38,14 +38,16 @@ backend/
       export.go                 # /api/export/* and /api/import/backup
       autoregister.go           # auto-debited recurring services post their expense
       notify.go                 # investment webhook: maturity notices
+      card.go                   # /api/card/import (replaces a month's card invoice)
 frontend/
   src/pages/                    # Dashboard, Remittances, Imports, Expenses,
                                 # ProfitDistributions, Taxes, Config, Export, Login,
-                                # PortfolioOverview, Investments, Fiis (Pessoa Física)
+                                # PortfolioOverview, Investments, Fiis, CreditCard (Pessoa Física)
   src/lib/                      # pb (client + formatters), numberFormat (separator
                                 # preference), money (MoneyInput helpers), useCollection,
                                 # types, theme, useSortPref, mode (PJ/PF switch),
-                                # invest (renda fixa calculator), fiis
+                                # invest (renda fixa calculator), fiis,
+                                # card (invoice CSV, category inference)
   src/components/               # ui primitives, Layout,
                                 # OverviewSections (year strip + month cards of
                                 # the landing page), charts (SVG chart kit),
@@ -130,7 +132,10 @@ each with its `*_set` flag, manually entered cash_balance, notification_webhook_
 `notifications_invest` (key unique, event, sent_at: log of webhook notices
 already delivered; operational, left out of exports),
 `fiis_invest` (ticker, quantity, average_price, current_price, quoted_at,
-broker), `fii_dividends_invest` (fii relation, payment_date, amount).
+broker), `fii_dividends_invest` (fii relation, payment_date, amount),
+`card_invoices_invest` (month "YYYY-MM", unique), `card_transactions_invest` (invoice
+relation, date, merchant, holder, amount, installment, installments, category),
+`card_rules_invest` (merchant normalized and unique, category).
 The legacy `cdi_pct` field remains for old backup imports; new positions use
 `indexer` and `rate_pct`.
 The settings singleton used to carry the simulation's `amount` and `months` as well;
@@ -265,6 +270,19 @@ shows market value, unrealized price change and received distributions without
 combining distributions into the price change. Both PF collections are exported
 and imported with backups. Automatic quotes and distribution imports are a
 possible future feature; this version keeps both inputs manual.
+
+**Cartão** (`/pf/cartao`) shows credit card invoices imported from the bank's CSV
+(`Data;Estabelecimento;Portador;Valor;Parcela`). `lib/card.ts` (pure) parses it in the
+browser; an unreadable line refuses the whole file. The month comes from the file name
+and can be changed. `POST /api/card/import` replaces that month's transactions in one
+transaction. The previous invoice's payment ("Pagamento...", negative) is skipped; any
+other negative is a refund and reduces the totals. "Ainda a vencer" and "Parcelas já
+contratadas" project the remaining installments of the selected invoice only.
+The category is **resolved on display**: the transaction's own `category`, else the
+merchant's rule, else `INFERENCE` in `lib/card.ts` (ordered, first match wins), else
+"Não identificado". So a stored `category` always means a manual "Só esta compra", and
+improving the inference reaches old invoices. That correction follows the purchase
+(`samePurchase`) to its other installments and survives a reimport.
 
 UI text on the PF side is deliberately terse: labels of at most 5 words, one badge
 per fact. No tooltips, no educational paragraphs. Percentages go through `pct()` in

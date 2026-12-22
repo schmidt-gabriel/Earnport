@@ -90,6 +90,10 @@ The old `FABE_MASTER_*` variables remain accepted during migration.
 - **FIIs** (`/pf/fiis`): informe manualmente ticker, cotas, preço médio,
   cotação e proventos recebidos. A tela mostra o valor atual, a variação de
   preço e o histórico de proventos.
+- **Cartão** (`/pf/cartao`): importe o CSV da fatura
+  (`Data;Estabelecimento;Portador;Valor;Parcela`). A tela mostra os gastos por
+  categoria e as parcelas já contratadas das próximas faturas. A categoria é
+  inferida pela loja e pode ser corrigida para a loja toda ou só para uma compra.
 
 Uma possível evolução futura é atualizar cotações e importar proventos
 automaticamente. A versão atual usa somente os valores informados pelo usuário.

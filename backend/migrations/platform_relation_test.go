@@ -22,6 +22,24 @@ func newRecord(t *testing.T, app core.App, collection string, data map[string]an
 	return r
 }
 
+// revertPlatformRelation undoes the platform relation migration, along with any
+// newer one stacked on top of it.
+func revertPlatformRelation(t *testing.T, runner *core.MigrationsRunner) {
+	t.Helper()
+	for {
+		reverted, err := runner.Down(1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(reverted) == 0 {
+			t.Fatal("the platform relation migration was not applied")
+		}
+		if reverted[0] == "1752040000_platform_relation.go" {
+			return
+		}
+	}
+}
+
 // Records written while the platform was free text come out of the migration
 // pointing at the platform of the same name; a name missing from the list
 // becomes an inactive platform, and an empty client default stays empty.
@@ -36,13 +54,7 @@ func TestPlatformRelationMigration(t *testing.T) {
 	}
 
 	runner := core.NewMigrationsRunner(app, core.AppMigrations)
-	reverted, err := runner.Down(1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(reverted) != 1 || reverted[0] != "1752040000_platform_relation.go" {
-		t.Fatalf("reverted %v, want the platform relation migration", reverted)
-	}
+	revertPlatformRelation(t, runner)
 
 	deel := newRecord(t, app, "platforms", map[string]any{"name": "Deel", "active": true})
 	client := newRecord(t, app, "clients", map[string]any{"name": "Acme", "default_platform": "Deel"})
@@ -90,9 +102,7 @@ func TestPlatformRelationMigration(t *testing.T) {
 	}
 
 	// Down brings the names back.
-	if _, err := runner.Down(1); err != nil {
-		t.Fatal(err)
-	}
+	revertPlatformRelation(t, runner)
 	r, err := app.FindRecordById("imports", imp.Id)
 	if err != nil {
 		t.Fatal(err)

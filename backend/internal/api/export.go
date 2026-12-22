@@ -31,6 +31,9 @@ var exportable = []string{
 	"settings_invest",
 	"fiis_invest",
 	"fii_dividends_invest",
+	"card_invoices_invest",
+	"card_transactions_invest",
+	"card_rules_invest",
 }
 
 // registerExportRoutes wires the data-export endpoints.
