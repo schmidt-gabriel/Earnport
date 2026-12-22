@@ -1,0 +1,415 @@
+// Bank account statement (Pessoa Física): CSV parsing, category inference and
+// the figures of the Conta page. Pure, no React/IO.
+import { OTHER, UNKNOWN, categoryOptions, inferCategory, merchantKey } from "./card";
+import { serialToDate, type Cell } from "./xlsx";
+
+export interface StatementRow {
+  date: string; // "YYYY-MM-DD HH:MM:SS.000Z", the bank's own wall clock
+  description: string;
+  amount: number; // negative when money leaves the account
+  balance: number; // right after this transaction
+}
+
+export interface AccountTransaction extends StatementRow {
+  id: string;
+  position: number;
+  // Set only when this transaction was corrected on its own.
+  category?: string;
+}
+
+export interface AccountRule {
+  id: string;
+  party: string; // partyKey()
+  category: string;
+}
+
+// Money that only changes place: neither income nor spending.
+export const INVESTMENTS = "Investimentos";
+export const OWN_ACCOUNTS = "Entre contas";
+export const CARD_BILL = "Cartão";
+export const PROFITS = "Distribuição de lucros";
+const BILLS = "Contas da casa";
+const CASH = "Saque";
+const YIELD = "Rendimento";
+const INCOME = "Renda";
+
+export type Side = "in" | "out" | "own";
+
+const cents = (v: number) => Math.round(v * 100);
+
+const HEADERS = ["DATA", "HORA", "DESCRICAO", "VALOR", "SALDO"];
+
+const follows = (previous: StatementRow, next: StatementRow) =>
+  cents(previous.balance) + cents(next.amount) === cents(next.balance);
+
+const continuous = (rows: StatementRow[]) => rows.every((r, i) => i === 0 || follows(rows[i - 1], r));
+
+// Reads the bank's CSV (Data;Hora;Descricao;Valor;Saldo) and returns it oldest
+// first, whatever the order in the file. Each balance has to follow from the one
+// before, so a file with a missing or changed row is refused. Throws a message
+// ready for the user.
+export function parseStatementCsv(text: string): StatementRow[] {
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
+  const cells = (line: string) => line.split(";").map((c) => c.trim().replace(/^"(.*)"$/, "$1").trim());
+  const header = cells(lines[0]).map(merchantKey);
+  const [iDate, iTime, iDescription, iAmount, iBalance] = HEADERS.map((h) => header.indexOf(h));
+  if ([iDate, iTime, iDescription, iAmount, iBalance].some((i) => i < 0)) {
+    throw new Error("CSV sem as colunas Data, Hora, Descricao, Valor e Saldo.");
+  }
+  const money = (cell = "") => {
+    const value = cell.replace(/[R$\s]/g, "");
+    return /^-?(\d+|\d{1,3}(\.\d{3})+)(,\d{1,2})?$/.test(value)
+      ? Number(value.replace(/\./g, "").replace(",", "."))
+      : NaN;
+  };
+
+  const rows: StatementRow[] = [];
+  lines.slice(1).forEach((line, i) => {
+    if (!line.trim()) return;
+    const c = cells(line);
+    const date = c[iDate]?.match(/^(\d{2})\/(\d{2})\/(\d{2}|\d{4})$/);
+    const time = c[iTime]?.match(/^\d{2}:\d{2}:\d{2}$/);
+    const description = c[iDescription];
+    const amount = money(c[iAmount]);
+    const balance = money(c[iBalance]);
+    if (!date || !time || !description || Number.isNaN(amount) || Number.isNaN(balance)) {
+      throw new Error(`Linha ${i + 2} do CSV não foi reconhecida.`);
+    }
+    const year = date[3].length === 2 ? `20${date[3]}` : date[3];
+    rows.push({ date: `${year}-${date[2]}-${date[1]} ${time[0]}.000Z`, description, amount, balance });
+  });
+  if (!rows.length) throw new Error("Nenhum lançamento no CSV.");
+
+  return oldestFirst(rows);
+}
+
+function oldestFirst(rows: StatementRow[]) {
+  const ordered = [[...rows].reverse(), rows].find(
+    (list) => continuous(list) && list.every((r, i) => i === 0 || list[i - 1].date <= r.date),
+  );
+  if (!ordered) throw new Error("O saldo não fecha neste arquivo.");
+  return ordered;
+}
+
+const BROKER_HEADERS = ["LIQUIDACAO", "LANCAMENTO", "VALOR (R$)", "SALDO (R$)"];
+
+// Reads the broker's spreadsheet: the first table with those columns, up to its
+// first empty row (future entries come in another table below). Same guarantees
+// as parseStatementCsv.
+export function parseBrokerRows(sheet: Cell[][]): StatementRow[] {
+  const columns = (row: Cell[]) =>
+    BROKER_HEADERS.map((h) => row.findIndex((c) => typeof c === "string" && merchantKey(c) === h));
+  const top = sheet.findIndex((row) => columns(row).every((i) => i >= 0));
+  if (top < 0) throw new Error("Planilha sem as colunas Liquidação, Lançamento, Valor e Saldo.");
+  const [iDate, iDescription, iAmount, iBalance] = columns(sheet[top]);
+  const rows: StatementRow[] = [];
+  for (const row of sheet.slice(top + 1)) {
+    const [date, description, amount, balance] = [row[iDate], row[iDescription], row[iAmount], row[iBalance]];
+    if (date == null && amount == null) break;
+    if (typeof date !== "number" || typeof description !== "string" || typeof amount !== "number" || typeof balance !== "number") {
+      throw new Error(`Lançamento ${rows.length + 1} da planilha não foi reconhecido.`);
+    }
+    rows.push({
+      date: `${serialToDate(date)} 12:00:00.000Z`,
+      description: description.replace(/\s+/g, " ").trim(),
+      amount: cents(amount) / 100,
+      balance: cents(balance) / 100,
+    });
+  }
+  if (!rows.length) throw new Error("Nenhum lançamento na planilha.");
+  return oldestFirst(rows);
+}
+
+const isReturned = (description: string) => /DEVOLVID|ESTORN/.test(merchantKey(description));
+
+// Which way the money was meant to go: a returned Pix belongs to the spending
+// (or income) it undoes.
+export const directionOf = (t: StatementRow): "in" | "out" =>
+  t.amount > 0 !== isReturned(t.description) ? "in" : "out";
+
+// "Pix enviado para Fulano" -> "Fulano"
+export const partyOf = (description: string) =>
+  description
+    .replace(/^(pix|pagamento|transfer[eê]ncia|ted|doc)\s+(enviad|recebid|devolvid)[oa]\s+(para|de|da|do)\s+(a\s+)?/i, "")
+    .replace(/^(rendimento autom[aá]tico) do dia .*$/i, "$1")
+    .trim() || description;
+
+// Paying someone and being paid by them are categorized apart.
+export const partyKey = (t: StatementRow) => `${directionOf(t)}:${merchantKey(partyOf(t.description))}`;
+
+const isCardBill = (t: StatementRow) => t.amount < 0 && /^PAGAMENTO D[EA] FATURA/.test(merchantKey(t.description));
+
+function inferAccountCategory(t: StatementRow): string {
+  const description = merchantKey(t.description);
+  if (/^(TRANSFERENCIA|APLICACAO|RESGATE)\b.*INVESTIMENTO/.test(description)) return INVESTMENTS;
+  if (directionOf(t) === "in") return /^RENDIMENTO/.test(description) ? YIELD : UNKNOWN;
+  if (isCardBill(t)) return CARD_BILL;
+  if (/^SAQUE\b/.test(description)) return CASH;
+  if (/CEMIG|COPASA|SANEAMENTO|ENERGIA|\bENEL\b|SABESP|LIGHT S|\bCPFL\b|COMGAS|GASMIG|CONDOMINIO/.test(description)) {
+    return BILLS;
+  }
+  return inferCategory(partyOf(t.description));
+}
+
+export const accountCategoryOf = (t: AccountTransaction, rules: Map<string, string>) =>
+  t.category || rules.get(partyKey(t)) || inferAccountCategory(t);
+
+export const sideOf = (t: AccountTransaction, category: string): Side =>
+  category === INVESTMENTS || category === OWN_ACCOUNTS ? "own" : directionOf(t);
+
+// What can be picked for a transaction: income has its own short list.
+export function accountCategoryOptions(direction: "in" | "out", used: (string | undefined)[]) {
+  if (direction === "out") return categoryOptions([CARD_BILL, BILLS, CASH, INVESTMENTS, OWN_ACCOUNTS, ...used]);
+  const names = new Set([PROFITS, INCOME, YIELD, INVESTMENTS, OWN_ACCOUNTS, ...used.filter((c): c is string => !!c)]);
+  names.delete(OTHER);
+  names.delete(UNKNOWN);
+  return [...[...names].sort((a, b) => a.localeCompare(b, "pt-BR")), OTHER, UNKNOWN];
+}
+
+export interface AccountGroup {
+  category: string;
+  total: number; // positive in the direction of its side
+  transactions: AccountTransaction[];
+}
+
+export function accountSummary(transactions: AccountTransaction[], rules: Map<string, string>) {
+  const sides: Record<Side, Map<string, AccountGroup>> = { in: new Map(), out: new Map(), own: new Map() };
+  const totals: Record<Side, number> = { in: 0, out: 0, own: 0 };
+  let sent = 0;
+  let redeemed = 0;
+  for (const t of transactions) {
+    const category = accountCategoryOf(t, rules);
+    const side = sideOf(t, category);
+    const value = side === "in" ? t.amount : -t.amount;
+    const group = sides[side].get(category) ?? { category, total: 0, transactions: [] };
+    sides[side].set(category, group);
+    group.total += value;
+    group.transactions.push(t);
+    totals[side] += value;
+    if (category === INVESTMENTS) {
+      if (t.amount < 0) sent -= t.amount;
+      else redeemed += t.amount;
+    }
+  }
+  const sorted = (side: Side) => [...sides[side].values()].sort((a, b) => b.total - a.total);
+  return {
+    income: totals.in,
+    spending: totals.out,
+    investments: { sent, redeemed, net: sent - redeemed },
+    incomeGroups: sorted("in"),
+    spendingGroups: sorted("out"),
+    ownGroups: sorted("own"),
+  };
+}
+
+// Where the most money went, by recipient and net of what was returned.
+export function topRecipients(transactions: AccountTransaction[], rules: Map<string, string>, limit = 10) {
+  const byParty = new Map<
+    string,
+    { key: string; name: string; category: string; total: number; transactions: AccountTransaction[] }
+  >();
+  for (const t of transactions) {
+    const category = accountCategoryOf(t, rules);
+    if (sideOf(t, category) !== "out") continue;
+    const key = partyKey(t);
+    const entry = byParty.get(key) ?? { key, name: partyOf(t.description), category, total: 0, transactions: [] };
+    byParty.set(key, entry);
+    entry.total -= t.amount;
+    entry.transactions.push(t);
+  }
+  return [...byParty.values()]
+    .filter((p) => p.total > 0)
+    .sort((a, b) => b.total - a.total)
+    .slice(0, limit);
+}
+
+// The balance after the last transaction of each day (10) or month (7), the
+// length being how much of the date identifies the period. Expects oldest first.
+export function closingBalances(transactions: AccountTransaction[], length: 7 | 10) {
+  const closing = new Map<string, number>();
+  for (const t of transactions) closing.set(t.date.slice(0, length), t.balance);
+  return [...closing].map(([period, balance]) => ({ period, balance }));
+}
+
+// Stretches with no statement: the balance jumps from one transaction to the
+// next. `amount` is how much moved unseen. Expects oldest first.
+export function statementGaps(transactions: StatementRow[]) {
+  return transactions.flatMap((t, i) => {
+    const previous = transactions[i - 1];
+    if (!previous || follows(previous, t)) return [];
+    return [{ from: previous.date, to: t.date, amount: (cents(t.balance) - cents(t.amount) - cents(previous.balance)) / 100 }];
+  });
+}
+
+// Statement balance at a given moment, to compare with the one typed in then.
+export const balanceAt = (transactions: AccountTransaction[], moment: string) =>
+  transactions.filter((t) => t.date <= moment).at(-1);
+
+export interface BillMatch {
+  month: string; // invoice month
+  total: number;
+  paid: number;
+  paidAt: string; // "" while no payment was found
+}
+
+// Ties each card payment to an invoice: the same amount first, then the invoice
+// due in the month of the payment or the one after. Invoices older than the
+// statement are left out, as their payment cannot be seen. A payment with no
+// invoice imported comes back in `unmatched`.
+export function matchCardBills(transactions: AccountTransaction[], invoices: { month: string; total: number }[]) {
+  const first = transactions[0]?.date.slice(0, 7) ?? "";
+  const bills: BillMatch[] = invoices
+    .filter((i) => first && i.month >= first)
+    .sort((a, b) => a.month.localeCompare(b.month))
+    .map((i) => ({ ...i, paid: 0, paidAt: "" }));
+  const pay = (bill: BillMatch, t: AccountTransaction) => {
+    bill.paid -= t.amount;
+    bill.paidAt = t.date;
+  };
+  const rest = transactions.filter(isCardBill).filter((t) => {
+    const exact = bills.find((b) => !b.paidAt && cents(b.total) === -cents(t.amount));
+    if (exact) pay(exact, t);
+    return !exact;
+  });
+  const unmatched = rest.filter((t) => {
+    const [year, month] = t.date.split("-").map(Number);
+    const next = month === 12 ? `${year + 1}-01` : `${year}-${String(month + 1).padStart(2, "0")}`;
+    const near = [next, t.date.slice(0, 7)]
+      .map((m) => bills.find((b) => b.month === m && cents(b.paid) < cents(b.total)))
+      .find(Boolean);
+    if (near) pay(near, t);
+    return !near;
+  });
+  return { bills, unmatched };
+}
+
+export interface ProfitRecord {
+  month: string; // the day it was distributed, despite the name
+  amount: number;
+  irrf?: number;
+}
+
+const netOf = (p: ProfitRecord) => p.amount - (p.irrf ?? 0);
+const dayOf = (date: string) => Date.parse(date.slice(0, 10)) / 86_400_000;
+
+// Who pays the profits, learned from the data: anyone who sent exactly what the
+// CNPJ side registered on that day. Everything else they send then counts as
+// profit too, so a distribution nobody registered stands out.
+export const profitPayers = (transactions: AccountTransaction[], profits: ProfitRecord[]) =>
+  new Set(
+    transactions
+      .filter(
+        (t) =>
+          directionOf(t) === "in" &&
+          profits.some((p) => p.month.slice(0, 10) === t.date.slice(0, 10) && cents(netOf(p)) === cents(t.amount)),
+      )
+      .map(partyKey),
+  );
+
+export interface ProfitMatch {
+  date: string;
+  registered: number; // net of the IRRF withheld; 0 when missing on the CNPJ side
+  received: number; // 0 when it never reached the account
+}
+
+const PROFIT_DAYS = 5;
+
+// Pairs each distribution registered on the CNPJ side with a transfer of the same
+// net amount up to a few days apart, the closest first. `received` is what
+// was categorized as profit; distributions outside the statement are left out.
+export function matchProfits(
+  statement: AccountTransaction[],
+  received: AccountTransaction[],
+  profits: ProfitRecord[],
+): ProfitMatch[] {
+  const first = statement[0]?.date.slice(0, 10) ?? "";
+  const last = statement.at(-1)?.date.slice(0, 10) ?? "";
+  const left = [...received];
+  const matches = profits.flatMap((p): ProfitMatch[] => {
+    const distance = (t: AccountTransaction) => Math.abs(dayOf(t.date) - dayOf(p.month));
+    const [pair] = left
+      .filter((t) => cents(t.amount) === cents(netOf(p)) && distance(t) <= PROFIT_DAYS)
+      .sort((a, b) => distance(a) - distance(b));
+    if (pair) {
+      left.splice(left.indexOf(pair), 1);
+      return [{ date: pair.date, registered: netOf(p), received: pair.amount }];
+    }
+    const day = p.month.slice(0, 10);
+    return first && day >= first && day <= last ? [{ date: p.month, registered: netOf(p), received: 0 }] : [];
+  });
+  return [...matches, ...left.map((t) => ({ date: t.date, registered: 0, received: t.amount }))].sort((a, b) =>
+    a.date.localeCompare(b.date),
+  );
+}
+
+export interface BrokerTransaction extends StatementRow {
+  id: string;
+}
+
+const TRANSFER = "Transferências";
+const EARNINGS = "Rendimentos";
+
+const BROKER_KINDS: [kind: string, pattern: RegExp][] = [
+  [TRANSFER, /^TRANSFERENCIA|\bTED\b|\bPIX\b/],
+  ["Tesouro Direto", /TESOURO/],
+  ["Bolsa", /BOLSA/],
+  ["Renda fixa", /\b(CDB|LCI|LCA|CRI|CRA|LF|DEBENTURE)/],
+  [EARNINGS, /RENDIMENTO|DIVIDENDO|JUROS|PROVENTO/],
+];
+
+const brokerKind = (t: StatementRow) =>
+  BROKER_KINDS.find(([, pattern]) => pattern.test(merchantKey(t.description)))?.[0] ?? OTHER;
+
+// What the broker did with the money: how much went into each kind of
+// investment (net of what came back) and what they paid.
+export function brokerSummary(transactions: BrokerTransaction[]) {
+  const byKind = new Map<string, { kind: string; total: number; transactions: BrokerTransaction[] }>();
+  let applied = 0;
+  let earnings = 0;
+  for (const t of transactions) {
+    const kind = brokerKind(t);
+    if (kind === TRANSFER) continue;
+    const group = byKind.get(kind) ?? { kind, total: 0, transactions: [] };
+    byKind.set(kind, group);
+    group.total += t.amount;
+    group.transactions.push(t);
+    if (kind === EARNINGS) earnings += t.amount;
+    else applied -= t.amount;
+  }
+  return { applied, earnings, kinds: [...byKind.values()].sort((a, b) => a.total - b.total) };
+}
+
+export interface TransferMatch {
+  date: string;
+  amount: number; // as the bank account sees it: negative when sent
+  status: "ok" | "not-in-broker" | "not-in-bank" | "unknown";
+}
+
+const TRANSFER_DAYS = 3;
+
+// Pairs what left (or came back to) the bank account with what the broker shows,
+// same amount a few days apart at most. "unknown" when the other statement does
+// not reach that day, so nothing can be said.
+export function matchTransfers(
+  sent: AccountTransaction[],
+  bank: StatementRow[],
+  broker: BrokerTransaction[],
+): TransferMatch[] {
+  const covers = (statement: StatementRow[], date: string) =>
+    statement.length > 0 &&
+    date.slice(0, 10) >= statement[0].date.slice(0, 10) &&
+    date.slice(0, 10) <= statement[statement.length - 1].date.slice(0, 10);
+  const left = broker.filter((t) => brokerKind(t) === TRANSFER);
+  const matches = sent.map((t): TransferMatch => {
+    const distance = (b: StatementRow) => Math.abs(dayOf(b.date) - dayOf(t.date));
+    const [pair] = left
+      .filter((b) => cents(b.amount) === -cents(t.amount) && distance(b) <= TRANSFER_DAYS)
+      .sort((a, b) => distance(a) - distance(b));
+    if (pair) left.splice(left.indexOf(pair), 1);
+    return { date: t.date, amount: t.amount, status: pair ? "ok" : covers(broker, t.date) ? "not-in-broker" : "unknown" };
+  });
+  const orphans = left
+    .filter((b) => covers(bank, b.date))
+    .map((b): TransferMatch => ({ date: b.date, amount: -b.amount, status: "not-in-bank" }));
+  return [...matches, ...orphans].sort((a, b) => a.date.localeCompare(b.date));
+}

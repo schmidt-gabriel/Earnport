@@ -152,6 +152,7 @@ func Register(app core.App) {
 			// Data export (CSV per collection + full JSON backup).
 			registerExportRoutes(app, e)
 			registerCardRoutes(app, e)
+			registerAccountRoutes(app, e)
 
 			return e.Next()
 		},

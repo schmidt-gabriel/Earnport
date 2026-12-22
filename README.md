@@ -96,6 +96,13 @@ The old `FABE_MASTER_*` variables remain accepted during migration.
   inferida pela loja e pode ser corrigida para a loja toda ou só para uma compra.
   A visão "Ano" soma as faturas do ano e projeta as próximas: parcelas em aberto
   mais a média das compras à vista das últimas 3 faturas.
+- **Conta** (`/pf/conta`): importe o CSV do extrato
+  (`Data;Hora;Descricao;Valor;Saldo`). A tela mostra entradas e saídas por
+  categoria, o saldo, o que foi para a conta investimento e se cada fatura do
+  cartão bate com o pagamento. Compara também o que entrou da empresa com a
+  Distribuição de Lucros do lado CNPJ. Aceita também o
+  XLSX da conta de investimentos e confere as transferências. Extratos que se sobrepõem não duplicam, e dias
+  faltando geram um aviso. Informe o saldo atual para comparar com o extrato.
 
 Uma possível evolução futura é atualizar cotações e importar proventos
 automaticamente. A versão atual usa somente os valores informados pelo usuário.

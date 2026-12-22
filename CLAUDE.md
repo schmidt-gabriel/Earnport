@@ -39,6 +39,7 @@ backend/
       autoregister.go           # auto-debited recurring services post their expense
       notify.go                 # investment webhook: maturity notices
       card.go                   # /api/card/import (replaces a month's card invoice)
+      account.go                # /api/account/import (replaces the period a statement covers)
 frontend/
   src/pages/                    # Dashboard, Remittances, Imports, Expenses,
                                 # ProfitDistributions, Taxes, Config, Export, Login,
@@ -128,14 +129,19 @@ daily|maturity|market, maturity; `selic` only pairs with `tesouro`, `cdi` never 
 `current_value` is optional and typed by hand, stored as 0 when empty, and 0 means
 "not set", added by `migrations/1752030000_invest_current_value.go`),
 `settings_invest` (singleton: cdi_rate, optional ipca_rate and selic_rate estimates
-each with its `*_set` flag, manually entered cash_balance, notification_webhook_url),
+each with its `*_set` flag, manually entered cash_balance, account_balance with
+account_balance_at (empty date = not set), notification_webhook_url),
 `notifications_invest` (key unique, event, sent_at: log of webhook notices
 already delivered; operational, left out of exports),
 `fiis_invest` (ticker, quantity, average_price, current_price, quoted_at,
 broker), `fii_dividends_invest` (fii relation, payment_date, amount),
 `card_invoices_invest` (month "YYYY-MM", unique), `card_transactions_invest` (invoice
 relation, date, merchant, holder, amount, installment, installments, category),
-`card_rules_invest` (merchant normalized and unique, category).
+`card_rules_invest` (merchant normalized and unique, category),
+`account_transactions_invest` (date with the bank's wall-clock time, position, description,
+amount, balance, category), `account_rules_invest` (party "in:NAME" | "out:NAME", unique,
+category), `broker_transactions_invest` (date = settlement day, position, description,
+amount, balance).
 The legacy `cdi_pct` field remains for old backup imports; new positions use
 `indexer` and `rate_pct`.
 The settings singleton used to carry the simulation's `amount` and `months` as well;
@@ -167,7 +173,7 @@ reload (the `/` route bounces to `/pf/geral` when PF was the side in use, via th
 component in `App.tsx`: an inline ternary in the `element` prop would be frozen at
 whatever the mode was when `App` last rendered). PF has no month/year filter, so
 the sidebar hides those selectors there and groups its pages under **Investimentos**
-(Geral, Renda fixa, FIIs) and **Conta** (Cartão).
+(Geral, Renda fixa, FIIs) and **Conta** (Conta, Cartão).
 
 ### Pessoa Física: a carteira
 
@@ -294,6 +300,24 @@ merchant's rule, else `INFERENCE` in `lib/card.ts` (ordered, first match wins), 
 always means a manual "Só esta compra", and
 improving the inference reaches old invoices. That correction follows the purchase
 (`samePurchase`) to its other installments and survives a reimport.
+
+**Conta** (`/pf/conta`) shows the bank statement (`Data;Hora;Descricao;Valor;Saldo`), with the
+same month/year layout as Cartão (shared pieces in `components/spending.tsx`).
+`lib/account.ts` (pure) parses it and refuses a file whose balances do not follow from one
+row to the next. `POST /api/account/import` replaces everything stored between the file's
+first and last transactions: the bank exports the last 90 days, so files overlap, and a
+transaction that comes back keeps its own category. A jump in the stored balances shows
+"Faltam lançamentos". Categories resolve as on the card, except that rules are per
+direction (paying someone and being paid by them are apart); a returned Pix reduces the
+side it undoes. "Investimentos" and "Entre contas" only move money, so they stay out of
+Entradas and Saídas. The card payment ("PAGAMENTO DE FATURA") is one line, "Cartão", and
+"Faturas do cartão" ties it to the imported invoice (same amount first, then nearest
+month). The broker's statement (XLSX, read by `lib/xlsx.ts` with browser APIs, no library)
+goes through the same endpoint with `account: "broker"`; "Conta investimento" pairs each
+transfer with it and "Na corretora" shows where the money went. It never touches Renda fixa
+or FIIs. "Distribuição de lucros" pairs `profit_distributions` (net of IRRF) with what
+arrived, read only: whoever sent exactly a registered amount on its day is taken as the
+company, so any other transfer from them shows as "Sem registro no CNPJ". "Saldo atual" is typed by hand and compared with the statement at that moment.
 
 UI text on the PF side is deliberately terse: labels of at most 5 words, one badge
 per fact. No tooltips, no educational paragraphs. Percentages go through `pct()` in
