@@ -11,7 +11,7 @@ import { brl, fmtDate, num, pb } from "../lib/pb";
 import { isZip, readXlsx } from "../lib/xlsx";
 import { Button, Card, Field, Input, Modal } from "./ui";
 
-// Pieces shared by the Conta and Conta investimento pages.
+// Pieces shared by the Conta page and the investment account in Geral.
 
 export const same = (a: number, b: number) => Math.round(a * 100) === Math.round(b * 100);
 // "2026-12-22 ..." -> "22/12"
@@ -40,7 +40,7 @@ const ACCOUNTS = {
 async function readStatement(account: Account, file: File): Promise<StatementRow[]> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (account === "bank") {
-    if (isZip(bytes)) throw new Error("Importe a planilha em Conta investimento.");
+    if (isZip(bytes)) throw new Error("Importe a planilha em Geral.");
     return parseStatementCsv(new TextDecoder().decode(bytes));
   }
   if (!isZip(bytes)) throw new Error("Envie o XLSX da corretora.");

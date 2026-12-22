@@ -91,6 +91,7 @@ export function PeriodHeader({
   onMonth,
   onYear,
   yearFirst = false,
+  section = false,
   children,
 }: {
   title: string;
@@ -105,6 +106,7 @@ export function PeriodHeader({
   onMonth: (month: string) => void;
   onYear: (year: string) => void;
   yearFirst?: boolean;
+  section?: boolean; // heads a part of a page instead of the page
   children: ReactNode;
 }) {
   const views: { key: PeriodView; label: string }[] = [
@@ -115,7 +117,11 @@ export function PeriodHeader({
   return (
     <div className="grid items-center gap-4 xl:grid-cols-[1fr_minmax(0,auto)_1fr]">
       <div>
-        <h1 className="text-2xl font-semibold">{title}</h1>
+        {section ? (
+          <h2 className="text-lg font-semibold">{title}</h2>
+        ) : (
+          <h1 className="text-2xl font-semibold">{title}</h1>
+        )}
         <p className="mt-1 whitespace-nowrap text-sm text-neutral-500 dark:text-neutral-400">{subtitle}</p>
       </div>
       <div className="flex min-w-0 items-center justify-center gap-2 xl:max-w-xl 2xl:max-w-3xl">

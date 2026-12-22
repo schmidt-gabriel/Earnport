@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import BrokerStatement from "../components/BrokerStatement";
 import { Card } from "../components/ui";
 import { useRates } from "../components/invest";
 import type { BrokerTransaction } from "../lib/account";
@@ -77,7 +78,7 @@ export default function PortfolioOverview() {
     },
   ];
   const applied = fixed.amount + variable.cost;
-  // Idle at the broker, from the last imported statement (Conta investimento).
+  // Idle at the broker, from the last imported statement.
   const cashBalance = broker.list.data?.at(-1)?.balance ?? 0;
   // Fixed income at the value typed in, else its principal (never the
   // estimate); FIIs at market value; plus the cash balance.
@@ -280,6 +281,8 @@ export default function PortfolioOverview() {
           </Link>
         </div>
       </div>
+
+      <BrokerStatement />
     </div>
   );
 }
