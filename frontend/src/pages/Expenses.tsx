@@ -10,6 +10,7 @@ import {
   expenseMatchesService,
   expensePaid,
   paymentLabel,
+  serviceStarted,
 } from "../lib/types";
 import { brl, usd, fmtDate, toDateInput, fromDateInput } from "../lib/pb";
 import { Button, Card, Field, Input, Modal, MoneyInput, Select } from "../components/ui";
@@ -140,7 +141,7 @@ export default function Expenses() {
       (x) => expensePaid(x) && expenseMatchesService(x, name) && x.date.slice(5, 7) === month,
     );
   const upcoming = (services.list.data ?? [])
-    .filter((s) => !servicePaid(s.name))
+    .filter((s) => !servicePaid(s.name) && serviceStarted(s, list.data ?? [], ym))
     .map((s) => ({
       key: `svc-${s.id}`,
       date: `${ym}-${String(s.exp_day).padStart(2, "0")}`,
