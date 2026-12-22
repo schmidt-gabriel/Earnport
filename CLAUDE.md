@@ -121,7 +121,8 @@ scheduled, paid, payment_type auto|manual, currency BRL|USD),
 `recurring_services` (name, category, exp_day, default_amount, payment_type auto|manual),
 `profit_distributions` (month, amount, irrf, other_account: no longer used),
 `tax_periods` (year, quarter, snapshot fields, locked), `account_transactions` (CNPJ bank
-statement: date, position, description, amount, link = record chosen by hand | "none" | empty),
+statement: date, position, description, amount, link = record chosen by hand | "none" | "personal" | empty),
+`account_rules` (party "in:NAME" | "out:NAME", unique, mark none|personal),
 `settings` (singleton, tax params).
 
 Pessoa Física (suffix `_invest`, see **Modalidades** below):
@@ -478,8 +479,13 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   stored through `/api/account/import` with `account: "company"`. `lib/companyAccount.ts`
   (pure) relates each transaction **on display** to imports, expenses, distributions or the
   tax snapshots: by hand (`link`) first, then the exact amount within 10 days (or in the
-  month, for records dated on the 1st), then an expense of the same name within 5%, then a
-  month's distribution as the exact sum of several payments. Several transactions may share a
+  month, for expenses and for records dated on the 1st), then an expense of the same name
+  within 5%, then the exact sum of several payments in the month (a monthly distribution) or
+  of two (an expense). An amount that came back within 10 days is "Estornado". Instead of a
+  record a payment can be marked "Não relacionar" or "Gasto pessoal (PF)", itself or
+  everything with that name (`account_rules`, which never overrides a relation found).
+  Personal expenses add to the registered distributions in "Distribuição de lucros em ANO",
+  on this page only: they create no record and do not touch the IRRF. Several transactions may share a
   record. "Não bate" and "Fora do extrato" list the year's differences; the page never
   changes the records.
 - **Config → Dados** holds everything about the data itself: backup JSON, CSV per

@@ -10,10 +10,21 @@ export interface CompanyTransaction {
   position: number;
   description: string;
   amount: number; // negative when money leaves the account
-  link?: string; // chosen by hand: a record key or NO_LINK; empty = automatic
+  link?: string; // chosen by hand: a record key or a Mark; empty = automatic
 }
 
-export const NO_LINK = "none";
+// Instead of a record: nothing to relate, or an expense of the owner's paid by
+// the company, which counts as distributed profit.
+export type Mark = "none" | "personal";
+export const MARK_LABEL: Record<Mark, string> = { none: "Não relacionar", personal: "Gasto pessoal (PF)" };
+export const isMark = (link?: string): link is Mark => link === "none" || link === "personal";
+
+// The mark of everything with a name.
+export interface CompanyRule {
+  id: string;
+  party: string; // companyKey()
+  mark: Mark;
+}
 
 const HEADERS = ["DATA", "LANCAMENTO", "DESCRICAO", "ENTRADA", "SAIDA", "SALDO DO DIA"];
 
@@ -83,6 +94,10 @@ export function parseCompanyCsv(text: string): StatementRow[] {
 // "Pix enviado - Fulano" -> "Fulano"
 export const companyParty = (description: string) =>
   description.replace(/^(pix (enviado|recebido)|boleto pago|compra pre-pago visa)\s*-?\s*/i, "") || description;
+
+// Paying someone and being paid by them are apart; "S/A" and "SA" are not.
+export const companyKey = (t: CompanyTransaction) =>
+  `${t.amount > 0 ? "in" : "out"}:${merchantKey(companyParty(t.description)).replace(/[^A-Z0-9 ]/g, "")}`;
 
 // "Pix enviado", "Boleto pago", "Compra"
 export const companyMeans = (description: string) =>
@@ -162,13 +177,14 @@ const sameName = (t: CompanyTransaction, r: CompanyRecord) => {
   return [...words(t.description)].some((w) => name.has(w));
 };
 
-// Transactions adding up to exactly `target` cents, if any.
-function partsOf(target: number, items: CompanyTransaction[], from = 0): CompanyTransaction[] | null {
+// Up to `limit` transactions adding up to exactly `target` cents, if any.
+function partsOf(target: number, items: CompanyTransaction[], limit: number, from = 0): CompanyTransaction[] | null {
   if (target === 0) return [];
+  if (limit === 0) return null;
   for (let i = from; i < items.length; i++) {
     const rest = target - cents(items[i].amount);
     if (rest > 0) continue; // amounts are negative: this one alone is too much
-    const found = partsOf(rest, items, i + 1);
+    const found = partsOf(rest, items, limit - 1, i + 1);
     if (found) return [items[i], ...found];
   }
   return null;
@@ -177,15 +193,22 @@ function partsOf(target: number, items: CompanyTransaction[], from = 0): Company
 export interface CompanyMatch {
   transaction: CompanyTransaction;
   record?: CompanyRecord;
-  ignored: boolean; // marked by hand as having nothing to relate
+  mark?: Mark; // set by hand, on itself or on its name, when no record explains it
+  refunded: boolean; // came back, or is what came back
   difference: number; // paid minus registered, over everything tied to the record
 }
 
 // Ties each transaction to a record. By hand first; then the exact amount within
-// a few days (or in the month, for records without a day); then a bill of the
-// same name that changed a little; then a month's distribution paid in parts.
+// a few days (an expense, in the month: a DARF may be registered on its due date
+// and paid well before); then a bill of the same name that changed a little; then
+// a distribution or expense paid in parts within the month. What is left and came
+// back is a refund. The marks by name only apply to what nothing explains.
 // `missing` are the records the statement should show and does not.
-export function matchCompany(transactions: CompanyTransaction[], records: CompanyRecord[]) {
+export function matchCompany(
+  transactions: CompanyTransaction[],
+  records: CompanyRecord[],
+  marks: Map<string, Mark> = new Map(),
+) {
   const byKey = new Map(records.map((r) => [r.key, r]));
   const tied = new Map<string, CompanyRecord>();
   const used = new Set<string>();
@@ -197,7 +220,7 @@ export function matchCompany(transactions: CompanyTransaction[], records: Compan
     const chosen = t.link ? byKey.get(t.link) : undefined;
     if (chosen) tie(t, chosen);
   }
-  const open = () => transactions.filter((t) => !tied.has(t.id) && t.link !== NO_LINK);
+  const open = () => transactions.filter((t) => !tied.has(t.id) && !isMark(t.link));
 
   // Best pairs first, each side used once.
   const pair = (score: (t: CompanyTransaction, r: CompanyRecord) => number | null) => {
@@ -215,7 +238,8 @@ export function matchCompany(transactions: CompanyTransaction[], records: Compan
       });
   };
   pair((t, r) => {
-    const days = distance(t, r);
+    const sameMonth = r.kind === "expenses" && r.date.slice(0, 7) === t.date.slice(0, 7);
+    const days = distance(t, r) ?? (sameMonth ? daysApart(t.date, r.date) : null);
     // The assessment is not rounded as the DARF is.
     const slack = r.kind === "tax_periods" ? 1 : 0;
     if (days === null || !r.amounts.some((a) => Math.abs(cents(a) - cents(t.amount)) <= slack)) return null;
@@ -228,11 +252,21 @@ export function matchCompany(transactions: CompanyTransaction[], records: Compan
     return Math.abs(t.amount - amount) <= Math.abs(amount) * NEAR ? days : null;
   });
   for (const r of records) {
-    if (r.kind !== "profit_distributions" || !r.wholeMonth || used.has(r.key)) continue;
+    const distribution = r.kind === "profit_distributions" && r.wholeMonth;
+    if (used.has(r.key) || !(distribution || r.kind === "expenses")) continue;
     const month = open().filter((t) => t.amount < 0 && t.date.startsWith(r.date.slice(0, 7)));
-    if (month.length > MAX_PARTS) continue;
-    const parts = r.amounts.map((a) => partsOf(cents(a), month)).find((p) => p?.length);
+    if (distribution && month.length > MAX_PARTS) continue;
+    // Two at most for an expense: more would match by chance.
+    const parts = r.amounts.map((a) => partsOf(cents(a), month, distribution ? MAX_PARTS : 2)).find((p) => p?.length);
     parts?.forEach((t) => tie(t, r));
+  }
+
+  const refunded = new Set<string>();
+  for (const back of open().filter((t) => t.amount > 0)) {
+    const out = open()
+      .filter((t) => !refunded.has(t.id) && cents(t.amount) === -cents(back.amount) && daysApart(t.date, back.date) <= MAX_DAYS)
+      .sort((a, b) => daysApart(a.date, back.date) - daysApart(b.date, back.date))[0];
+    if (out) refunded.add(out.id).add(back.id);
   }
 
   const paid = new Map<string, number>();
@@ -249,7 +283,13 @@ export function matchCompany(transactions: CompanyTransaction[], records: Compan
     return {
       transaction,
       record,
-      ignored: !record && transaction.link === NO_LINK,
+      mark:
+        record || refunded.has(transaction.id)
+          ? undefined
+          : isMark(transaction.link)
+            ? transaction.link
+            : marks.get(companyKey(transaction)),
+      refunded: refunded.has(transaction.id),
       difference: record ? differenceOf(record) : 0,
     };
   });

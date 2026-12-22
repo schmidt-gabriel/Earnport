@@ -26,6 +26,7 @@ var exportable = []string{
 	"profit_distributions",
 	"tax_periods",
 	"account_transactions",
+	"account_rules",
 	"settings",
 	// Pessoa Física module (see migrations/1751920000_invest.go).
 	"investments_invest",

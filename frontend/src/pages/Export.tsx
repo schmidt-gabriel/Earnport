@@ -19,6 +19,7 @@ const COLLECTIONS = [
   { name: "card_transactions_invest", label: "Cartão: compras (PF)" },
   { name: "card_rules_invest", label: "Cartão: categorias por loja (PF)" },
   { name: "account_transactions", label: "Conta: lançamentos (CNPJ)" },
+  { name: "account_rules", label: "Conta: marcações por nome (CNPJ)" },
   { name: "account_transactions_invest", label: "Conta: lançamentos (PF)" },
   { name: "account_rules_invest", label: "Conta: categorias por nome (PF)" },
   { name: "broker_transactions_invest", label: "Corretora: lançamentos (PF)" },
