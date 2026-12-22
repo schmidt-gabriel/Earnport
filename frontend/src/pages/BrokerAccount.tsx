@@ -25,7 +25,7 @@ const RECEIVED = "var(--viz-s1)";
 const APPLIED = "var(--viz-s2)";
 const CHART_MONTHS = 6;
 
-const ASSET_GROUPS: AssetGroup[] = ["Tesouro Direto", "Renda fixa", "Bolsa", "Rendimentos", "Saldo"];
+const ASSET_GROUPS: AssetGroup[] = ["Tesouro Direto", "Renda fixa", "Bolsa", "Rendimentos"];
 
 // Only what does not match is worth a word.
 const assetNote = (m: AssetMatch) =>
@@ -75,7 +75,6 @@ export default function BrokerAccount() {
   const titles = useCollection<Investment>("investments_invest", { sort: "applied_at" });
   const fiis = useCollection<FiiHolding>("fiis_invest", { sort: "ticker" });
   const dividends = useCollection<FiiDividend>("fii_dividends_invest", { sort: "payment_date" });
-  const settings = useCollection<{ id: string; cash_balance?: number }>("settings_invest", { sort: "-updated" });
   const [view, setView] = useState<PeriodView>("month");
   const [pickedMonth, setPickedMonth] = useState("");
   const [pickedYear, setPickedYear] = useState("");
@@ -96,7 +95,6 @@ export default function BrokerAccount() {
     titles.list,
     fiis.list,
     dividends.list,
-    settings.list,
   ];
   const ready = lists.every((l) => l.data);
   const failed = lists.some((l) => l.isError);
@@ -137,7 +135,6 @@ export default function BrokerAccount() {
     titles: titles.list.data ?? [],
     fiis: fiis.list.data ?? [],
     dividends: dividends.list.data ?? [],
-    cash: settings.list.data?.[0]?.cash_balance ?? 0,
   })
     .filter((m) => !m.date || m.date.startsWith(period))
     .sort((a, b) => ASSET_GROUPS.indexOf(a.group) - ASSET_GROUPS.indexOf(b.group) || a.date.localeCompare(b.date));

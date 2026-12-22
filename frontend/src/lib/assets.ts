@@ -6,7 +6,7 @@ import type { Investment } from "./invest";
 // Ativos: what the broker's statement shows as bought or received against what is
 // registered in Renda fixa and FIIs. Read only.
 
-export type AssetGroup = "Tesouro Direto" | "Renda fixa" | "Bolsa" | "Rendimentos" | "Saldo";
+export type AssetGroup = "Tesouro Direto" | "Renda fixa" | "Bolsa" | "Rendimentos";
 
 export interface AssetMatch {
   group: AssetGroup;
@@ -126,7 +126,7 @@ const titleOf = (t: BrokerTransaction) => t.description.split("|").pop()!.trim()
 
 export function matchAssets(
   broker: BrokerTransaction[],
-  assets: { titles: Investment[]; fiis: FiiHolding[]; dividends: FiiDividend[]; cash: number },
+  assets: { titles: Investment[]; fiis: FiiHolding[]; dividends: FiiDividend[] },
 ): AssetMatch[] {
   const last = broker[broker.length - 1];
   if (!last) return [];
@@ -196,13 +196,5 @@ export function matchAssets(
     ),
     ...earnings,
     ...unpaid,
-    {
-      group: "Saldo",
-      name: "Saldo em Geral",
-      date: last.date,
-      statement: last.balance,
-      registered: assets.cash,
-      status: cents(last.balance) === cents(assets.cash) ? "ok" : "different",
-    },
   ];
 }
