@@ -2,21 +2,25 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ColumnChart } from "../components/charts";
 import { StatCards } from "../components/spending";
-import { ImportModal, WARN } from "../components/statements";
+import { Figure, ImportModal, WARN } from "../components/statements";
 import { Button, Card, Field, Modal, Select } from "../components/ui";
 import { fmtDate, brl, num } from "../lib/pb";
 import {
   KIND_LABEL,
-  NO_LINK,
+  MARK_LABEL,
+  companyKey,
   companyMeans,
   companyParty,
   companyRecords,
   daysApart,
+  isMark,
   matchCompany,
   paidExpenses,
   type CompanyMatch,
   type CompanyRecord,
+  type CompanyRule,
   type CompanyTransaction,
+  type Mark,
   type RecordKind,
 } from "../lib/companyAccount";
 import type { Expense, ImportRecord, ProfitDistribution, TaxPeriod } from "../lib/types";
@@ -27,12 +31,14 @@ const IN = "var(--viz-s1)";
 const OUT = "var(--viz-s2)";
 const LINK_DAYS = 62; // records offered around a transaction
 
+const UNREGISTERED = "Sem registro";
+
 const recordDate = (r: CompanyRecord) =>
   r.wholeMonth ? `${MONTHS[Number(r.date.slice(5, 7)) - 1]}/${r.date.slice(0, 4)}` : fmtDate(r.date);
 
 const noteOf = (m: CompanyMatch) => {
-  if (m.ignored) return "";
-  if (!m.record) return "Sem registro";
+  if (m.mark || m.refunded) return "";
+  if (!m.record) return UNREGISTERED;
   return m.difference ? `Diferença ${brl(m.difference)}` : "";
 };
 
@@ -52,7 +58,8 @@ function Movements({ matches, onPick }: { matches: CompanyMatch[]; onPick: (t: C
               <span className="min-w-0 flex-1">
                 <span className="block truncate">{companyParty(t.description)}</span>
                 <span className="block truncate text-xs text-neutral-500 dark:text-neutral-400">
-                  {m.record ? m.record.label : m.ignored ? "Não relacionar" : companyMeans(t.description)}
+                  {m.record?.label ??
+                    (m.refunded ? "Estornado" : m.mark ? MARK_LABEL[m.mark] : companyMeans(t.description))}
                 </span>
               </span>
               <span className="shrink-0 text-right">
@@ -70,16 +77,19 @@ function Movements({ matches, onPick }: { matches: CompanyMatch[]; onPick: (t: C
 function LinkModal({
   match,
   records,
+  byName,
   onClose,
   onSave,
 }: {
   match: CompanyMatch;
   records: CompanyRecord[];
+  byName?: Mark; // what its name is marked as
   onClose: () => void;
-  onSave: (link: string) => Promise<unknown>;
+  onSave: (link: string, wholeName: boolean) => Promise<unknown>;
 }) {
   const t = match.transaction;
-  const [link, setLink] = useState(t.link ?? "");
+  const [link, setLink] = useState(t.link || (!match.record && byName) || "");
+  const [wholeName, setWholeName] = useState(!!byName || !t.link);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const offered = records
@@ -91,7 +101,7 @@ function LinkModal({
     setSaving(true);
     setError("");
     try {
-      await onSave(link);
+      await onSave(link, wholeName);
       onClose();
     } catch {
       setError("Não foi possível salvar.");
@@ -112,7 +122,8 @@ function LinkModal({
         <Field label="Registro">
           <Select value={link} onChange={(e) => setLink(e.target.value)}>
             <option value="">Automático{!t.link && match.record ? `: ${match.record.label}` : ""}</option>
-            <option value={NO_LINK}>Não relacionar</option>
+            <option value="none">{MARK_LABEL.none}</option>
+            {t.amount < 0 && <option value="personal">{MARK_LABEL.personal}</option>}
             {(Object.keys(KIND_LABEL) as RecordKind[]).map((kind) => {
               const list = offered.filter((r) => r.kind === kind);
               return list.length ? (
@@ -127,6 +138,15 @@ function LinkModal({
             })}
           </Select>
         </Field>
+        {isMark(link) && (
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={wholeName} onChange={(e) => setWholeName(e.target.checked)} />
+            Todos com este nome
+          </label>
+        )}
+        {link === "" && byName && (
+          <p className={`text-sm ${WARN}`}>Volta a conferir todos deste nome.</p>
+        )}
         {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
@@ -142,6 +162,7 @@ function LinkModal({
 export default function CompanyAccount() {
   const { year, setYear, month, setMonth } = useYear();
   const transactions = useCollection<CompanyTransaction>("account_transactions", { sort: "date,position" });
+  const rules = useCollection<CompanyRule>("account_rules", { sort: "party" });
   const imports = useCollection<ImportRecord>("imports", { sort: "convert_day" });
   const expenses = useCollection<Expense>("expenses", { sort: "date" });
   const profits = useCollection<ProfitDistribution>("profit_distributions", { sort: "month" });
@@ -158,7 +179,7 @@ export default function CompanyAccount() {
     }
   }, [searchParams, setSearchParams]);
 
-  const lists = [transactions.list, imports.list, expenses.list, profits.list, taxes.list];
+  const lists = [transactions.list, rules.list, imports.list, expenses.list, profits.list, taxes.list];
   const ready = lists.every((l) => l.data);
   const failed = lists.some((l) => l.isError);
 
@@ -170,7 +191,11 @@ export default function CompanyAccount() {
     taxes.list.data ?? [],
     platforms.name,
   );
-  const { matches, missing } = matchCompany(all, records);
+  const { matches, missing } = matchCompany(
+    all,
+    records,
+    new Map((rules.list.data ?? []).map((r) => [r.party, r.mark])),
+  );
   const inYear = (date: string) => date.startsWith(String(year));
   const current = matches.filter((m) => m.transaction.date.startsWith(`${year}-${month}`));
   const pending = matches.filter((m) => inYear(m.transaction.date) && noteOf(m));
@@ -184,7 +209,26 @@ export default function CompanyAccount() {
     const list = matches.filter((m) => m.transaction.date.startsWith(`${year}-${String(i + 1).padStart(2, "0")}`));
     return { label: name.slice(0, 3), values: [sum(list, 1), sum(list, -1)] };
   });
+  // What the company paid for the owner counts along with what was distributed.
+  const personal = matches.reduce(
+    (s, m) => s - (m.mark === "personal" && inYear(m.transaction.date) ? m.transaction.amount : 0),
+    0,
+  );
+  const distributed = (profits.list.data ?? []).reduce((s, d) => s + (inYear(d.month) ? d.amount : 0), 0);
   const picked = matches.find((m) => m.transaction.id === editing);
+  const ruleOf = (t: CompanyTransaction) => (rules.list.data ?? []).find((r) => r.party === companyKey(t));
+
+  // A mark goes to the name or to this transaction only; back to automatic
+  // undoes both.
+  async function saveLink(t: CompanyTransaction, link: string, wholeName: boolean) {
+    const rule = ruleOf(t);
+    const named = isMark(link) && wholeName;
+    if (named && !rule) await rules.create.mutateAsync({ party: companyKey(t), mark: link });
+    if (named && rule && rule.mark !== link) await rules.update.mutateAsync({ id: rule.id, data: { mark: link } });
+    if (rule && (link === "" || (isMark(link) && !wholeName))) await rules.remove.mutateAsync(rule.id);
+    const own = named ? "" : link;
+    if ((t.link ?? "") !== own) await transactions.update.mutateAsync({ id: t.id, data: { link: own } });
+  }
 
   return (
     <div className="viz space-y-6">
@@ -211,7 +255,7 @@ export default function CompanyAccount() {
               { label: "Resultado do mês", value: income - spending, icon: "wallet" },
               {
                 label: "Sem registro",
-                value: current.reduce((s, m) => s + (!m.record && !m.ignored ? Math.abs(m.transaction.amount) : 0), 0),
+                value: current.reduce((s, m) => s + (noteOf(m) === UNREGISTERED ? Math.abs(m.transaction.amount) : 0), 0),
                 icon: "question",
               },
             ]}
@@ -224,6 +268,16 @@ export default function CompanyAccount() {
               <p className="mt-3 text-sm text-neutral-500 dark:text-neutral-400">Nada neste mês.</p>
             )}
           </Card>
+          {personal > 0 && (
+            <Card className="p-4">
+              <h2 className="font-semibold">Distribuição de lucros em {year}</h2>
+              <div className="mt-3 grid grid-cols-3 gap-4">
+                <Figure label="Registrada" value={brl(distributed)} />
+                <Figure label={MARK_LABEL.personal} value={brl(personal)} />
+                <Figure label="Total" value={brl(distributed + personal)} />
+              </div>
+            </Card>
+          )}
           <div className="grid items-start gap-4 lg:grid-cols-2">
             {pending.length > 0 && (
               <Card className="p-4">
@@ -280,8 +334,9 @@ export default function CompanyAccount() {
         <LinkModal
           match={picked}
           records={records}
+          byName={ruleOf(picked.transaction)?.mark}
           onClose={() => setEditing("")}
-          onSave={(link) => transactions.update.mutateAsync({ id: picked.transaction.id, data: { link } })}
+          onSave={(link, wholeName) => saveLink(picked.transaction, link, wholeName)}
         />
       )}
     </div>
