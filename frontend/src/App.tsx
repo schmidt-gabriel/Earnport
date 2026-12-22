@@ -16,6 +16,7 @@ import Investments from "./pages/Investments";
 import PersonalOverview from "./pages/PersonalOverview";
 import InvestmentAccount from "./pages/InvestmentAccount";
 import Fiis from "./pages/Fiis";
+import CompanyAccount from "./pages/CompanyAccount";
 import BankAccount from "./pages/BankAccount";
 import CreditCard from "./pages/CreditCard";
 
@@ -43,6 +44,7 @@ export default function App() {
           <Route path="remessas" element={<Remittances />} />
           <Route path="importacoes" element={<Imports />} />
           <Route path="despesas" element={<Expenses />} />
+          <Route path="conta" element={<CompanyAccount />} />
           <Route path="lucros" element={<ProfitDistributions />} />
           <Route path="impostos" element={<Taxes />} />
           <Route path="config" element={<Config />} />

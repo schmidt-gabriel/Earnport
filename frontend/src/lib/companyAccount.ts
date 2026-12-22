@@ -1,0 +1,267 @@
+// Company (CNPJ) bank statement: CSV parsing and what each transaction relates
+// to among the records of the CNPJ side. Pure, no React/IO.
+import { cents, type StatementRow } from "./account";
+import { merchantKey } from "./card";
+import { expenseIsUsd, expenseLabel, expensePaid, type Expense, type ImportRecord, type ProfitDistribution, type TaxPeriod } from "./types";
+
+export interface CompanyTransaction {
+  id: string;
+  date: string;
+  position: number;
+  description: string;
+  amount: number; // negative when money leaves the account
+  link?: string; // chosen by hand: a record key or NO_LINK; empty = automatic
+}
+
+export const NO_LINK = "none";
+
+const HEADERS = ["DATA", "LANCAMENTO", "DESCRICAO", "ENTRADA", "SAIDA", "SALDO DO DIA"];
+
+// Comma separated, with quoted cells that may span lines.
+function readCsv(text: string): string[][] {
+  const rows: string[][] = [[]];
+  let cell = "";
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch !== '"') cell += ch;
+      else if (text[i + 1] === '"') cell += text[++i];
+      else quoted = false;
+    } else if (ch === '"') quoted = true;
+    else if (ch === "," || ch === "\n") {
+      rows.at(-1)!.push(cell.trim());
+      cell = "";
+      if (ch === "\n") rows.push([]);
+    } else cell += ch;
+  }
+  if (cell || rows.at(-1)!.length) rows.at(-1)!.push(cell.trim());
+  return rows.filter((r) => r.some(Boolean));
+}
+
+// Reads Data,Lançamento,Descrição,Entrada,Saída,Saldo do dia. Despite its name
+// the last column is what moved in the day, so every day has to add up to it and
+// a file with a missing or changed row is refused. Rows the bank marks as "[Não
+// contabilizado]" (returned boletos) never moved money and are left out. Throws a
+// message ready for the user.
+export function parseCompanyCsv(text: string): StatementRow[] {
+  const [header = [], ...lines] = readCsv(text.replace(/^\uFEFF/, ""));
+  if (HEADERS.some((h, i) => merchantKey(header[i] ?? "") !== h)) {
+    throw new Error("Envie o CSV do extrato da conta CNPJ.");
+  }
+  const money = (cell = "") => {
+    if (cell === "-") return 0;
+    const value = cell.replace(/[R$\s]/g, "");
+    return /^-?[\d.]+,\d{2}$/.test(value) ? Number(value.replace(/\./g, "").replace(",", ".")) : NaN;
+  };
+  const days = new Map<string, { net: number; sum: number }>();
+  const rows: StatementRow[] = [];
+  lines.forEach((line, i) => {
+    const [day, month, year] = (line[0] ?? "").split("/");
+    const date = `${year}-${month}-${day}`;
+    const amount = money(line[3]) - money(line[4]);
+    const net = money(line[5]);
+    const text = (line[2] ?? "").split("\n").map((l) => l.trim().replace(/\s+/g, " "));
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(amount) || Number.isNaN(net) || !text[0]) {
+      throw new Error(`Não foi possível ler o lançamento ${i + 1}.`);
+    }
+    const entry = days.get(date) ?? { net: cents(net), sum: 0 };
+    days.set(date, entry);
+    if (/^\[N[ÃA]O CONTABILIZADO\]/i.test(text[0])) return;
+    entry.sum += cents(amount);
+    // The second line is the store of a card purchase; for a Pix, the document.
+    const description = /^compra/i.test(text[0]) ? text.join(" ") : text[0];
+    rows.push({ date: `${date} 12:00:00.000Z`, description, amount, balance: 0 });
+  });
+  for (const [date, { net, sum }] of days) {
+    if (net !== sum) throw new Error(`O dia ${date.split("-").reverse().join("/")} não fecha. Exporte de novo.`);
+  }
+  if (!rows.length) throw new Error("Nenhum lançamento no arquivo.");
+  return rows.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+// "Pix enviado - Fulano" -> "Fulano"
+export const companyParty = (description: string) =>
+  description.replace(/^(pix (enviado|recebido)|boleto pago|compra pre-pago visa)\s*-?\s*/i, "") || description;
+
+// "Pix enviado", "Boleto pago", "Compra"
+export const companyMeans = (description: string) =>
+  description.match(/^(pix \w+|boleto pago|compra)/i)?.[0] ?? "";
+
+export type RecordKind = "imports" | "expenses" | "profit_distributions" | "tax_periods";
+
+export const KIND_LABEL: Record<RecordKind, string> = {
+  imports: "Notas Fiscais",
+  expenses: "Despesas",
+  profit_distributions: "Distribuição de Lucros",
+  tax_periods: "Impostos",
+};
+
+export interface CompanyRecord {
+  key: string;
+  kind: RecordKind;
+  date: string;
+  wholeMonth: boolean; // dated on the 1st: registered for the month, not the day
+  label: string;
+  amounts: number[]; // signed as in the statement; any of them settles it
+}
+
+export function companyRecords(
+  imports: ImportRecord[],
+  expenses: Expense[],
+  profits: ProfitDistribution[],
+  taxes: TaxPeriod[],
+  platformName: (id?: string) => string,
+): CompanyRecord[] {
+  const make = (kind: RecordKind, id: string, day: string, label: string, ...amounts: number[]) => {
+    const date = day.slice(0, 10);
+    return { key: `${kind}:${id}`, kind, date, wholeMonth: date.endsWith("-01"), label, amounts };
+  };
+  return [
+    ...imports.map((i) => make("imports", i.id, i.convert_day, `Nota ${platformName(i.platform)}`.trim(), i.amount_brl)),
+    ...expenses
+      .filter((e) => !expenseIsUsd(e))
+      .map((e) => make("expenses", e.id, e.date, expenseLabel(e), -e.amount)),
+    ...profits.map((p) =>
+      make("profit_distributions", p.id, p.month, "Distribuição de lucros", -p.amount, -(p.amount - (p.irrf ?? 0))),
+    ),
+    // Due by the end of the month after the quarter.
+    ...taxes.flatMap((t) => {
+      const due = `${t.quarter === 4 ? t.year + 1 : t.year}-${String((t.quarter % 4) * 3 + 1).padStart(2, "0")}-30`;
+      return [
+        make("tax_periods", `${t.id}:irpj`, due, `IRPJ T${t.quarter}/${t.year}`, -(t.irpj + t.irpj_adicional)),
+        make("tax_periods", `${t.id}:csll`, due, `CSLL T${t.quarter}/${t.year}`, -t.csll),
+      ];
+    }),
+  ];
+}
+
+const DAY = 86_400_000;
+const MAX_DAYS = 10;
+const NEAR = 0.05; // how far a bill may be from its registered amount
+const MAX_PARTS = 12;
+
+export const daysApart = (a: string, b: string) =>
+  Math.abs(Date.parse(a.slice(0, 10)) - Date.parse(b.slice(0, 10))) / DAY;
+
+// null when they are too far apart to be the same thing.
+function distance(t: CompanyTransaction, r: CompanyRecord) {
+  if (r.wholeMonth) return r.date.slice(0, 7) === t.date.slice(0, 7) ? MAX_DAYS : null;
+  const days = daysApart(t.date, r.date);
+  return days <= MAX_DAYS ? days : null;
+}
+
+const words = (text: string) =>
+  new Set(
+    merchantKey(text.replace(/minist[eé]rio da fazenda/i, "DARF"))
+      .split(/[^A-Z0-9]+/)
+      .filter((w) => w.length >= 4),
+  );
+const sameName = (t: CompanyTransaction, r: CompanyRecord) => {
+  const name = words(r.label);
+  return [...words(t.description)].some((w) => name.has(w));
+};
+
+// Transactions adding up to exactly `target` cents, if any.
+function partsOf(target: number, items: CompanyTransaction[], from = 0): CompanyTransaction[] | null {
+  if (target === 0) return [];
+  for (let i = from; i < items.length; i++) {
+    const rest = target - cents(items[i].amount);
+    if (rest > 0) continue; // amounts are negative: this one alone is too much
+    const found = partsOf(rest, items, i + 1);
+    if (found) return [items[i], ...found];
+  }
+  return null;
+}
+
+export interface CompanyMatch {
+  transaction: CompanyTransaction;
+  record?: CompanyRecord;
+  ignored: boolean; // marked by hand as having nothing to relate
+  difference: number; // paid minus registered, over everything tied to the record
+}
+
+// Ties each transaction to a record. By hand first; then the exact amount within
+// a few days (or in the month, for records without a day); then a bill of the
+// same name that changed a little; then a month's distribution paid in parts.
+// `missing` are the records the statement should show and does not.
+export function matchCompany(transactions: CompanyTransaction[], records: CompanyRecord[]) {
+  const byKey = new Map(records.map((r) => [r.key, r]));
+  const tied = new Map<string, CompanyRecord>();
+  const used = new Set<string>();
+  const tie = (t: CompanyTransaction, r: CompanyRecord) => {
+    tied.set(t.id, r);
+    used.add(r.key);
+  };
+  for (const t of transactions) {
+    const chosen = t.link ? byKey.get(t.link) : undefined;
+    if (chosen) tie(t, chosen);
+  }
+  const open = () => transactions.filter((t) => !tied.has(t.id) && t.link !== NO_LINK);
+
+  // Best pairs first, each side used once.
+  const pair = (score: (t: CompanyTransaction, r: CompanyRecord) => number | null) => {
+    const free = records.filter((r) => !used.has(r.key));
+    open()
+      .flatMap((t) =>
+        free.flatMap((r) => {
+          const s = score(t, r);
+          return s === null ? [] : [{ t, r, s }];
+        }),
+      )
+      .sort((a, b) => a.s - b.s)
+      .forEach(({ t, r }) => {
+        if (!tied.has(t.id) && !used.has(r.key)) tie(t, r);
+      });
+  };
+  pair((t, r) => {
+    const days = distance(t, r);
+    // The assessment is not rounded as the DARF is.
+    const slack = r.kind === "tax_periods" ? 1 : 0;
+    if (days === null || !r.amounts.some((a) => Math.abs(cents(a) - cents(t.amount)) <= slack)) return null;
+    return days + (sameName(t, r) ? 0 : 100) + (r.kind === "tax_periods" ? 1000 : 0);
+  });
+  pair((t, r) => {
+    const days = distance(t, r);
+    const [amount] = r.amounts;
+    if (r.kind !== "expenses" || days === null || !sameName(t, r)) return null;
+    return Math.abs(t.amount - amount) <= Math.abs(amount) * NEAR ? days : null;
+  });
+  for (const r of records) {
+    if (r.kind !== "profit_distributions" || !r.wholeMonth || used.has(r.key)) continue;
+    const month = open().filter((t) => t.amount < 0 && t.date.startsWith(r.date.slice(0, 7)));
+    if (month.length > MAX_PARTS) continue;
+    const parts = r.amounts.map((a) => partsOf(cents(a), month)).find((p) => p?.length);
+    parts?.forEach((t) => tie(t, r));
+  }
+
+  const paid = new Map<string, number>();
+  for (const t of transactions) {
+    const r = tied.get(t.id);
+    if (r) paid.set(r.key, (paid.get(r.key) ?? 0) + cents(t.amount));
+  }
+  const differenceOf = (r: CompanyRecord) => {
+    const all = r.amounts.map((a) => paid.get(r.key)! - cents(a)).sort((a, b) => Math.abs(a) - Math.abs(b));
+    return r.kind === "tax_periods" && Math.abs(all[0]) <= 1 ? 0 : all[0] / 100;
+  };
+  const matches: CompanyMatch[] = transactions.map((transaction) => {
+    const record = tied.get(transaction.id);
+    return {
+      transaction,
+      record,
+      ignored: !record && transaction.link === NO_LINK,
+      difference: record ? differenceOf(record) : 0,
+    };
+  });
+
+  const first = transactions[0]?.date.slice(0, 10) ?? "";
+  const last = transactions.at(-1)?.date.slice(0, 10) ?? "";
+  const covered = (r: CompanyRecord) =>
+    r.wholeMonth ? r.date.slice(0, 7) >= first.slice(0, 7) && r.date <= last : r.date >= first && r.date <= last;
+  // Assessments are left out: their payment is usually registered as an expense.
+  const missing = records.filter((r) => r.kind !== "tax_periods" && !used.has(r.key) && !!first && covered(r));
+  return { matches, missing };
+}
+
+// Expenses still to be paid are not expected in the statement.
+export const paidExpenses = (expenses: Expense[]) => expenses.filter(expensePaid);

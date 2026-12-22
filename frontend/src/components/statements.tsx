@@ -7,11 +7,12 @@ import {
   type StatementRow,
   type TransferMatch,
 } from "../lib/account";
+import { parseCompanyCsv } from "../lib/companyAccount";
 import { brl, fmtDate, num, pb } from "../lib/pb";
 import { isZip, readXlsx } from "../lib/xlsx";
 import { Button, Card, Field, Input, Modal } from "./ui";
 
-// Pieces shared by the Conta page and the Conta investimento.
+// Pieces shared by the pages that import a statement.
 
 export const same = (a: number, b: number) => Math.round(a * 100) === Math.round(b * 100);
 // "2026-12-22 ..." -> "22/12"
@@ -28,10 +29,11 @@ export function Figure({ label, value, tone = "" }: { label: string; value: stri
 
 export const WARN = "text-amber-600 dark:text-amber-400";
 
-export type Account = "bank" | "broker";
+export type Account = "bank" | "broker" | "company";
 
 const ACCOUNTS = {
   bank: { collection: "account_transactions_invest", file: "Arquivo CSV", accept: ".csv,text/csv" },
+  company: { collection: "account_transactions", file: "Arquivo CSV", accept: ".csv,text/csv" },
   broker: { collection: "broker_transactions_invest", file: "Arquivo XLSX", accept: ".xlsx" },
 };
 
@@ -39,6 +41,7 @@ const ACCOUNTS = {
 // own, so the other's file is told where to go.
 async function readStatement(account: Account, file: File): Promise<StatementRow[]> {
   const bytes = new Uint8Array(await file.arrayBuffer());
+  if (account === "company") return parseCompanyCsv(new TextDecoder().decode(bytes));
   if (account === "bank") {
     if (isZip(bytes)) throw new Error("Importe a planilha em Conta investimento.");
     return parseStatementCsv(new TextDecoder().decode(bytes));
@@ -60,7 +63,7 @@ export function ImportModal({
   onImported,
 }: {
   account: Account;
-  stored: StatementRow[];
+  stored: { date: string }[];
   onClose: () => void;
   onImported: (month: string) => void;
 }) {
@@ -109,7 +112,8 @@ export function ImportModal({
             <p>
               {num(parsed.length)} lançamentos · {fmtDate(first.date)} a {fmtDate(last.date)}
             </p>
-            <p>Saldo final: {brl(last.balance)}</p>
+            {/* The company's bank does not give a balance. */}
+            {account !== "company" && <p>Saldo final: {brl(last.balance)}</p>}
             {replaced > 0 && (
               <p className="text-amber-600 dark:text-amber-400">Atualiza {num(replaced)} já importados.</p>
             )}

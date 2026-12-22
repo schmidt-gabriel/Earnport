@@ -42,7 +42,7 @@ backend/
       account.go                # /api/account/import (replaces the period a statement covers)
 frontend/
   src/pages/                    # Dashboard, Remittances, Imports, Expenses,
-                                # ProfitDistributions, Taxes, Config, Export, Login,
+                                # ProfitDistributions, CompanyAccount, Taxes, Config, Export, Login,
                                 # PersonalOverview, InvestmentAccount, BankAccount, Investments, Fiis, CreditCard (Pessoa Física)
   src/lib/                      # pb (client + formatters), numberFormat (separator
                                 # preference), money (MoneyInput helpers), useCollection,
@@ -120,7 +120,9 @@ convert_day, rate, amount_brl), `expenses` (date, payee, category free text, amo
 scheduled, paid, payment_type auto|manual, currency BRL|USD),
 `recurring_services` (name, category, exp_day, default_amount, payment_type auto|manual),
 `profit_distributions` (month, amount, irrf, other_account: no longer used),
-`tax_periods` (year, quarter, snapshot fields, locked), `settings` (singleton, tax params).
+`tax_periods` (year, quarter, snapshot fields, locked), `account_transactions` (CNPJ bank
+statement: date, position, description, amount, link = record chosen by hand | "none" | empty),
+`settings` (singleton, tax params).
 
 Pessoa Física (suffix `_invest`, see **Modalidades** below):
 `investments_invest` (name, broker, kind cdb|lci_lca|tesouro, indexer
@@ -178,7 +180,7 @@ under **Investimentos** (Conta investimento, Renda Fixa, Tesouro Direto, Fundos 
 ### Pessoa Física: a carteira
 
 **Geral** (`/pf/geral`, `PersonalOverview.tsx`) is the PF landing page: what was received and
-where it was spent, by month or year, read only. `lib/overview.ts` (pure) replaces a card
+where it was spent, by year (listed first) or month, read only. `lib/overview.ts` (pure) replaces a card
 payment by the purchases of the invoice it paid, so nothing counts twice and "Gasto" always
 equals "Saídas" on Conta. That needs a payment of exactly the invoice's total; any other stays
 as one "Cartão" line. The card therefore counts in the month its invoice is paid.
@@ -469,6 +471,17 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   It is kept dense on purpose: a number that needs a paragraph of context (the R$600k
   IRRF quota, the quarterly assessment) is a hint here and gets the full explanation on
   its own page.
+- **Conta (`/conta`)** is the company's bank statement (CSV
+  `Data,Lançamento,Descrição,Entrada,Saída,Saldo do dia`), driven by the sidebar month.
+  "Saldo do dia" is really what moved in the day: every day has to add up to it or the file is
+  refused, and no account balance is known. "[Não contabilizado]" rows are skipped. It is
+  stored through `/api/account/import` with `account: "company"`. `lib/companyAccount.ts`
+  (pure) relates each transaction **on display** to imports, expenses, distributions or the
+  tax snapshots: by hand (`link`) first, then the exact amount within 10 days (or in the
+  month, for records dated on the 1st), then an expense of the same name within 5%, then a
+  month's distribution as the exact sum of several payments. Several transactions may share a
+  record. "Não bate" and "Fora do extrato" list the year's differences; the page never
+  changes the records.
 - **Config → Dados** holds everything about the data itself: backup JSON, CSV per
   collection and the link to the PocketBase Admin (`/_/`).
 - **Charts** are hand-rolled SVG in `components/charts.tsx` (columns grouped/stacked,

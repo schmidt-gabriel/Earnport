@@ -13,6 +13,7 @@ const navMonthly = [
   { to: "/remessas", label: "Remessas", newTo: "/remessas?new=1" },
   { to: "/importacoes", label: "Notas Fiscais", newTo: "/importacoes?new=1" },
   { to: "/despesas", label: "Despesas", newTo: "/despesas?new=1" },
+  { to: "/conta", label: "Conta", newTo: "/conta?new=1" },
 ];
 const navAnnual = [
   { to: "/lucros", label: "Distribuição de Lucros", newTo: "/lucros?new=1" },

@@ -21,11 +21,20 @@ type accountTransaction struct {
 // statementCollections maps the account a statement belongs to, as sent by the
 // frontend, to where it is stored.
 var statementCollections = map[string]string{
-	"bank":   "account_transactions_invest",
-	"broker": "broker_transactions_invest",
+	"bank":    "account_transactions_invest",
+	"broker":  "broker_transactions_invest",
+	"company": "account_transactions", // CNPJ
 }
 
-// registerAccountRoutes wires the import of bank and broker statements.
+// keptField is what was set by hand on a transaction and survives a reimport.
+func keptField(collection string) string {
+	if collection == "account_transactions" {
+		return "link"
+	}
+	return "category"
+}
+
+// registerAccountRoutes wires the import of bank (PF and CNPJ) and broker statements.
 //
 //	POST /api/account/import {account, transactions} -> replaces the period they cover
 func registerAccountRoutes(app core.App, e *core.ServeEvent) {
@@ -39,7 +48,7 @@ func registerAccountRoutes(app core.App, e *core.ServeEvent) {
 		}
 		collection, ok := statementCollections[in.Account]
 		if !ok {
-			return apis.NewBadRequestError("account must be 'bank' or 'broker'", nil)
+			return apis.NewBadRequestError("account must be 'bank', 'broker' or 'company'", nil)
 		}
 		if len(in.Transactions) == 0 {
 			return apis.NewBadRequestError("no transactions to import", nil)
@@ -54,7 +63,7 @@ func registerAccountRoutes(app core.App, e *core.ServeEvent) {
 // replaceStatementPeriod stores a statement (oldest transaction first) in place of
 // whatever was stored between its first and last transactions, so statements that
 // overlap never duplicate and what lies outside is kept. A transaction that
-// comes back keeps the category it was given. All or nothing.
+// comes back keeps what was set on it by hand. All or nothing.
 func replaceStatementPeriod(app core.App, collection string, in []accountTransaction) error {
 	dates := make([]types.DateTime, len(in))
 	for i, t := range in {
@@ -71,6 +80,7 @@ func replaceStatementPeriod(app core.App, collection string, in []accountTransac
 		return fmt.Sprintf("%s|%s|%.2f|%.2f", date, description, amount, balance)
 	}
 
+	kept := keptField(collection)
 	return app.RunInTransaction(func(tx core.App) error {
 		old, err := tx.FindAllRecords(collection, dbx.NewExp(
 			"date >= {:from} AND date <= {:to}",
@@ -79,10 +89,10 @@ func replaceStatementPeriod(app core.App, collection string, in []accountTransac
 		if err != nil {
 			return err
 		}
-		categories := map[string]string{}
+		byHand := map[string]string{}
 		for _, r := range old {
-			if c := r.GetString("category"); c != "" {
-				categories[key(r.GetDateTime("date"), r.GetString("description"), r.GetFloat("amount"), r.GetFloat("balance"))] = c
+			if v := r.GetString(kept); v != "" {
+				byHand[key(r.GetDateTime("date"), r.GetString("description"), r.GetFloat("amount"), r.GetFloat("balance"))] = v
 			}
 			if err := tx.Delete(r); err != nil {
 				return err
@@ -100,8 +110,8 @@ func replaceStatementPeriod(app core.App, collection string, in []accountTransac
 			r.Set("description", t.Description)
 			r.Set("amount", t.Amount)
 			r.Set("balance", t.Balance)
-			if c := categories[key(dates[i], t.Description, t.Amount, t.Balance)]; c != "" {
-				r.Set("category", c)
+			if v := byHand[key(dates[i], t.Description, t.Amount, t.Balance)]; v != "" {
+				r.Set(kept, v)
 			}
 			if err := tx.Save(r); err != nil {
 				return err

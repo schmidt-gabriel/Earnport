@@ -31,7 +31,7 @@ export default function PersonalOverview() {
   const purchases = useCollection<CardTransaction>("card_transactions_invest", { sort: "date,merchant" });
   const cardRules = useCollection<CardRule>("card_rules_invest", { sort: "merchant" });
   const profits = useCollection<ProfitDistribution>("profit_distributions", { sort: "month" });
-  const [view, setView] = useState<PeriodView>("month");
+  const [view, setView] = useState<PeriodView>("year");
   const [pickedMonth, setPickedMonth] = useState("");
   const [pickedYear, setPickedYear] = useState("");
 
@@ -72,6 +72,7 @@ export default function PersonalOverview() {
   return (
     <div className="viz space-y-6">
       <PeriodHeader
+        yearFirst
         title="Geral"
         subtitle="Conta + Cartão"
         monthLabel="Mês"
