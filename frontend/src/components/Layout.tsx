@@ -25,8 +25,10 @@ const navInvestments = [
   { to: "/pf/geral", label: "Geral", end: true },
   { to: "/pf", label: "Renda fixa", end: true, newTo: "/pf?new=1" },
   { to: "/pf/fiis", label: "FIIs", end: true, newTo: "/pf/fiis?new=1" },
+  { to: "/pf/conta-investimento", label: "Conta investimento", end: true, newTo: "/pf/conta-investimento?new=1" },
 ];
 const navAccount = [
+  { to: "/pf/conta", label: "Conta", end: true, newTo: "/pf/conta?new=1" },
   { to: "/pf/cartao", label: "Cartão", end: true, newTo: "/pf/cartao?new=1" },
 ];
 const navPF = [
@@ -234,8 +236,13 @@ export default function Layout() {
           )}
           <nav className="flex-1 space-y-1">
             {mode === "pf" ? (
-              navPF.map((group) => (
-                <div key={group.label} role="group" aria-label={group.label} className="space-y-1 pb-3">
+              navPF.map((group, i) => (
+                <div
+                  key={group.label}
+                  role="group"
+                  aria-label={group.label}
+                  className={`space-y-1 pb-2 ${i ? "border-t border-neutral-200 pt-3 dark:border-neutral-800" : ""}`}
+                >
                   <p className="px-3 pb-1 text-xs font-medium text-neutral-400 dark:text-neutral-500">
                     {group.label}
                   </p>

@@ -54,8 +54,8 @@ function niceTicks(max: number, count = 4): number[] {
   const norm = max / count / mag;
   const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10) * mag;
   const ticks: number[] = [];
-  for (let v = 0; v <= max + step / 2; v += step) ticks.push(Number(v.toFixed(6)));
-  if (ticks.length === 1) ticks.push(step);
+  // Up to the first tick at or above the peak, so no mark is ever cut off.
+  for (let v = 0; v < max + step; v += step) ticks.push(Number(v.toFixed(6)));
   return ticks;
 }
 
@@ -67,6 +67,9 @@ function barPath(x: number, y: number, w: number, h: number, round: boolean) {
 }
 
 const axisText = "fill-[var(--viz-muted)] text-[11px]";
+// A half-width card shrinks the viewBox, so its axis text starts larger.
+const PAD_HALF = { ...PAD, right: 32, left: 76 };
+const axisTextHalf = "fill-[var(--viz-muted)] text-[16px]";
 
 function Empty() {
   return (
@@ -191,6 +194,7 @@ export function ColumnChart({
   stacked = false,
   threshold,
   directLabels = false,
+  halfWidth = false,
   height = 210,
   grow = false,
   className,
@@ -205,6 +209,7 @@ export function ColumnChart({
   threshold?: { value: number; label: string };
   // Writes each column's value above it and drops the axis it replaces.
   directLabels?: boolean;
+  halfWidth?: boolean;
   height?: number;
   grow?: boolean;
   className?: string;
@@ -212,7 +217,8 @@ export function ColumnChart({
   const [tip, setTip] = useState<Tip | null>(null);
   // Without an axis there is no gutter to reserve, and the labels grow so they
   // stay readable in a half-width card.
-  const padLeft = directLabels ? PAD.right : PAD.left;
+  const axis = halfWidth ? axisTextHalf : axisText;
+  const padLeft = directLabels ? PAD.right : (halfWidth ? PAD_HALF : PAD).left;
   const plotW = W - padLeft - PAD.right;
   const padTop = directLabels ? 34 : PAD.top;
   const plotH = height - padTop - PAD.bottom;
@@ -262,7 +268,7 @@ export function ColumnChart({
                   stroke="var(--viz-grid)"
                   strokeWidth="1"
                 />
-                <text x={padLeft - 8} y={y(t) + 4} textAnchor="end" className={axisText}>
+                <text x={padLeft - 8} y={y(t) + 4} textAnchor="end" className={axis}>
                   {tick(t)}
                 </text>
               </g>
@@ -282,7 +288,7 @@ export function ColumnChart({
                   x={W - PAD.right}
                   y={y(threshold.value) - 5}
                   textAnchor="end"
-                  className={axisText}
+                  className={axis}
                 >
                   {threshold.label}
                 </text>
@@ -367,7 +373,7 @@ export function ColumnChart({
                       x={padLeft + band * di + band / 2}
                       y={height - 10}
                       textAnchor="middle"
-                      className={directLabels ? "fill-[var(--viz-muted)] text-[18px]" : axisText}
+                      className={directLabels ? "fill-[var(--viz-muted)] text-[18px]" : axis}
                     >
                       {d.label}
                     </text>
@@ -481,6 +487,7 @@ export function LineChart({
   height = 210,
   grow = false,
   reference,
+  halfWidth = false,
   className,
 }: {
   title: string;
@@ -496,23 +503,30 @@ export function LineChart({
   // rates the imports actually converted at). Unlabelled inside the plot: the
   // subtitle says what it is.
   reference?: { value: number };
+  halfWidth?: boolean;
   className?: string;
 }) {
+  const pad = halfWidth ? PAD_HALF : PAD;
+  const axis = halfWidth ? axisTextHalf : axisText;
   const [hover, setHover] = useState<number | null>(null);
   const series: Series[] = [{ key: "v", label, color }];
-  const plotW = W - PAD.left - PAD.right;
-  const plotH = height - PAD.top - PAD.bottom;
+  const plotW = W - pad.left - pad.right;
+  const plotH = height - pad.top - pad.bottom;
   const values = data.map((d) => d.values[0] ?? 0);
   const max = Math.max(...values, reference?.value ?? 0);
   const min = Math.min(...values, reference?.value ?? max, max);
   // A rate never starts at zero: frame the actual range with a little air.
-  const lo = min - (max - min) * 0.25 || min * 0.98;
-  const hi = max + (max - min) * 0.15 || max * 1.02;
-  const x = (i: number) => PAD.left + (data.length === 1 ? plotW / 2 : (i / (data.length - 1)) * plotW);
-  const y = (v: number) => PAD.top + plotH - ((v - lo) / (hi - lo || 1)) * plotH;
+  // A flat line gets air too: equal ticks would share a React key.
+  const spread = max - min;
+  const below = min - (spread ? spread * 0.25 : Math.abs(min) * 0.02);
+  // No negative axis for values that never go below zero.
+  const lo = min >= 0 ? Math.max(0, below) : below;
+  const hi = max + (spread ? spread * 0.15 : Math.abs(max) * 0.02 || 1);
+  const x = (i: number) => pad.left + (data.length === 1 ? plotW / 2 : (i / (data.length - 1)) * plotW);
+  const y = (v: number) => pad.top + plotH - ((v - lo) / (hi - lo || 1)) * plotH;
 
   const line = data.map((d, i) => `${i ? "L" : "M"}${x(i)},${y(d.values[0])}`).join(" ");
-  const area = `${line} L${x(data.length - 1)},${PAD.top + plotH} L${x(0)},${PAD.top + plotH} Z`;
+  const area = `${line} L${x(data.length - 1)},${pad.top + plotH} L${x(0)},${pad.top + plotH} Z`;
   const ticks = [lo, (lo + hi) / 2, hi];
   // Thin the x labels so they never collide.
   const every = Math.ceil(data.length / 8);
@@ -536,14 +550,14 @@ export function LineChart({
             {ticks.map((t) => (
               <g key={t}>
                 <line
-                  x1={PAD.left}
-                  x2={W - PAD.right}
+                  x1={pad.left}
+                  x2={W - pad.right}
                   y1={y(t)}
                   y2={y(t)}
                   stroke="var(--viz-grid)"
                   strokeWidth="1"
                 />
-                <text x={PAD.left - 8} y={y(t) + 4} textAnchor="end" className={axisText}>
+                <text x={pad.left - 8} y={y(t) + 4} textAnchor="end" className={axis}>
                   {tick(t)}
                 </text>
               </g>
@@ -554,8 +568,8 @@ export function LineChart({
 
             {reference && (
               <line
-                x1={PAD.left}
-                x2={W - PAD.right}
+                x1={pad.left}
+                x2={W - pad.right}
                 y1={y(reference.value)}
                 y2={y(reference.value)}
                 stroke="var(--viz-axis)"
@@ -574,10 +588,10 @@ export function LineChart({
               strokeWidth="2"
             />
             <text
-              x={W - PAD.right}
+              x={W - pad.right}
               y={y(values[values.length - 1]) - 10}
               textAnchor="end"
-              className="fill-[var(--viz-ink)] text-[12px] font-semibold"
+              className="fill-[var(--viz-ink)] font-semibold" fontSize={halfWidth ? 17 : 12}
             >
               {format(values[values.length - 1])}
             </text>
@@ -587,8 +601,8 @@ export function LineChart({
                 <line
                   x1={x(hover)}
                   x2={x(hover)}
-                  y1={PAD.top}
-                  y2={PAD.top + plotH}
+                  y1={pad.top}
+                  y2={pad.top + plotH}
                   stroke="var(--viz-axis)"
                   strokeWidth="1"
                 />
@@ -605,7 +619,7 @@ export function LineChart({
 
             {data.map((d, i) =>
               i % every === 0 ? (
-                <text key={d.label} x={x(i)} y={height - 10} textAnchor="middle" className={axisText}>
+                <text key={d.label} x={x(i)} y={height - 10} textAnchor="middle" className={axis}>
                   {d.label}
                 </text>
               ) : null,
@@ -618,7 +632,7 @@ export function LineChart({
                 <rect
                   key={`${d.label}-hit`}
                   x={x(i) - w / 2}
-                  y={PAD.top}
+                  y={pad.top}
                   width={w}
                   height={plotH}
                   fill="transparent"
@@ -631,10 +645,10 @@ export function LineChart({
             })}
 
             <line
-              x1={PAD.left}
-              x2={W - PAD.right}
-              y1={PAD.top + plotH}
-              y2={PAD.top + plotH}
+              x1={pad.left}
+              x2={W - pad.right}
+              y1={pad.top + plotH}
+              y2={pad.top + plotH}
               stroke="var(--viz-axis)"
               strokeWidth="1"
             />

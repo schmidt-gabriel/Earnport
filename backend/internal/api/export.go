@@ -34,6 +34,9 @@ var exportable = []string{
 	"card_invoices_invest",
 	"card_transactions_invest",
 	"card_rules_invest",
+	"account_transactions_invest",
+	"account_rules_invest",
+	"broker_transactions_invest",
 }
 
 // registerExportRoutes wires the data-export endpoints.

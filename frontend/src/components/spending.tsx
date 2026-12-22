@@ -1,0 +1,460 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { merchantKey } from "../lib/card";
+import { brl, fmtDate, num, pct } from "../lib/pb";
+import { MONTHS } from "../lib/year";
+import { CardIcon, categoryIcon, type IconName } from "./cardIcons";
+import { Button, Card, Field, Input, Modal, Select } from "./ui";
+
+// Pieces shared by the Cartão and Conta pages: period picker, totals, spending
+// by category, top 10 and the category correction.
+
+const NEW_CATEGORY = "\u0000new";
+
+export type PeriodView = "month" | "year";
+
+export interface SpendingRow {
+  id: string;
+  date: string;
+  name: string;
+  detail?: string;
+  amount: number;
+}
+
+export interface SpendingGroup {
+  category: string;
+  total: number;
+  parts: { value: number; color: string }[];
+  rows: SpendingRow[];
+}
+
+// "2027-01" -> "Jan/27"
+export const monthLabel = (month: string) =>
+  `${MONTHS[Number(month.slice(5, 7)) - 1].slice(0, 3)}/${month.slice(2, 4)}`;
+
+// Row of options in a pill. One too long for its place scrolls sideways, with
+// the selected option kept in sight.
+function Segmented<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: { key: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = box.current;
+    const selected = el?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (el && selected) el.scrollLeft = selected.offsetLeft - (el.clientWidth - selected.offsetWidth) / 2;
+  }, [value, options.length]);
+  return (
+    <div
+      ref={box}
+      role="group"
+      aria-label={label}
+      className="relative flex max-w-full gap-1 overflow-x-auto rounded-lg bg-neutral-100 p-1 [scrollbar-width:thin] dark:bg-neutral-800"
+    >
+      {options.map((o) => (
+        <button
+          key={o.key}
+          type="button"
+          aria-pressed={value === o.key}
+          onClick={() => onChange(o.key)}
+          className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium tabular-nums transition-colors ${
+            value === o.key
+              ? "bg-white text-neutral-900 shadow-sm dark:bg-neutral-900 dark:text-neutral-100"
+              : "text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200"
+          }`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// Page header with the period picker: "Fatura | Ano" (or "Mês | Ano") beside the
+// months or the years imported, oldest first.
+export function PeriodHeader({
+  title,
+  subtitle,
+  monthLabel: monthView,
+  months,
+  years,
+  view,
+  month,
+  year,
+  onView,
+  onMonth,
+  onYear,
+  children,
+}: {
+  title: string;
+  subtitle: string;
+  monthLabel: string;
+  months: string[];
+  years: string[];
+  view: PeriodView;
+  month: string;
+  year: string;
+  onView: (view: PeriodView) => void;
+  onMonth: (month: string) => void;
+  onYear: (year: string) => void;
+  children: ReactNode;
+}) {
+  const views: { key: PeriodView; label: string }[] = [
+    { key: "month", label: monthView },
+    { key: "year", label: "Ano" },
+  ];
+  return (
+    <div className="grid items-center gap-4 xl:grid-cols-[1fr_minmax(0,auto)_1fr]">
+      <div>
+        <h1 className="text-2xl font-semibold">{title}</h1>
+        <p className="mt-1 whitespace-nowrap text-sm text-neutral-500 dark:text-neutral-400">{subtitle}</p>
+      </div>
+      <div className="flex min-w-0 items-center justify-center gap-2 xl:max-w-xl 2xl:max-w-3xl">
+        {months.length > 0 && (
+          <>
+            <div className="shrink-0">
+              <Segmented label="Período" options={views} value={view} onChange={onView} />
+            </div>
+            {/* Both rows share one cell, the unused one invisible, so switching
+                views never moves the start. */}
+            <div className="grid min-w-0 grid-cols-[minmax(0,auto)] justify-items-start">
+              <div className={`col-start-1 row-start-1 max-w-full ${view === "month" ? "" : "invisible"}`}>
+                <Segmented
+                  label={monthView}
+                  options={months.map((m) => ({ key: m, label: monthLabel(m) }))}
+                  value={month}
+                  onChange={onMonth}
+                />
+              </div>
+              <div className={`col-start-1 row-start-1 max-w-full ${view === "year" ? "" : "invisible"}`}>
+                <Segmented label="Ano" options={years.map((y) => ({ key: y, label: y }))} value={year} onChange={onYear} />
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+      <div className="flex xl:justify-end">{children}</div>
+    </div>
+  );
+}
+
+export function StatCards({ items }: { items: { label: string; value: number; icon: IconName }[] }) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {items.map((item) => (
+        <Card key={item.label} className="p-4">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs text-neutral-500 dark:text-neutral-400">{item.label}</p>
+            <CardIcon name={item.icon} size={16} />
+          </div>
+          <p className="mt-1 text-lg font-semibold tabular-nums">{brl(item.value)}</p>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+function CategoryRow({
+  group,
+  peak,
+  total,
+  open,
+  onToggle,
+  onEdit,
+}: {
+  group: SpendingGroup;
+  peak: number;
+  total?: number; // leaves the share out when missing
+  open: boolean;
+  onToggle: () => void;
+  onEdit?: (id: string) => void;
+}) {
+  const parts = group.parts.filter((p) => p.value > 0);
+  const width = (v: number) => `${peak > 0 ? (v / peak) * 100 : 0}%`;
+  return (
+    <Card className="overflow-hidden">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={onToggle}
+        className="flex w-full items-center gap-4 px-4 py-3 text-left hover:bg-neutral-50 dark:hover:bg-neutral-800/50"
+      >
+        <span className="flex w-44 shrink-0 items-center gap-3 text-sm font-medium">
+          <CardIcon name={categoryIcon(group.category)} />
+          <span className="min-w-0 truncate">{group.category}</span>
+        </span>
+        <span className="flex h-4 min-w-0 flex-1 gap-0.5" aria-hidden="true">
+          {parts.map((p, i) => (
+            <span
+              key={p.color}
+              className={i === parts.length - 1 ? "rounded-r" : ""}
+              style={{ width: width(p.value), background: p.color }}
+            />
+          ))}
+        </span>
+        <span className="w-28 shrink-0 text-right tabular-nums">
+          <span className="block text-sm font-medium">{brl(group.total)}</span>
+          {total !== undefined && (
+            <span className="block text-xs text-neutral-500 dark:text-neutral-400">
+              {pct(total ? (group.total / total) * 100 : 0)}%
+            </span>
+          )}
+        </span>
+        <svg
+          width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+          strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+          className={`shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
+        >
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      {open && (
+        <div className="overflow-x-auto border-t border-neutral-100 dark:border-neutral-800">
+          <table className="w-full min-w-[550px] text-sm">
+            <tbody>
+              {group.rows.map((t) => (
+                <tr key={t.id} className="border-t border-neutral-100 first:border-t-0 dark:border-neutral-800">
+                  <td className="w-28 px-4 py-2 tabular-nums text-neutral-500 dark:text-neutral-400">{fmtDate(t.date)}</td>
+                  <td className="px-4 py-2">{t.name}</td>
+                  <td className="px-4 py-2 tabular-nums text-neutral-500 dark:text-neutral-400">
+                    {t.detail}
+                  </td>
+                  <td className="px-4 py-2 text-right tabular-nums">{brl(t.amount)}</td>
+                  <td className="w-24 px-4 py-1 text-right">
+                    {onEdit && (
+                      <Button
+                        variant="ghost"
+                        aria-label={`Corrigir categoria de ${t.name}`}
+                        onClick={() => onEdit(t.id)}
+                      >
+                        Corrigir
+                      </Button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+export function CategoryBreakdown({
+  title,
+  legend = [],
+  groups,
+  total,
+  onEdit,
+}: {
+  title: string;
+  legend?: { label: string; color: string }[];
+  groups: SpendingGroup[];
+  total?: number;
+  onEdit?: (id: string) => void;
+}) {
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const peak = Math.max(0, ...groups.map((g) => g.total));
+
+  function toggle(category: string) {
+    const next = new Set(open);
+    if (!next.delete(category)) next.add(category);
+    setOpen(next);
+  }
+
+  if (!groups.length) return null;
+  return (
+    <div>
+      <h2 className="text-lg font-semibold">{title}</h2>
+      {legend.length > 0 && (
+        <div className="mt-1 flex gap-4 text-xs text-neutral-500 dark:text-neutral-400">
+          {legend.map(({ label, color }) => (
+            <span key={label} className="flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-[2px]" style={{ background: color }} />
+              {label}
+            </span>
+          ))}
+        </div>
+      )}
+      <div className="mt-3 space-y-2">
+        {groups.map((group) => (
+          <CategoryRow
+            key={group.category}
+            group={group}
+            peak={peak}
+            total={total}
+            open={open.has(group.category)}
+            onToggle={() => toggle(group.category)}
+            onEdit={onEdit}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function TopSpending({
+  subtitle,
+  items,
+  total,
+}: {
+  subtitle: string;
+  items: { key: string; name: string; category: string; total: number; rows: SpendingRow[] }[];
+  total: number;
+}) {
+  const [openKey, setOpenKey] = useState("");
+  const opened = items.find((m) => m.key === openKey);
+  if (!items.length) return null;
+  return (
+    <Card className="p-4">
+      <h2 className="text-sm font-semibold text-neutral-700 dark:text-neutral-300">Top 10 gastos</h2>
+      <p className="mt-0.5 text-[11px] text-neutral-400 dark:text-neutral-500">{subtitle}</p>
+      {/* Two columns read top to bottom: 1 to 5, then 6 to 10. */}
+      <ol className="mt-3 grid gap-x-10 lg:grid-flow-col lg:grid-cols-2 lg:grid-rows-5">
+        {items.map((m, i) => (
+          <li key={m.key}>
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => setOpenKey(m.key)}
+              className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-neutral-50 dark:hover:bg-neutral-800/50"
+            >
+              <span className="w-5 shrink-0 text-right text-sm tabular-nums text-neutral-400 dark:text-neutral-500">
+                {num(i + 1)}
+              </span>
+              <CardIcon name={categoryIcon(m.category)} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm">{m.name}</span>
+                <span className="block text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
+                  {num(m.rows.length)} {m.rows.length === 1 ? "lançamento" : "lançamentos"}
+                </span>
+              </span>
+              <span className="shrink-0 text-right tabular-nums">
+                <span className="block text-sm font-medium">{brl(m.total)}</span>
+                <span className="block text-xs text-neutral-500 dark:text-neutral-400">{pct(total ? (m.total / total) * 100 : 0)}%</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+      {opened && (
+        <Modal title={opened.name} onClose={() => setOpenKey("")}>
+          <table className="w-full text-sm tabular-nums">
+            <tbody>
+              {opened.rows.map((t) => (
+                <tr key={t.id} className="border-b border-neutral-100 dark:border-neutral-800">
+                  <td className="py-2">{fmtDate(t.date)}</td>
+                  <td className="px-3 py-2 text-neutral-500 dark:text-neutral-400">
+                    {t.detail}
+                  </td>
+                  <td className="py-2 text-right">{brl(t.amount)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="font-semibold">
+                <td colSpan={2} className="pt-3">Total</td>
+                <td className="pt-3 text-right">{brl(opened.total)}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </Modal>
+      )}
+    </Card>
+  );
+}
+
+export function CategoryModal({
+  name: party,
+  amount,
+  current,
+  categories,
+  own,
+  ownLabel,
+  corrected,
+  onSave,
+  onReset,
+  onClose,
+}: {
+  name: string;
+  amount: number;
+  current: string;
+  categories: string[];
+  own: boolean; // corrected on its own already
+  ownLabel: string;
+  corrected: boolean;
+  onSave: (category: string, onlyThis: boolean) => Promise<void>;
+  onReset: () => Promise<void>;
+  onClose: () => void;
+}) {
+  const [selected, setSelected] = useState(current);
+  const [name, setName] = useState("");
+  const [onlyThis, setOnlyThis] = useState(own);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  async function run(action: () => Promise<void>) {
+    setSaving(true);
+    setError("");
+    try {
+      await action();
+      onClose();
+    } catch {
+      setError("Não foi possível salvar a categoria.");
+      setSaving(false);
+    }
+  }
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const typed = name.trim();
+    // Typing an existing name in another case must not split the category.
+    const category =
+      selected === NEW_CATEGORY
+        ? (categories.find((c) => merchantKey(c) === merchantKey(typed)) ?? typed)
+        : selected;
+    if (category) run(() => onSave(category, onlyThis));
+  }
+
+  return (
+    <Modal title="Corrigir categoria" onClose={onClose}>
+      <form onSubmit={submit} className="space-y-4">
+        <p className="text-sm tabular-nums text-neutral-500 dark:text-neutral-400">
+          {party} · {brl(amount)}
+        </p>
+        <Field label="Categoria">
+          <Select value={selected} onChange={(e) => setSelected(e.target.value)}>
+            {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+            <option value={NEW_CATEGORY}>Nova categoria...</option>
+          </Select>
+        </Field>
+        {selected === NEW_CATEGORY && (
+          <Field label="Nome da categoria">
+            <Input required autoFocus maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+          </Field>
+        )}
+        <label className="flex items-center gap-2 text-sm text-neutral-700 dark:text-neutral-300">
+          <input type="checkbox" checked={onlyThis} onChange={(e) => setOnlyThis(e.target.checked)} />
+          {ownLabel}
+        </label>
+        {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+        <div className="flex justify-end gap-2 pt-2">
+          {corrected && (
+            <Button type="button" variant="ghost" className="mr-auto" disabled={saving} onClick={() => run(onReset)}>
+              Desfazer correção
+            </Button>
+          )}
+          <Button type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
+          <Button type="submit" disabled={saving}>Salvar</Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}

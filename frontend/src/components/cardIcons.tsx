@@ -1,6 +1,7 @@
+import { CARD_BILL, INVESTMENTS, OWN_ACCOUNTS, PROFITS } from "../lib/account";
 import { OTHER, UNKNOWN } from "../lib/card";
 
-// Line icons of the Cartão page (24x24 stroke paths, drawn inline like the rest
+// Line icons of the Cartão and account pages (24x24 stroke paths, drawn inline like the rest
 // of the app's icons). They only decorate: the label beside them says it all.
 const circle = (cx: number, cy: number, r: number) =>
   `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
@@ -36,6 +37,12 @@ const PATHS = {
   calendar: ["M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z", "M3 10h18M8 2v4M16 2v4"],
   clock: [circle(12, 12, 10), "M12 6v6l4 2"],
   bars: ["M5 20v-8M12 20V4M19 20v-5"],
+  home: ["m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z", "M9 22V12h6v10"],
+  swap: ["m16 3 4 4-4 4", "M20 7H4", "m8 21-4-4 4-4", "M4 17h16"],
+  trend: ["m22 7-8.5 8.5-5-5L2 17", "M16 7h6v6"],
+  wallet: ["M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5", "M17 14h.01"],
+  arrowIn: ["M12 3v12", "m7 10 5 5 5-5", "M4 21h16"],
+  arrowOut: ["M12 15V3", "m7 8 5-5 5 5", "M4 21h16"],
 };
 
 export type IconName = keyof typeof PATHS;
@@ -51,6 +58,18 @@ const BY_CATEGORY: Record<string, IconName> = {
   Restaurantes: "utensils",
   Seguro: "shield",
   Viagem: "plane",
+  "Contas da casa": "home",
+  Renda: "arrowIn",
+  [PROFITS]: "arrowIn",
+  Rendimento: "trend",
+  Saque: "cash",
+  "Tesouro Direto": "shield",
+  "Renda fixa": "clock",
+  Bolsa: "bars",
+  Rendimentos: "arrowIn",
+  [CARD_BILL]: "card",
+  [INVESTMENTS]: "trend",
+  [OWN_ACCOUNTS]: "swap",
   [OTHER]: "dots",
   [UNKNOWN]: "question",
 };
