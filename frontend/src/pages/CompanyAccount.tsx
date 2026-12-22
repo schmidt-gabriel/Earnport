@@ -197,7 +197,7 @@ function LinkModal({
 }) {
   const t = match.transaction;
   const [link, setLink] = useState(t.link || (!match.record && byName) || "");
-  const [wholeName, setWholeName] = useState(!!byName || !t.link);
+  const [wholeName, setWholeName] = useState(!t.link);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const offered = records
@@ -261,7 +261,7 @@ function LinkModal({
             Todos com este nome
           </label>
         )}
-        {link === "" && byName && (
+        {link === "" && byName && !t.link && (
           <p className={`text-sm ${WARN}`}>Volta a conferir todos deste nome.</p>
         )}
         {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
@@ -364,8 +364,9 @@ export default function CompanyAccount() {
   const picked = matches.find((m) => m.transaction.id === editing);
   const ruleOf = (t: CompanyTransaction) => (rules.list.data ?? []).find((r) => r.party === companyKey(t));
 
-  // A mark goes to the name or to this transaction only; back to automatic
-  // undoes both.
+  // A mark goes to the name or to this transaction only. The name's own mark is
+  // undone from a transaction that follows it, by going back to automatic or by
+  // keeping that mark just there; an exception leaves the others as they are.
   async function saveLink(t: CompanyTransaction, link: string, wholeName: boolean, correction: Correction | null) {
     if (correction) {
       const id = correction.record.key.split(":")[1];
@@ -381,7 +382,7 @@ export default function CompanyAccount() {
     const named = isMark(link) && wholeName;
     if (named && !rule) await rules.create.mutateAsync({ party: companyKey(t), mark: link });
     if (named && rule && rule.mark !== link) await rules.update.mutateAsync({ id: rule.id, data: { mark: link } });
-    if (rule && (link === "" || (isMark(link) && !wholeName))) await rules.remove.mutateAsync(rule.id);
+    if (rule && !named && !t.link && (link === "" || link === rule.mark)) await rules.remove.mutateAsync(rule.id);
     const own = named ? "" : link;
     if ((t.link ?? "") !== own) await transactions.update.mutateAsync({ id: t.id, data: { link: own } });
   }
