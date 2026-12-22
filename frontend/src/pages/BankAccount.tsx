@@ -190,9 +190,19 @@ function CardBills({ bills, unmatched }: { bills: BillMatch[]; unmatched: Accoun
 }
 
 // What the company registered as distributed against what reached the account.
-function Profits({ items }: { items: ProfitMatch[] }) {
+function Profits({
+  items,
+  busy,
+  onOtherAccount,
+}: {
+  items: ProfitMatch[];
+  busy: boolean;
+  onOtherAccount: (id: string, value: boolean) => void;
+}) {
   const registered = items.reduce((s, i) => s + i.registered, 0);
   const received = items.reduce((s, i) => s + i.received, 0);
+  const elsewhere = items.reduce((s, i) => s + (i.otherAccount ? i.registered : 0), 0);
+  const difference = received + elsewhere - registered;
   return (
     <Card className="p-4">
       <h2 className="text-sm font-semibold text-neutral-700 dark:text-neutral-300">Distribuição de lucros</h2>
@@ -204,17 +214,36 @@ function Profits({ items }: { items: ProfitMatch[] }) {
           <div className="mt-3 grid grid-cols-3 gap-4">
             <Figure label="CNPJ" value={brl(registered)} />
             <Figure label="Conta" value={brl(received)} />
-            {!same(registered, received) && (
-              <Figure label="Diferença" value={brl(received - registered)} tone={WARN} />
-            )}
+            {elsewhere > 0 && <Figure label="Outra conta" value={brl(elsewhere)} />}
+            {!same(difference, 0) && <Figure label="Diferença" value={brl(difference)} tone={WARN} />}
           </div>
           <ul className="mt-3 divide-y divide-neutral-100 dark:divide-neutral-800">
             {items.map((i, at) => (
               <li key={`${i.date}-${at}`} className="flex items-center justify-between gap-4 py-2 text-sm tabular-nums">
                 <span className="text-neutral-500 dark:text-neutral-400">{fmtDate(i.date)}</span>
-                <span className={`flex-1 ${WARN}`}>
-                  {!i.registered ? "Sem registro no CNPJ" : !i.received ? "Não entrou na conta" : ""}
+                <span className={`flex-1 ${i.otherAccount ? "text-neutral-500 dark:text-neutral-400" : WARN}`}>
+                  {i.otherAccount
+                    ? "Outra conta"
+                    : !i.registered
+                      ? "Sem registro no CNPJ"
+                      : !i.received
+                        ? "Não entrou na conta"
+                        : ""}
                 </span>
+                {i.id && (
+                  <Button
+                    variant="ghost"
+                    disabled={busy}
+                    aria-label={
+                      i.otherAccount
+                        ? `Desfazer outra conta em ${fmtDate(i.date)}`
+                        : `Marcar ${fmtDate(i.date)} como outra conta`
+                    }
+                    onClick={() => onOtherAccount(i.id!, !i.otherAccount)}
+                  >
+                    {i.otherAccount ? "Desfazer" : "Outra conta"}
+                  </Button>
+                )}
                 <span className="font-medium">{brl(i.received || i.registered)}</span>
               </li>
             ))}
@@ -430,7 +459,11 @@ export default function BankAccount() {
           />
           <div className="grid items-start gap-4 lg:grid-cols-2">
             <div className="space-y-4">
-              <Profits items={profitMatches.filter((i) => i.date.startsWith(period))} />
+              <Profits
+                items={profitMatches.filter((i) => i.date.startsWith(period))}
+                busy={profits.update.isPending}
+                onOtherAccount={(id, value) => profits.update.mutate({ id, data: { other_account: value } })}
+              />
               <CardBills
                 bills={bills.filter((b) => (b.paidAt ? b.paidAt.startsWith(period) : isLatest))}
                 unmatched={unmatched.filter((t) => t.date.startsWith(period))}

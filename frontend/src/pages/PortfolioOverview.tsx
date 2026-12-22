@@ -1,7 +1,7 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Button, Card, Field, Modal, MoneyInput } from "../components/ui";
+import { Card } from "../components/ui";
 import { useRates } from "../components/invest";
+import type { BrokerTransaction } from "../lib/account";
 import { fiiTotals, holdingChange, sortFiis, type FiiDividend, type FiiHolding } from "../lib/fiis";
 import {
   currentValueOf,
@@ -15,13 +15,8 @@ import { readSortPref } from "../lib/useSortPref";
 import { brl, fmtDate } from "../lib/pb";
 import { useCollection } from "../lib/useCollection";
 
-type InvestSettings = { id: string; cash_balance?: number };
-
 export default function PortfolioOverview() {
-  const settings = useCollection<InvestSettings>("settings_invest", { sort: "-updated" });
-  const [cashOpen, setCashOpen] = useState(false);
-  const [cashInput, setCashInput] = useState("");
-  const [cashError, setCashError] = useState("");
+  const broker = useCollection<BrokerTransaction>("broker_transactions_invest", { sort: "date,position" });
   const investments = useCollection<Investment>("investments_invest", { sort: "name" });
   const fiis = useCollection<FiiHolding>("fiis_invest", { sort: "ticker" });
   const dividends = useCollection<FiiDividend>("fii_dividends_invest", { sort: "-payment_date" });
@@ -72,7 +67,8 @@ export default function PortfolioOverview() {
     },
   ];
   const applied = fixed.amount + variable.cost;
-  const cashBalance = settings.list.data?.[0]?.cash_balance ?? 0;
+  // Idle at the broker, from the last imported statement (Conta investimento).
+  const cashBalance = broker.list.data?.at(-1)?.balance ?? 0;
   // Fixed income at the value typed in, else its principal (never the
   // estimate); FIIs at market value; plus the cash balance.
   const current = fixed.value + variable.value + cashBalance;
@@ -85,31 +81,8 @@ export default function PortfolioOverview() {
   const missingLabel = [missingIpca && "o IPCA estimado", missingSelic && "a Selic estimada"]
     .filter(Boolean)
     .join(" e ");
-  const failed = investments.list.isError || fiis.list.isError || dividends.list.isError || settings.list.isError || ratesError;
-  const loading = investments.list.isPending || fiis.list.isPending || dividends.list.isPending || settings.list.isPending || !ratesReady;
-
-  function openCash() {
-    setCashInput(String(cashBalance));
-    setCashError("");
-    setCashOpen(true);
-  }
-
-  async function saveCash(e: React.FormEvent) {
-    e.preventDefault();
-    const value = Number(cashInput);
-    if (!Number.isFinite(value) || value < 0) {
-      setCashError("Informe um saldo válido.");
-      return;
-    }
-    try {
-      const record = settings.list.data?.[0];
-      if (record) await settings.update.mutateAsync({ id: record.id, data: { cash_balance: value } });
-      else await settings.create.mutateAsync({ cdi_rate: rates.cdi, cash_balance: value });
-      setCashOpen(false);
-    } catch {
-      setCashError("Não foi possível salvar o saldo.");
-    }
-  }
+  const failed = investments.list.isError || fiis.list.isError || dividends.list.isError || broker.list.isError || ratesError;
+  const loading = investments.list.isPending || fiis.list.isPending || dividends.list.isPending || broker.list.isPending || !ratesReady;
 
   if (failed) {
     return <p className="text-sm text-red-600">Não foi possível carregar a carteira.</p>;
@@ -151,19 +124,6 @@ export default function PortfolioOverview() {
           Informe {missingLabel || "o IPCA estimado"} em Renda fixa para completar a estimativa.
         </p>
       )}
-
-      <Card className="p-4">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h2 className="font-semibold">Saldo da conta de investimentos</h2>
-            <p className="mt-2 text-xl font-semibold tabular-nums">{brl(cashBalance)}</p>
-            <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-              Informado manualmente
-            </p>
-          </div>
-          <Button variant="ghost" onClick={openCash}>Editar</Button>
-        </div>
-      </Card>
 
       <Card className="p-4">
         <h2 className="font-semibold">Resultado por ativo</h2>
@@ -262,25 +222,6 @@ export default function PortfolioOverview() {
           )}
         </Card>
       </div>
-
-      {cashOpen && (
-        <Modal title="Saldo da conta de investimentos" onClose={() => setCashOpen(false)}>
-          <form onSubmit={saveCash} className="space-y-4">
-            <Field label="Saldo (R$)">
-              <MoneyInput
-                required
-                value={cashInput}
-                onChange={(n) => setCashInput(n === null ? "" : String(n))}
-              />
-            </Field>
-            {cashError && <p role="alert" className="text-sm text-red-600">{cashError}</p>}
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="ghost" onClick={() => setCashOpen(false)}>Cancelar</Button>
-              <Button type="submit" disabled={settings.update.isPending || settings.create.isPending}>Salvar</Button>
-            </div>
-          </form>
-        </Modal>
-      )}
 
       <div>
         <h2 className="mb-3 text-lg font-semibold">Por modalidade</h2>

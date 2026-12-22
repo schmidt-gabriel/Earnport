@@ -119,7 +119,7 @@ pay_frequency monthly|weekly, active), `platforms` (name, active),
 convert_day, rate, amount_brl), `expenses` (date, payee, category free text, amount, notes,
 scheduled, paid, payment_type auto|manual, currency BRL|USD),
 `recurring_services` (name, category, exp_day, default_amount, payment_type auto|manual),
-`profit_distributions` (month, amount, irrf),
+`profit_distributions` (month, amount, irrf, other_account),
 `tax_periods` (year, quarter, snapshot fields, locked), `settings` (singleton, tax params).
 
 Pessoa Física (suffix `_invest`, see **Modalidades** below):
@@ -129,7 +129,7 @@ daily|maturity|market, maturity; `selic` only pairs with `tesouro`, `cdi` never 
 `current_value` is optional and typed by hand, stored as 0 when empty, and 0 means
 "not set", added by `migrations/1752030000_invest_current_value.go`),
 `settings_invest` (singleton: cdi_rate, optional ipca_rate and selic_rate estimates
-each with its `*_set` flag, manually entered cash_balance, account_balance with
+each with its `*_set` flag, cash_balance (no longer used), account_balance with
 account_balance_at (empty date = not set), notification_webhook_url),
 `notifications_invest` (key unique, event, sent_at: log of webhook notices
 already delivered; operational, left out of exports),
@@ -181,7 +181,7 @@ the sidebar hides those selectors there and groups its pages under **Investiment
 fixed-income invested principal. The "Valor atual" summary adds each fixed-income
 position's typed-in `current_value` (its invested principal when not set, never the
 estimate), the FIIs at market value (quantity × quote, quantity × average price
-without a quote) and the manually entered investment-account cash balance; it never
+without a quote) and the last balance of the imported broker statement; it never
 depends on the IPCA/Selic estimates, so it is never pending. "Valor aplicado" is the
 fixed-income principal plus the FII cost. The "Resultado" summary totals, per
 fixed-income position, `current_value - amount` when the current value is set and
@@ -319,10 +319,11 @@ was earned. Each page imports only its own file (shared pieces in `components/st
 transfers paired between the two statements. "Ativos" (`lib/assets.ts`, pure, read only)
 closes the chain Distribuição de lucros -> Conta -> Conta investimento -> Ativos: purchases
 against Renda fixa (exact amount, days apart, or one title bought in parts) and FIIs (cost
-within 0,1%, since the notes carry fees), distributions per ticker, and the balance against
-the one typed in Geral. "Distribuição de lucros" pairs `profit_distributions` (net of IRRF) with what
+within 0,1%, since the notes carry fees) and distributions per ticker. Geral adds the
+statement's last balance to "Valor atual". "Distribuição de lucros" pairs `profit_distributions` (net of IRRF) with what
 arrived, read only: whoever sent exactly a registered amount on its day is taken as the
-company, so any other transfer from them shows as "Sem registro no CNPJ". "Saldo atual" is typed by hand and compared with the statement at that moment. These checks only speak up
+company, so any other transfer from them shows as "Sem registro no CNPJ". A distribution paid into
+an account that is not imported is marked "Outra conta" there (`other_account`, no effect on taxes). "Saldo atual" is typed by hand and compared with the statement at that moment. These checks only speak up
 when something does not match: no "Confere" labels.
 
 UI text on the PF side is deliberately terse: labels of at most 5 words, one badge
