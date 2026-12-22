@@ -1,7 +1,7 @@
 import { CARD_BILL, INVESTMENTS, OWN_ACCOUNTS, PROFITS } from "../lib/account";
 import { OTHER, UNKNOWN } from "../lib/card";
 
-// Line icons of the Cartão and account pages (24x24 stroke paths, drawn inline like the rest
+// Line icons of the Cartão and Conta pages (24x24 stroke paths, drawn inline like the rest
 // of the app's icons). They only decorate: the label beside them says it all.
 const circle = (cx: number, cy: number, r: number) =>
   `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
@@ -63,10 +63,6 @@ const BY_CATEGORY: Record<string, IconName> = {
   [PROFITS]: "arrowIn",
   Rendimento: "trend",
   Saque: "cash",
-  "Tesouro Direto": "shield",
-  "Renda Fixa": "clock",
-  Bolsa: "bars",
-  Rendimentos: "arrowIn",
   [CARD_BILL]: "card",
   [INVESTMENTS]: "trend",
   [OWN_ACCOUNTS]: "swap",

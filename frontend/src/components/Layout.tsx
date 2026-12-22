@@ -22,7 +22,7 @@ const navAnnual = [
 // Pessoa Física: a separate app sharing the same DB (collections suffixed
 // `_invest`). It has no month/year filter.
 const navInvestments = [
-  { to: "/pf/geral", label: "Geral", end: true, newTo: "/pf/geral?new=1" },
+  { to: "/pf/conta-investimento", label: "Conta investimento", end: true, newTo: "/pf/conta-investimento?new=1" },
   { to: "/pf", label: "Renda Fixa", end: true, newTo: "/pf?new=1" },
   { to: "/pf/tesouro", label: "Tesouro Direto", end: true, newTo: "/pf/tesouro?new=1" },
   { to: "/pf/fiis", label: "Fundos Imobiliários", end: true, newTo: "/pf/fiis?new=1" },
@@ -31,7 +31,8 @@ const navAccount = [
   { to: "/pf/conta", label: "Conta", end: true, newTo: "/pf/conta?new=1" },
   { to: "/pf/cartao", label: "Cartão", end: true, newTo: "/pf/cartao?new=1" },
 ];
-const navPF = [
+const navPF: { label?: string; items: NavItem[] }[] = [
+  { items: [{ to: "/pf/geral", label: "Geral", end: true }] },
   { label: "Investimentos", items: navInvestments },
   { label: "Conta", items: navAccount },
 ];
@@ -238,14 +239,16 @@ export default function Layout() {
             {mode === "pf" ? (
               navPF.map((group, i) => (
                 <div
-                  key={group.label}
+                  key={group.label ?? "geral"}
                   role="group"
                   aria-label={group.label}
                   className={`space-y-1 pb-2 ${i ? "border-t border-neutral-200 pt-3 dark:border-neutral-800" : ""}`}
                 >
-                  <p className="px-3 pb-1 text-xs font-medium text-neutral-400 dark:text-neutral-500">
-                    {group.label}
-                  </p>
+                  {group.label && (
+                    <p className="px-3 pb-1 text-xs font-medium text-neutral-400 dark:text-neutral-500">
+                      {group.label}
+                    </p>
+                  )}
                   {group.items.map((item) => (
                     <NavRow key={item.to} item={item} />
                   ))}

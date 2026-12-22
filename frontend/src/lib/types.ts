@@ -98,8 +98,6 @@ export interface ProfitDistribution extends BaseRecord {
   // one record rewrites the share of the others in that month. Summing the
   // records of a month gives the month's withholding.
   irrf?: number;
-  // Received in an account whose statement is not imported (set on Conta).
-  other_account?: boolean;
   notes?: string;
 }
 

@@ -13,7 +13,8 @@ import Expenses from "./pages/Expenses";
 import ProfitDistributions from "./pages/ProfitDistributions";
 import Config from "./pages/Config";
 import Investments from "./pages/Investments";
-import PortfolioOverview from "./pages/PortfolioOverview";
+import PersonalOverview from "./pages/PersonalOverview";
+import InvestmentAccount from "./pages/InvestmentAccount";
 import Fiis from "./pages/Fiis";
 import BankAccount from "./pages/BankAccount";
 import CreditCard from "./pages/CreditCard";
@@ -46,13 +47,12 @@ export default function App() {
           <Route path="impostos" element={<Taxes />} />
           <Route path="config" element={<Config />} />
 
-          {/* Pessoa Física: visão geral, renda fixa, FIIs, conta e cartão. */}
-          <Route path="pf/geral" element={<PortfolioOverview />} />
+          {/* Pessoa Física: geral, conta investimento, renda fixa, FIIs, conta e cartão. */}
+          <Route path="pf/geral" element={<PersonalOverview />} />
+          <Route path="pf/conta-investimento" element={<InvestmentAccount />} />
           <Route path="pf" element={<Investments key="renda-fixa" />} />
           <Route path="pf/tesouro" element={<Investments key="tesouro" tesouro />} />
           <Route path="pf/fiis" element={<Fiis />} />
-          {/* Now part of Geral; old links still work. */}
-          <Route path="pf/conta-investimento" element={<Navigate to="/pf/geral" replace />} />
           <Route path="pf/conta" element={<BankAccount />} />
           <Route path="pf/cartao" element={<CreditCard />} />
         </Route>

@@ -107,7 +107,7 @@ export function PeriodHeader({
   onYear: (year: string) => void;
   yearFirst?: boolean;
   section?: boolean; // heads a part of a page instead of the page
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   const views: { key: PeriodView; label: string }[] = [
     { key: "month", label: monthView },

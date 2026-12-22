@@ -1,8 +1,11 @@
-import { Link } from "react-router-dom";
-import BrokerStatement from "../components/BrokerStatement";
-import { Card } from "../components/ui";
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { AssetDifferences, BrokerMovements } from "../components/BrokerMovements";
+import { GapWarnings, ImportModal, dayMonth } from "../components/statements";
+import { Button, Card } from "../components/ui";
 import { useRates } from "../components/invest";
-import type { BrokerTransaction } from "../lib/account";
+import type { AccountRule, AccountTransaction, BrokerTransaction } from "../lib/account";
+import { matchAssets } from "../lib/assets";
 import { fiiTotals, holdingChange, sortFiis, type FiiDividend, type FiiHolding } from "../lib/fiis";
 import {
   currentValueOf,
@@ -18,12 +21,29 @@ import { readSortPref } from "../lib/useSortPref";
 import { brl, fmtDate } from "../lib/pb";
 import { useCollection } from "../lib/useCollection";
 
-export default function PortfolioOverview() {
+const resultTone = (value: number) =>
+  value < 0 ? "text-red-600 dark:text-red-400" : value > 0 ? "text-emerald-600 dark:text-emerald-400" : "";
+
+// Head of Investimentos: what the portfolio is worth today, then what moved
+// through the account at the broker.
+export default function InvestmentAccount() {
   const broker = useCollection<BrokerTransaction>("broker_transactions_invest", { sort: "date,position" });
+  const bank = useCollection<AccountTransaction>("account_transactions_invest", { sort: "date,position" });
+  const rules = useCollection<AccountRule>("account_rules_invest", { sort: "party" });
   const investments = useCollection<Investment>("investments_invest", { sort: "name" });
   const fiis = useCollection<FiiHolding>("fiis_invest", { sort: "ticker" });
   const dividends = useCollection<FiiDividend>("fii_dividends_invest", { sort: "-payment_date" });
   const { rates, ready: ratesReady, error: ratesError } = useRates();
+  const [importing, setImporting] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // The sidebar "+" links here with ?new=1.
+  useEffect(() => {
+    if (searchParams.get("new") === "1") {
+      setImporting(true);
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   // Same order each page was last left in.
   const titles = investments.list.data ?? [];
@@ -64,11 +84,18 @@ export default function PortfolioOverview() {
         : p.pending ? "Aplicação pendente" : "Ganho líquido estimado",
       value: positionResult(p),
     }));
-  const resultGroups = [
-    { label: "Renda Fixa", rows: titleRows(privatePositions) },
-    { label: "Tesouro Direto", rows: titleRows(tesouroPositions) },
+  const privateTotals = portfolioTotals(privatePositions);
+  const tesouroTotals = portfolioTotals(tesouroPositions);
+  const groups = [
+    { label: "Renda Fixa", to: "/pf", ...privateTotals, rows: titleRows(privatePositions) },
+    { label: "Tesouro Direto", to: "/pf/tesouro", ...tesouroTotals, rows: titleRows(tesouroPositions) },
     {
       label: "Fundos Imobiliários",
+      to: "/pf/fiis",
+      amount: variable.cost,
+      value: variable.value,
+      result: variable.change,
+      incomplete: false,
       rows: holdings.map((fii) => ({
         id: fii.id,
         name: fii.ticker,
@@ -79,7 +106,9 @@ export default function PortfolioOverview() {
   ];
   const applied = fixed.amount + variable.cost;
   // Idle at the broker, from the last imported statement.
-  const cashBalance = broker.list.data?.at(-1)?.balance ?? 0;
+  const statement = broker.list.data ?? [];
+  const lastEntry = statement.at(-1);
+  const cashBalance = lastEntry?.balance ?? 0;
   // Fixed income at the value typed in, else its principal (never the
   // estimate); FIIs at market value; plus the cash balance.
   const current = fixed.value + variable.value + cashBalance;
@@ -98,8 +127,9 @@ export default function PortfolioOverview() {
   ]
     .filter(Boolean)
     .join(" e ");
-  const failed = investments.list.isError || fiis.list.isError || dividends.list.isError || broker.list.isError || ratesError;
-  const loading = investments.list.isPending || fiis.list.isPending || dividends.list.isPending || broker.list.isPending || !ratesReady;
+  const lists = [broker.list, bank.list, rules.list, investments.list, fiis.list, dividends.list];
+  const failed = lists.some((l) => l.isError) || ratesError;
+  const loading = lists.some((l) => l.isPending) || !ratesReady;
 
   if (failed) {
     return <p className="text-sm text-red-600">Não foi possível carregar a carteira.</p>;
@@ -114,18 +144,20 @@ export default function PortfolioOverview() {
     { label: "Valor aplicado", value: brl(applied) },
     { label: "Resultado", value: incomplete ? "Estimativa pendente" : brl(result) },
     { label: "Proventos recebidos", value: brl(variable.dividends) },
+    { label: "Saldo parado", value: brl(cashBalance), detail: lastEntry && `Em ${dayMonth(lastEntry.date)}` },
   ];
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Geral</h1>
-        <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
-          Renda Fixa + Tesouro Direto + Fundos Imobiliários
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold">Conta investimento</h1>
+          <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">Carteira e movimentação</p>
+        </div>
+        <Button onClick={() => setImporting(true)}>Importar extrato</Button>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {summary.map((item) => (
           <Card key={item.label} className="p-4">
             <p className="text-xs text-neutral-500 dark:text-neutral-400">{item.label}</p>
@@ -142,47 +174,55 @@ export default function PortfolioOverview() {
         </p>
       )}
 
-      <Card className="p-4">
-        <h2 className="font-semibold">Resultado por ativo</h2>
-        {resultGroups.some((group) => group.rows.length > 0) ? (
-          <div className="mt-3 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {resultGroups.map((group) => group.rows.length > 0 && (
-              <div key={group.label}>
-                <h3 className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
-                  {group.label}
-                </h3>
-                <ul className="mt-1 divide-y divide-neutral-100 dark:divide-neutral-800">
-                  {group.rows.map((row) => (
-                    <li key={row.id} className="flex justify-between gap-3 py-2 text-sm">
-                      <span className="min-w-0">
-                        <span className="block truncate">{row.name}</span>
-                        <span className="block text-xs text-neutral-500 dark:text-neutral-400">
-                          {row.detail}
-                        </span>
-                      </span>
-                      <span className={`shrink-0 self-center text-right tabular-nums ${
-                        row.value === null
-                          ? "text-amber-700 dark:text-amber-400"
-                          : row.value < 0
-                            ? "text-red-600 dark:text-red-400"
-                            : row.value > 0
-                              ? "text-emerald-600 dark:text-emerald-400"
-                              : ""
-                      }`}>
-                        {row.value === null ? "Estimativa pendente" : brl(row.value)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p className="mt-3 text-sm text-neutral-500 dark:text-neutral-400">
-            Nenhum ativo cadastrado.
-          </p>
-        )}
-      </Card>
+      <GapWarnings transactions={statement} />
+      <AssetDifferences
+        matches={matchAssets(statement, {
+          titles,
+          fiis: fiis.list.data ?? [],
+          dividends: dividends.list.data ?? [],
+        })}
+      />
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        {groups.map((group) => (
+          <Card key={group.label} className="p-4">
+            <h2 className="font-semibold">
+              <Link to={group.to} className="flex items-center justify-between gap-4 hover:underline">
+                {group.label}
+                <span aria-hidden="true">→</span>
+              </Link>
+            </h2>
+            <p className="mt-3 text-xl font-semibold tabular-nums">{brl(group.value)}</p>
+            <p className="mt-1 text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
+              {brl(group.amount)} aplicados
+              {!group.incomplete && group.amount > 0 && (
+                <span className={resultTone(group.result)}> · {brl(group.result)}</span>
+              )}
+            </p>
+            {group.rows.length > 0 ? (
+              <ul className="mt-3 divide-y divide-neutral-100 border-t border-neutral-100 dark:divide-neutral-800 dark:border-neutral-800">
+                {group.rows.map((row) => (
+                  <li key={row.id} className="flex justify-between gap-3 py-2 text-sm">
+                    <span className="min-w-0">
+                      <span className="block truncate">{row.name}</span>
+                      <span className="block text-xs text-neutral-500 dark:text-neutral-400">{row.detail}</span>
+                    </span>
+                    <span
+                      className={`shrink-0 self-center text-right tabular-nums ${
+                        row.value === null ? "text-amber-700 dark:text-amber-400" : resultTone(row.value)
+                      }`}
+                    >
+                      {row.value === null ? "Estimativa pendente" : brl(row.value)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-3 text-sm text-neutral-500 dark:text-neutral-400">Nenhum ativo cadastrado.</p>
+            )}
+          </Card>
+        ))}
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Card className="p-4">
@@ -240,49 +280,26 @@ export default function PortfolioOverview() {
         </Card>
       </div>
 
-      <div>
-        <h2 className="mb-3 text-lg font-semibold">Por modalidade</h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Link to="/pf" className="block rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
-            <Card className="h-full p-4 transition hover:ring-neutral-400 dark:hover:ring-neutral-600">
-              <div className="flex items-center justify-between gap-4">
-                <h3 className="font-semibold">Renda Fixa</h3>
-                <span aria-hidden="true">→</span>
-              </div>
-              <p className="mt-3 text-xl font-semibold tabular-nums">{brl(portfolioTotals(privatePositions).amount)}</p>
-              <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-                Valor aplicado
-              </p>
-            </Card>
-          </Link>
-          <Link to="/pf/tesouro" className="block rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
-            <Card className="h-full p-4 transition hover:ring-neutral-400 dark:hover:ring-neutral-600">
-              <div className="flex items-center justify-between gap-4">
-                <h3 className="font-semibold">Tesouro Direto</h3>
-                <span aria-hidden="true">→</span>
-              </div>
-              <p className="mt-3 text-xl font-semibold tabular-nums">{brl(portfolioTotals(tesouroPositions).amount)}</p>
-              <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-                Valor aplicado
-              </p>
-            </Card>
-          </Link>
-          <Link to="/pf/fiis" className="block rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
-            <Card className="h-full p-4 transition hover:ring-neutral-400 dark:hover:ring-neutral-600">
-              <div className="flex items-center justify-between gap-4">
-                <h3 className="font-semibold">Fundos Imobiliários</h3>
-                <span aria-hidden="true">→</span>
-              </div>
-              <p className="mt-3 text-xl font-semibold tabular-nums">{brl(variable.value)}</p>
-              <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-                {brl(variable.cost)} aplicados · cotação informada
-              </p>
-            </Card>
-          </Link>
-        </div>
-      </div>
+      {statement.length > 0 ? (
+        <BrokerMovements
+          broker={statement}
+          bank={bank.list.data ?? []}
+          rules={new Map(rules.list.data?.map((r) => [r.party, r.category]))}
+        />
+      ) : (
+        <Card className="p-10 text-center text-sm text-neutral-500 dark:text-neutral-400">
+          Nenhum extrato importado.
+        </Card>
+      )}
 
-      <BrokerStatement />
+      {importing && (
+        <ImportModal
+          account="broker"
+          stored={statement}
+          onClose={() => setImporting(false)}
+          onImported={() => setImporting(false)}
+        />
+      )}
     </div>
   );
 }
