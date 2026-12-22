@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { companyParty, type CompanyTransaction } from "../lib/companyAccount";
+import { PRO_LABORE, companyParty, type CompanyTransaction } from "../lib/companyAccount";
 import { fmtDate, brl, fromDateInput, quote } from "../lib/pb";
 import { EXPENSE_CATEGORIES, type Expense, type PlatformRecord, type RecurringService } from "../lib/types";
 import { useCollection } from "../lib/useCollection";
@@ -14,12 +14,15 @@ const unique = (values: (string | undefined)[]) =>
 
 // The record missing for a bank transaction: an expense for money going out, an
 // invoice for money coming in. Date and BRL amount are the statement's, which is
-// what relates the two afterwards.
+// what relates the two afterwards. With `proLabore`, the expense is that part of a
+// transfer that went beyond the distribution.
 export default function NewCompanyRecord({
   transaction: t,
+  proLabore,
   onClose,
 }: {
   transaction: CompanyTransaction;
+  proLabore?: number;
   onClose: () => void;
 }) {
   const expenses = useCollection<Expense>("expenses", { sort: "date" });
@@ -28,7 +31,7 @@ export default function NewCompanyRecord({
   // Inactive ones too: the statement goes back to platforms no longer in use.
   const platforms = useCollection<PlatformRecord>("platforms", { sort: "name" }).list.data ?? [];
   const isExpense = t.amount < 0;
-  const amount = Math.abs(t.amount);
+  const amount = proLabore ?? Math.abs(t.amount);
 
   const party = companyParty(t.description);
   const past = expenses.list.data ?? [];
@@ -43,8 +46,8 @@ export default function NewCompanyRecord({
     recurring.find((s) => s.name === payee)?.category ??
     "";
 
-  const [payee, setPayee] = useState(known ?? party);
-  const [category, setCategory] = useState(known ? categoryOf(known) : "");
+  const [payee, setPayee] = useState(proLabore ? PRO_LABORE : (known ?? party));
+  const [category, setCategory] = useState(proLabore ? PRO_LABORE : known ? categoryOf(known) : "");
   const [platform, setPlatform] = useState(
     platforms.find((p) => words(party).includes(words(p.name)))?.id ?? "",
   );
@@ -77,7 +80,7 @@ export default function NewCompanyRecord({
   }
 
   return (
-    <Modal title={isExpense ? "Nova despesa" : "Nova nota"} onClose={onClose}>
+    <Modal title={proLabore ? "Novo pró-labore" : isExpense ? "Nova despesa" : "Nova nota"} onClose={onClose}>
       <form onSubmit={save} className="space-y-4">
         <div className="flex justify-between gap-4 text-sm tabular-nums">
           <div className="min-w-0">
@@ -86,7 +89,7 @@ export default function NewCompanyRecord({
           </div>
           <p className="shrink-0 font-medium">{brl(amount)}</p>
         </div>
-        {isExpense ? (
+        {proLabore ? null : isExpense ? (
           <>
             <Field label="Recebedor">
               <Input required list="record-payees" value={payee} onChange={(e) => setPayee(e.target.value)} />

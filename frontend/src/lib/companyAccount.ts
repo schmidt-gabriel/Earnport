@@ -190,6 +190,9 @@ function partsOf(target: number, items: CompanyTransaction[], limit: number, fro
   return null;
 }
 
+// The expense that explains what a transfer to the owner has beyond the profit.
+export const PRO_LABORE = "Pró-labore";
+
 export interface CompanyMatch {
   transaction: CompanyTransaction;
   record?: CompanyRecord;
@@ -278,8 +281,28 @@ export function matchCompany(
     const all = r.amounts.map((a) => paid.get(r.key)! - cents(a)).sort((a, b) => Math.abs(a) - Math.abs(b));
     return r.kind === "tax_periods" && Math.abs(all[0]) <= 1 ? 0 : all[0] / 100;
   };
+  // Transfers may carry the pró-labore along with a distribution: an expense of
+  // that name, in the same month, for exactly what was paid beyond it.
+  const withProLabore = new Set<string>();
+  for (const r of records) {
+    if (r.kind !== "profit_distributions" || !paid.has(r.key)) continue;
+    const extra = cents(differenceOf(r));
+    const salary = records.find(
+      (e) =>
+        e.kind === "expenses" &&
+        !used.has(e.key) &&
+        e.label === PRO_LABORE &&
+        e.date.slice(0, 7) === r.date.slice(0, 7) &&
+        cents(e.amounts[0]) === extra,
+    );
+    if (!salary) continue;
+    used.add(salary.key);
+    withProLabore.add(r.key);
+  }
   const matches: CompanyMatch[] = transactions.map((transaction) => {
-    const record = tied.get(transaction.id);
+    const found = tied.get(transaction.id);
+    const settled = !!found && withProLabore.has(found.key);
+    const record = settled ? { ...found, label: `${found.label} + pró-labore` } : found;
     return {
       transaction,
       record,
@@ -290,7 +313,7 @@ export function matchCompany(
             ? transaction.link
             : marks.get(companyKey(transaction)),
       refunded: refunded.has(transaction.id),
-      difference: record ? differenceOf(record) : 0,
+      difference: record && !settled ? differenceOf(record) : 0,
     };
   });
 

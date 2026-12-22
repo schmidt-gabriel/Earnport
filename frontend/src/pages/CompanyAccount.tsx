@@ -192,7 +192,7 @@ function LinkModal({
   transactions: CompanyTransaction[];
   byName?: Mark; // what its name is marked as
   onClose: () => void;
-  onAdd: () => void;
+  onAdd: (proLabore?: number) => void;
   onSave: (link: string, wholeName: boolean, correction: Correction | null) => Promise<unknown>;
 }) {
   const t = match.transaction;
@@ -280,8 +280,19 @@ function LinkModal({
         )}
         <div className="flex flex-wrap justify-end gap-2 pt-2">
           {noteOf(match) === UNREGISTERED && (
-            <Button type="button" variant="ghost" className="mr-auto -ml-3" disabled={saving} onClick={onAdd}>
+            <Button type="button" variant="ghost" className="mr-auto -ml-3" disabled={saving} onClick={() => onAdd()}>
               {t.amount < 0 ? "Adicionar despesa" : "Adicionar nota"}
+            </Button>
+          )}
+          {match.record?.kind === "profit_distributions" && match.difference < 0 && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="mr-auto -ml-3"
+              disabled={saving}
+              onClick={() => onAdd(-match.difference)}
+            >
+              Adicionar pró-labore
             </Button>
           )}
           <Button type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
@@ -315,7 +326,7 @@ export default function CompanyAccount() {
   const platforms = usePlatforms();
   const [importing, setImporting] = useState(false);
   const [editing, setEditing] = useState("");
-  const [adding, setAdding] = useState<CompanyTransaction | null>(null);
+  const [adding, setAdding] = useState<{ transaction: CompanyTransaction; proLabore?: number } | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
 
   useEffect(() => {
@@ -518,14 +529,14 @@ export default function CompanyAccount() {
           transactions={all}
           byName={ruleOf(picked.transaction)?.mark}
           onClose={() => setEditing("")}
-          onAdd={() => {
-            setAdding(picked.transaction);
+          onAdd={(proLabore) => {
+            setAdding({ transaction: picked.transaction, proLabore });
             setEditing("");
           }}
           onSave={(link, wholeName, correction) => saveLink(picked.transaction, link, wholeName, correction)}
         />
       )}
-      {adding && <NewCompanyRecord transaction={adding} onClose={() => setAdding(null)} />}
+      {adding && <NewCompanyRecord {...adding} onClose={() => setAdding(null)} />}
     </div>
   );
 }
