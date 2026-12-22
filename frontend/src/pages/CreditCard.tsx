@@ -16,7 +16,6 @@ import {
   openInstallments,
   parseCardCsv,
   projection,
-  refundTotal,
   samePurchase,
   type CardInvoice,
   type CardRule,
@@ -404,8 +403,7 @@ function YearView({
   onEdit: (t: CardTransaction) => void;
 }) {
   const ofYear = invoices.filter((i) => i.month.startsWith(year));
-  const transactions = ofYear.flatMap((i) => i.transactions);
-  const summary = invoiceSummary(transactions, rules);
+  const summary = invoiceSummary(ofYear.flatMap((i) => i.transactions), rules);
   // Always from the latest invoice, whatever the year on screen.
   const next = projection(invoices);
   return (
@@ -414,8 +412,8 @@ function YearView({
         items={[
           { label: `Total de ${year}`, value: summary.total },
           { label: `Média por fatura (${num(ofYear.length)})`, value: summary.total / Math.max(1, ofYear.length) },
+          { label: `À vista (${shareOf(summary.cash, summary.total)}%)`, value: summary.cash },
           { label: `Parcelado (${shareOf(summary.installments, summary.total)}%)`, value: summary.installments },
-          { label: "Estornos", value: refundTotal(transactions) },
         ]}
       />
       <div className="grid gap-4 lg:grid-cols-2">

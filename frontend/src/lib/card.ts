@@ -257,9 +257,6 @@ export function invoiceTotals(invoices: MonthInvoice[]) {
     }));
 }
 
-export const refundTotal = (transactions: ParsedTransaction[]) =>
-  -sum(transactions.filter((t) => t.amount < 0));
-
 export const PROJECTION_MONTHS = 6;
 const AVERAGE_INVOICES = 3;
 
