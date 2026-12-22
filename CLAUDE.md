@@ -316,7 +316,11 @@ month). The broker's statement (XLSX, read by `lib/xlsx.ts` with browser APIs, n
 goes through the same endpoint with `account: "broker"` and has its own page, **Conta
 investimento** (`/pf/conta-investimento`): idle balance, what was applied by kind and what
 was earned. Each page imports only its own file (shared pieces in `components/statements.tsx`); both show the
-transfers paired between the two statements. It never touches Renda fixa or FIIs. "Distribuição de lucros" pairs `profit_distributions` (net of IRRF) with what
+transfers paired between the two statements. "Ativos" (`lib/assets.ts`, pure, read only)
+closes the chain Distribuição de lucros -> Conta -> Conta investimento -> Ativos: purchases
+against Renda fixa (exact amount, days apart, or one title bought in parts) and FIIs (cost
+within 0,1%, since the notes carry fees), distributions per ticker, and the balance against
+the one typed in Geral. "Distribuição de lucros" pairs `profit_distributions` (net of IRRF) with what
 arrived, read only: whoever sent exactly a registered amount on its day is taken as the
 company, so any other transfer from them shows as "Sem registro no CNPJ". "Saldo atual" is typed by hand and compared with the statement at that moment. These checks only speak up
 when something does not match: no "Confere" labels.

@@ -437,6 +437,7 @@ export default function BankAccount() {
               />
             </div>
             <InvestmentTransfers
+              title="Conta investimento"
               totals={summary.investments}
               transfers={transfers.filter((t) => t.date.startsWith(period))}
             />

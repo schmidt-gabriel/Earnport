@@ -35,7 +35,7 @@ const INCOME = "Renda";
 
 export type Side = "in" | "out" | "own";
 
-const cents = (v: number) => Math.round(v * 100);
+export const cents = (v: number) => Math.round(v * 100);
 
 const HEADERS = ["DATA", "HORA", "DESCRICAO", "VALOR", "SALDO"];
 
@@ -290,7 +290,7 @@ export interface ProfitRecord {
 }
 
 const netOf = (p: ProfitRecord) => p.amount - (p.irrf ?? 0);
-const dayOf = (date: string) => Date.parse(date.slice(0, 10)) / 86_400_000;
+export const dayOf = (date: string) => Date.parse(date.slice(0, 10)) / 86_400_000;
 
 // Who pays the profits, learned from the data: anyone who sent exactly what the
 // CNPJ side registered on that day. Everything else they send then counts as
@@ -357,7 +357,7 @@ const BROKER_KINDS: [kind: string, pattern: RegExp][] = [
   [EARNINGS, /RENDIMENTO|DIVIDENDO|JUROS|PROVENTO/],
 ];
 
-const brokerKind = (t: StatementRow) =>
+export const brokerKind = (t: StatementRow) =>
   BROKER_KINDS.find(([, pattern]) => pattern.test(merchantKey(t.description)))?.[0] ?? OTHER;
 
 // What the broker did with the money: how much arrived (net), how much went into each kind of
