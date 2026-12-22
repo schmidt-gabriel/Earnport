@@ -284,11 +284,9 @@ export function matchCardBills(transactions: AccountTransaction[], invoices: { m
 }
 
 export interface ProfitRecord {
-  id: string;
   month: string; // the day it was distributed, despite the name
   amount: number;
   irrf?: number;
-  other_account?: boolean;
 }
 
 const netOf = (p: ProfitRecord) => p.amount - (p.irrf ?? 0);
@@ -311,9 +309,7 @@ export const profitPayers = (transactions: AccountTransaction[], profits: Profit
 export interface ProfitMatch {
   date: string;
   registered: number; // net of the IRRF withheld; 0 when missing on the CNPJ side
-  received: number; // 0 when it never reached the account
-  id?: string; // the distribution, when it never reached the account
-  otherAccount?: boolean; // marked as received elsewhere
+  received: number; // 0 when it was paid into another account
 }
 
 const PROFIT_DAYS = 5;
@@ -339,8 +335,7 @@ export function matchProfits(
       return [{ date: pair.date, registered: netOf(p), received: pair.amount }];
     }
     const day = p.month.slice(0, 10);
-    if (!first || day < first || day > last) return [];
-    return [{ date: p.month, registered: netOf(p), received: 0, id: p.id, otherAccount: !!p.other_account }];
+    return first && day >= first && day <= last ? [{ date: p.month, registered: netOf(p), received: 0 }] : [];
   });
   return [...matches, ...left.map((t) => ({ date: t.date, registered: 0, received: t.amount }))].sort((a, b) =>
     a.date.localeCompare(b.date),

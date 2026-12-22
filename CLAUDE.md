@@ -43,7 +43,7 @@ backend/
 frontend/
   src/pages/                    # Dashboard, Remittances, Imports, Expenses,
                                 # ProfitDistributions, Taxes, Config, Export, Login,
-                                # PortfolioOverview, Investments, Fiis, CreditCard (Pessoa Física)
+                                # PersonalOverview, InvestmentAccount, BankAccount, Investments, Fiis, CreditCard (Pessoa Física)
   src/lib/                      # pb (client + formatters), numberFormat (separator
                                 # preference), money (MoneyInput helpers), useCollection,
                                 # types, theme, useSortPref, mode (PJ/PF switch),
@@ -119,7 +119,7 @@ pay_frequency monthly|weekly, active), `platforms` (name, active),
 convert_day, rate, amount_brl), `expenses` (date, payee, category free text, amount, notes,
 scheduled, paid, payment_type auto|manual, currency BRL|USD),
 `recurring_services` (name, category, exp_day, default_amount, payment_type auto|manual),
-`profit_distributions` (month, amount, irrf, other_account),
+`profit_distributions` (month, amount, irrf, other_account: no longer used),
 `tax_periods` (year, quarter, snapshot fields, locked), `settings` (singleton, tax params).
 
 Pessoa Física (suffix `_invest`, see **Modalidades** below):
@@ -172,13 +172,20 @@ two can never disagree; localStorage only remembers which side to land on after 
 reload (the `/` route bounces to `/pf/geral` when PF was the side in use, via the `Home`
 component in `App.tsx`: an inline ternary in the `element` prop would be frozen at
 whatever the mode was when `App` last rendered). PF has no month/year filter, so
-the sidebar hides those selectors there and groups its pages under **Investimentos**
-(Geral, Renda Fixa, Tesouro Direto, Fundos Imobiliários) and **Conta** (Conta, Cartão).
+the sidebar hides those selectors there, lists **Geral** first and groups the other pages
+under **Investimentos** (Conta investimento, Renda Fixa, Tesouro Direto, Fundos Imobiliários) and **Conta** (Conta, Cartão).
 
 ### Pessoa Física: a carteira
 
-**Geral** (`/pf/geral`) is the PF landing page. Its modality cards show
-the invested principal of Renda Fixa and Tesouro apart. "Fixed income" below means both. The "Valor atual" summary adds each fixed-income
+**Geral** (`/pf/geral`, `PersonalOverview.tsx`) is the PF landing page: what was received and
+where it was spent, by month or year, read only. `lib/overview.ts` (pure) replaces a card
+payment by the purchases of the invoice it paid, so nothing counts twice and "Gasto" always
+equals "Saídas" on Conta. That needs a payment of exactly the invoice's total; any other stays
+as one "Cartão" line. The card therefore counts in the month its invoice is paid.
+
+**Conta investimento** (`/pf/conta-investimento`, `InvestmentAccount.tsx`) heads Investimentos:
+summary, one card per modality with its value, cost, result and assets, what can be redeemed,
+and "Movimentação" from the broker statement. "Fixed income" below means Renda Fixa and Tesouro. The "Valor atual" summary adds each fixed-income
 position's typed-in `current_value` (its invested principal when not set, never the
 estimate), the FIIs at market value (quantity × quote, quantity × average price
 without a quote) and the last balance of the imported broker statement; it never
@@ -186,7 +193,7 @@ depends on the IPCA/Selic estimates, so it is never pending. "Valor aplicado" is
 fixed-income principal plus the FII cost. The "Resultado" summary totals, per
 fixed-income position, `current_value - amount` when the current value is set and
 the estimated net gain otherwise, plus the FII price changes. Cash distributions are
-shown separately. The Result breakdown lists each asset's contribution to that total,
+shown separately. The modality cards list each asset's contribution to that total,
 in the order the Renda Fixa, Tesouro and FIIs pages were last sorted by. It also lists the
 invested principal in active daily-liquidity positions and the maturity dates and
 projected net values of active positions redeemable only at maturity. A missing IPCA
@@ -314,17 +321,17 @@ side it undoes. "Investimentos" and "Entre contas" only move money, so they stay
 Entradas and Saídas. The card payment ("PAGAMENTO DE FATURA") is one line, "Cartão", and
 "Faturas do cartão" ties it to the imported invoice (same amount first, then nearest
 month). The broker's statement (XLSX, read by `lib/xlsx.ts` with browser APIs, no library)
-goes through the same endpoint with `account: "broker"` and is the last section of
-Geral, **Conta investimento** (`components/BrokerStatement.tsx`): idle balance, what was applied by kind and what
-was earned. It opens on the year, listed first. Each page imports only its own file (shared pieces in `components/statements.tsx`); both show the
-transfers paired between the two statements. "Ativos" (`lib/assets.ts`, pure, read only)
-closes the chain Distribuição de lucros -> Conta -> Conta investimento -> Ativos: purchases
+goes through the same endpoint with `account: "broker"` and feeds
+**Conta investimento** (`components/BrokerMovements.tsx`): idle balance, what was applied by kind and what
+was earned. Its period selector affects only "Movimentação" and opens on the year, listed first. Each page imports only its own file (shared pieces in `components/statements.tsx`); both show the
+transfers paired between the two statements. "Não bate com o extrato" (`lib/assets.ts`, pure, read only; hidden when all matches)
+closes the chain Distribuição de lucros -> Conta -> Conta investimento -> assets: purchases
 against Renda Fixa and Tesouro (exact amount, days apart, or one title bought in parts) and FIIs (cost
-within 0,1%, since the notes carry fees) and distributions per ticker. Geral adds the
+within 0,1%, since the notes carry fees) and distributions per ticker. The page adds the
 statement's last balance to "Valor atual". "Distribuição de lucros" pairs `profit_distributions` (net of IRRF) with what
 arrived, read only: whoever sent exactly a registered amount on its day is taken as the
-company, so any other transfer from them shows as "Sem registro no CNPJ". A distribution paid into
-an account that is not imported is marked "Outra conta" there (`other_account`, no effect on taxes). "Saldo atual" is typed by hand and compared with the statement at that moment. These checks only speak up
+company, so any other transfer from them shows as "Sem registro no CNPJ". A registered distribution
+that never arrived is taken as paid into another account ("Outra conta"), not as a difference. "Saldo atual" is typed by hand and compared with the statement at that moment. These checks only speak up
 when something does not match: no "Confere" labels.
 
 UI text on the PF side is deliberately terse: labels of at most 5 words, one badge

@@ -80,11 +80,14 @@ The old `FABE_MASTER_*` variables remain accepted during migration.
 
 ## Pessoa Física
 
-- **Geral** (`/pf/geral`): o Valor atual soma o Valor aplicado ao saldo da
-  conta de investimentos, informado manualmente. O Resultado mostra a
-  variação estimada por ativo; proventos recebidos ficam em separado.
-  Também mostra o principal dos títulos com liquidez diária e as próximas
-  datas de resgate com seus valores líquidos estimados.
+- **Geral** (`/pf/geral`): o que você recebeu e onde foi gasto, por mês ou ano,
+  juntando conta e cartão. A fatura paga aparece dividida nas compras dela, sem
+  contar duas vezes; sem a fatura importada, fica em uma linha só, "Cartão".
+- **Conta investimento** (`/pf/conta-investimento`): valor atual, aplicado e
+  resultado da carteira por modalidade e por ativo, o que pode ser resgatado e a
+  movimentação da corretora. Importe o XLSX do extrato para ver o saldo parado,
+  para onde foi o dinheiro e o que não bate com a conta ou com os ativos
+  cadastrados.
 - **Renda Fixa** (`/pf`): CDB e LCI/LCA com taxa CDI, IPCA + taxa ou prefixada.
   O valor aplicado aparece em destaque. A estimativa de IPCA é informada no modal do investimento.
 - **Tesouro Direto** (`/pf/tesouro`): títulos do Tesouro Direto (Selic, IPCA + taxa ou
@@ -104,10 +107,6 @@ The old `FABE_MASTER_*` variables remain accepted during migration.
   cartão bate com o pagamento. Compara também o que entrou da empresa com a
   Distribuição de Lucros do lado CNPJ. Extratos que se sobrepõem não duplicam, e dias
   faltando geram um aviso. Informe o saldo atual para comparar com o extrato.
-- **Conta investimento** (em Geral, `/pf/geral`): importe o XLSX do extrato da
-  corretora. A tela mostra o saldo parado, para onde foi o dinheiro (Tesouro,
-  renda fixa, bolsa), os rendimentos e o que não bate com a conta ou com os
-  ativos cadastrados em Renda Fixa, Tesouro Direto e Fundos Imobiliários.
 
 Uma possível evolução futura é atualizar cotações e importar proventos
 automaticamente. A versão atual usa somente os valores informados pelo usuário.
