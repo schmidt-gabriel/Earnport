@@ -5,20 +5,23 @@ import { useCollection } from "../lib/useCollection";
 import { brl, fmtDate, fromDateInput, num, pb, pct } from "../lib/pb";
 import { MONTHS } from "../lib/year";
 import {
-  DEFAULT_CATEGORIES,
-  UNKNOWN,
+  barParts,
   categoryOf,
+  categoryOptions,
   installmentForecast,
   invoiceSummary,
+  invoiceTotals,
   merchantKey,
   monthFromFilename,
   openInstallments,
   parseCardCsv,
+  projection,
   samePurchase,
   type CardInvoice,
   type CardRule,
   type CardTransaction,
   type CategoryTotal,
+  type MonthInvoice,
   type ParsedTransaction,
 } from "../lib/card";
 import { ColumnChart } from "../components/charts";
@@ -26,6 +29,7 @@ import { Button, Card, Field, Input, Modal, Select } from "../components/ui";
 
 const CASH = "var(--viz-s1)";
 const INSTALLMENTS = "var(--viz-s2)";
+const ESTIMATE = "var(--viz-neutral)";
 const NEW_CATEGORY = "\u0000new";
 
 // "2027-01" -> "Jan/27"
@@ -260,8 +264,8 @@ function CategoryRow({
   onToggle: () => void;
   onEdit: (t: CardTransaction) => void;
 }) {
-  // Refunds can turn a part negative; a bar has no length for that.
-  const width = (v: number) => `${peak > 0 ? (Math.max(0, v) / peak) * 100 : 0}%`;
+  const bar = barParts(group);
+  const width = (v: number) => `${peak > 0 ? (v / peak) * 100 : 0}%`;
   return (
     <Card className="overflow-hidden">
       <button
@@ -272,14 +276,14 @@ function CategoryRow({
       >
         <span className="w-36 shrink-0 text-sm font-medium">{group.category}</span>
         <span className="flex h-4 min-w-0 flex-1 gap-0.5" aria-hidden="true">
-          {group.cash > 0 && (
+          {bar.cash > 0 && (
             <span
-              className={group.installments > 0 ? "" : "rounded-r"}
-              style={{ width: width(group.cash), background: CASH }}
+              className={bar.installments > 0 ? "" : "rounded-r"}
+              style={{ width: width(bar.cash), background: CASH }}
             />
           )}
-          {group.installments > 0 && (
-            <span className="rounded-r" style={{ width: width(group.installments), background: INSTALLMENTS }} />
+          {bar.installments > 0 && (
+            <span className="rounded-r" style={{ width: width(bar.installments), background: INSTALLMENTS }} />
           )}
         </span>
         <span className="w-28 shrink-0 text-right tabular-nums">
@@ -327,12 +331,164 @@ function CategoryRow({
   );
 }
 
+function StatCards({ items }: { items: { label: string; value: number }[] }) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {items.map((item) => (
+        <Card key={item.label} className="p-4">
+          <p className="text-xs text-neutral-500 dark:text-neutral-400">{item.label}</p>
+          <p className="mt-1 text-lg font-semibold tabular-nums">{brl(item.value)}</p>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+function CategoryBreakdown({
+  summary,
+  onEdit,
+}: {
+  summary: ReturnType<typeof invoiceSummary>;
+  onEdit: (t: CardTransaction) => void;
+}) {
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const peak = Math.max(0, ...summary.categories.map((c) => c.total));
+
+  function toggle(category: string) {
+    const next = new Set(open);
+    if (!next.delete(category)) next.add(category);
+    setOpen(next);
+  }
+
+  return (
+    <div>
+      <h2 className="text-lg font-semibold">Gastos por categoria</h2>
+      <div className="mb-3 mt-1 flex gap-4 text-xs text-neutral-500 dark:text-neutral-400">
+        {[["À vista", CASH], ["Parcelado", INSTALLMENTS]].map(([label, color]) => (
+          <span key={label} className="flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-[2px]" style={{ background: color }} />
+            {label}
+          </span>
+        ))}
+      </div>
+      <div className="space-y-2">
+        {summary.categories.map((group) => (
+          <CategoryRow
+            key={group.category}
+            group={group}
+            peak={peak}
+            total={summary.total}
+            open={open.has(group.category)}
+            onToggle={() => toggle(group.category)}
+            onEdit={onEdit}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const shareOf = (v: number, total: number) => num(total ? (v / total) * 100 : 0);
+
+// The invoices due in one year, and what the next ones should look like.
+function YearView({
+  year,
+  invoices,
+  rules,
+  onEdit,
+}: {
+  year: string;
+  invoices: MonthInvoice[];
+  rules: Map<string, string>;
+  onEdit: (t: CardTransaction) => void;
+}) {
+  const ofYear = invoices.filter((i) => i.month.startsWith(year));
+  const summary = invoiceSummary(ofYear.flatMap((i) => i.transactions), rules);
+  // Always from the latest invoice, whatever the year on screen.
+  const next = projection(invoices);
+  return (
+    <>
+      <StatCards
+        items={[
+          { label: `Total de ${year}`, value: summary.total },
+          { label: `Média por fatura (${num(ofYear.length)})`, value: summary.total / Math.max(1, ofYear.length) },
+          { label: `À vista (${shareOf(summary.cash, summary.total)}%)`, value: summary.cash },
+          { label: `Parcelado (${shareOf(summary.installments, summary.total)}%)`, value: summary.installments },
+        ]}
+      />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <ColumnChart
+          title={`Faturas de ${year}`}
+          subtitle="Por mês de vencimento"
+          data={invoiceTotals(ofYear).map((i) => ({
+            label: monthLabel(i.month),
+            values: [i.installments, i.cash],
+          }))}
+          series={[
+            { key: "installments", label: "Parcelado", color: INSTALLMENTS },
+            { key: "cash", label: "À vista", color: CASH },
+          ]}
+          format={brl}
+          tick={(v) => num(v)}
+          stacked
+          directLabels
+          height={320}
+        />
+        <ColumnChart
+          title="Projeção das próximas faturas"
+          subtitle={`Parcelas em aberto + média à vista (${num(next.invoices)} ${next.invoices === 1 ? "fatura" : "faturas"})`}
+          data={next.months.map((m) => ({ label: monthLabel(m.month), values: [m.installments, m.cash] }))}
+          series={[
+            { key: "installments", label: "Parcelas em aberto", color: INSTALLMENTS },
+            { key: "cash", label: "À vista estimado", color: ESTIMATE },
+          ]}
+          format={brl}
+          tick={(v) => num(v)}
+          stacked
+          directLabels
+          height={320}
+        />
+      </div>
+      <CategoryBreakdown summary={summary} onEdit={onEdit} />
+    </>
+  );
+}
+
+type View = "invoice" | "year";
+
+function ViewSwitch({ view, onChange }: { view: View; onChange: (view: View) => void }) {
+  const options: { key: View; label: string }[] = [
+    { key: "invoice", label: "Fatura" },
+    { key: "year", label: "Ano" },
+  ];
+  return (
+    <div role="group" aria-label="Período" className="flex gap-1 rounded-lg bg-neutral-100 p-1 dark:bg-neutral-800">
+      {options.map((o) => (
+        <button
+          key={o.key}
+          type="button"
+          aria-pressed={view === o.key}
+          onClick={() => onChange(o.key)}
+          className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+            view === o.key
+              ? "bg-white text-neutral-900 shadow-sm dark:bg-neutral-900 dark:text-neutral-100"
+              : "text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200"
+          }`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function CreditCard() {
   const invoices = useCollection<CardInvoice>("card_invoices_invest", { sort: "-month" });
   const transactions = useCollection<CardTransaction>("card_transactions_invest", { sort: "date,merchant" });
   const ruleRecords = useCollection<CardRule>("card_rules_invest", { sort: "merchant" });
   const [month, setMonth] = useState("");
-  const [open, setOpen] = useState<Set<string>>(new Set());
+  const [view, setView] = useState<View>("invoice");
+  const [pickedYear, setPickedYear] = useState("");
   const [importing, setImporting] = useState(false);
   const [editing, setEditing] = useState<CardTransaction | null>(null);
   const [error, setError] = useState("");
@@ -357,19 +513,17 @@ export default function CreditCard() {
   const invoice = allInvoices.find((i) => i.month === month) ?? allInvoices[0];
   const current = allTransactions.filter((t) => t.invoice === invoice?.id);
   const summary = invoiceSummary(current, rules);
-  const peak = Math.max(0, ...summary.categories.map((c) => Math.max(0, c.cash) + Math.max(0, c.installments)));
   const forecast = invoice ? installmentForecast(invoice.month, current) : [];
-  const share = (v: number) => num(summary.total ? (v / summary.total) * 100 : 0);
+  const monthInvoices = allInvoices.map((i) => ({
+    month: i.month,
+    transactions: allTransactions.filter((t) => t.invoice === i.id),
+  }));
+  // The current year until another one is picked, or the latest with invoices.
+  const years = [...new Set(allInvoices.map((i) => i.month.slice(0, 4)))];
+  const thisYear = String(new Date().getFullYear());
+  const year = [pickedYear, thisYear].find((y) => years.includes(y)) ?? years[0];
 
-  const custom = [...allRules, ...allTransactions]
-    .map((r) => r.category)
-    .filter((c): c is string => !!c && !DEFAULT_CATEGORIES.includes(c));
-  const categories = [
-    ...[...new Set([...DEFAULT_CATEGORIES.filter((c) => c !== UNKNOWN), ...custom])].sort((a, b) =>
-      a.localeCompare(b, "pt-BR"),
-    ),
-    UNKNOWN,
-  ];
+  const categories = categoryOptions([...allRules, ...allTransactions].map((r) => r.category));
 
   const ruleOf = (t: CardTransaction) => allRules.find((r) => r.merchant === merchantKey(t.merchant));
 
@@ -409,12 +563,6 @@ export default function CreditCard() {
     }
   }
 
-  function toggle(category: string) {
-    const next = new Set(open);
-    if (!next.delete(category)) next.add(category);
-    setOpen(next);
-  }
-
   return (
     <div className="viz space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -423,7 +571,13 @@ export default function CreditCard() {
           <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">Faturas importadas do CSV</p>
         </div>
         <div className="flex items-center gap-2">
-          {invoice && (
+          {invoice && <ViewSwitch view={view} onChange={setView} />}
+          {invoice && view === "year" && (
+            <Select aria-label="Ano" value={year} onChange={(e) => setPickedYear(e.target.value)}>
+              {years.map((y) => <option key={y} value={y}>{y}</option>)}
+            </Select>
+          )}
+          {invoice && view === "invoice" && (
             <>
               <Select aria-label="Fatura" value={invoice.month} onChange={(e) => setMonth(e.target.value)}>
                 {allInvoices.map((i) => <option key={i.id} value={i.month}>{monthLabel(i.month)}</option>)}
@@ -443,46 +597,19 @@ export default function CreditCard() {
         <Card className="p-10 text-center text-sm text-neutral-500 dark:text-neutral-400">
           {failed ? "Não foi possível carregar as faturas." : ready ? "Nenhuma fatura importada." : "Carregando..."}
         </Card>
+      ) : view === "year" ? (
+        <YearView year={year} invoices={monthInvoices} rules={rules} onEdit={setEditing} />
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {[
+          <StatCards
+            items={[
               { label: "Total da fatura", value: summary.total },
-              { label: `À vista (${share(summary.cash)}%)`, value: summary.cash },
-              { label: `Parcelado (${share(summary.installments)}%)`, value: summary.installments },
+              { label: `À vista (${shareOf(summary.cash, summary.total)}%)`, value: summary.cash },
+              { label: `Parcelado (${shareOf(summary.installments, summary.total)}%)`, value: summary.installments },
               { label: "Ainda a vencer", value: summary.upcoming },
-            ].map((item) => (
-              <Card key={item.label} className="p-4">
-                <p className="text-xs text-neutral-500 dark:text-neutral-400">{item.label}</p>
-                <p className="mt-1 text-lg font-semibold tabular-nums">{brl(item.value)}</p>
-              </Card>
-            ))}
-          </div>
-
-          <div>
-            <h2 className="text-lg font-semibold">Gastos por categoria</h2>
-            <div className="mb-3 mt-1 flex gap-4 text-xs text-neutral-500 dark:text-neutral-400">
-              {[["À vista", CASH], ["Parcelado", INSTALLMENTS]].map(([label, color]) => (
-                <span key={label} className="flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-[2px]" style={{ background: color }} />
-                  {label}
-                </span>
-              ))}
-            </div>
-            <div className="space-y-2">
-              {summary.categories.map((group) => (
-                <CategoryRow
-                  key={group.category}
-                  group={group}
-                  peak={peak}
-                  total={summary.total}
-                  open={open.has(group.category)}
-                  onToggle={() => toggle(group.category)}
-                  onEdit={setEditing}
-                />
-              ))}
-            </div>
-          </div>
+            ]}
+          />
+          <CategoryBreakdown summary={summary} onEdit={setEditing} />
 
           {forecast.length > 0 && (
             <div className="grid gap-4 lg:grid-cols-2">
@@ -509,6 +636,7 @@ export default function CreditCard() {
           onClose={() => setImporting(false)}
           onImported={(m) => {
             setMonth(m);
+            setView("invoice");
             setImporting(false);
           }}
         />

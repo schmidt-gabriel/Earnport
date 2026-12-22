@@ -279,9 +279,14 @@ transaction. The previous invoice's payment ("Pagamento...", negative) is skippe
 other negative is a refund and reduces the totals. "Ainda a vencer" and "Parcelas já
 contratadas" project the remaining installments of the selected invoice only; "Parcelas em aberto",
 beside the chart, lists the purchases behind it with what is left and the last month.
+The "Fatura | Ano" switch swaps the page for a year (by invoice month): totals, one
+column per invoice, the categories of the year and "Projeção das próximas faturas" (6
+months). The projection always starts from the latest invoice: its installments still to
+come plus the average cash purchases of the last 3 invoices, refunds excluded.
 The category is **resolved on display**: the transaction's own `category`, else the
 merchant's rule, else `INFERENCE` in `lib/card.ts` (ordered, first match wins), else
-"Não identificado". So a stored `category` always means a manual "Só esta compra", and
+"Não identificado" ("Outros" is only ever picked by hand). So a stored `category`
+always means a manual "Só esta compra", and
 improving the inference reaches old invoices. That correction follows the purchase
 (`samePurchase`) to its other installments and survives a reimport.
 
