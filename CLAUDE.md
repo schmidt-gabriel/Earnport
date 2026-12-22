@@ -494,7 +494,8 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   (`correctionFor`); nothing else there changes a record.
   What has no record can get one from there (`NewCompanyRecord`): an expense, or an invoice
   for money coming in, with the statement's date and amount. A distribution is only created
-  on its own page, since it moves the month's IRRF.
+  on its own page, since it moves the month's IRRF. What was transferred beyond a distribution
+  can be registered as "Pró-labore", an expense that settles exactly that difference.
 - **Config → Dados** holds everything about the data itself: backup JSON, CSV per
   collection and the link to the PocketBase Admin (`/_/`).
 - **Charts** are hand-rolled SVG in `components/charts.tsx` (columns grouped/stacked,
