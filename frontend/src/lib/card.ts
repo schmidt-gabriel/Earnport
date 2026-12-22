@@ -1,0 +1,208 @@
+// Credit card invoices (Pessoa Física): CSV parsing, category inference and the
+// figures of the Cartão page. Pure, no React/IO.
+
+export interface CardInvoice {
+  id: string;
+  month: string; // "YYYY-MM"
+}
+
+export interface ParsedTransaction {
+  date: string; // "YYYY-MM-DD"
+  merchant: string;
+  holder: string;
+  amount: number; // negative for a refund
+  installment: number; // "3 de 6" -> 3 and 6; both 0 when paid in full
+  installments: number;
+}
+
+export interface CardTransaction extends ParsedTransaction {
+  id: string;
+  invoice: string;
+  // Set only when this purchase was corrected on its own.
+  category?: string;
+}
+
+export interface CardRule {
+  id: string;
+  merchant: string; // merchantKey()
+  category: string;
+}
+
+export const UNKNOWN = "Não identificado";
+
+const plain = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase()
+    .replace(/\s+/g, " ")
+    .trim();
+
+// Identity of a merchant across invoices, whatever the spacing or accents.
+export const merchantKey = (merchant: string) => plain(merchant);
+
+// Checked in order against the normalized name, first match wins: subscriptions
+// come before the marketplaces that bill them, and marketplaces before the
+// product words a seller's name may carry ("SHOPEE *CASADASTINTAS").
+const INFERENCE: [category: string, pattern: RegExp][] = [
+  [
+    "Assinaturas",
+    /APPLE\.COM|MELIMAIS|\bVIVO\b|\bCLARO\b|\bTIM\b|NETFLIX|SPOTIFY|YOUTUBE|GOOGLE ONE|DISNEY|\bHBO|GLOBOPLAY|PRIME VIDEO|AMAZON ?PRIME|ICLOUD|OPENAI|CLAUDE|ANTHROPIC/,
+  ],
+  ["Compras", /SHOPEE|AMAZON|MERCADO ?LIVRE|MAGALU|MAGAZINE LUIZA|ALIEXPRESS|SHEIN|TEMU/],
+  [
+    "Viagem",
+    /DECOLAR|\bLATAM|\bGOL LINHAS|AZUL LINHAS|AIRBNB|BOOKING|HOTEL|POUSADA|\bCVC\b|123MILHAS|BUSER|LOCALIZA/,
+  ],
+  ["Seguro", /YELUM|SEGURO|SEGURADORA|PORTO SEG|TOKIO MARINE/],
+  [
+    "Farmácia e beleza",
+    /DROGA|FARMA|RD SAUDE|BOTICARIO|NATURA\b|SEPHORA|PERFUMARIA|BARBEARIA|SALAO/,
+  ],
+  [
+    "Carro",
+    /PNEU|CENTRO AUTO|AUTO ?CENTER|AUTO PECAS|COMBUST|\bPOSTO\b|SHELL|IPIRANGA|PEDAGIO|SEM PARAR|CONECTCAR|VELOE|ESTACIONAMENTO|ESTAPAR|OFICINA|\bBR ?\d{3}\b/,
+  ],
+  [
+    "Reforma",
+    /VIDRAC|PEDRAS|MARMOR|GRANITO|LEROY|TELHANORTE|CONSTRU|\bTINTAS|FERRAGE|MADEIREIRA/,
+  ],
+  ["Floricultura", /FLOR\b|FLORES\b|FLORICULTURA/],
+  ["Cinema", /CINEMA|CINEPOLIS|KINOPLEX|\bCINE\b|INGRESSO\.COM/],
+  [
+    "Mercado",
+    /SUPERMERCADO|\bMERCADO\b|MERCEARIA|ARMAZEM|SAM ?'?S CLUB|CASA DE CARNE|ACOUGUE|HORTIFRUTI|SACOLAO|PADARIA|ATACAD|ASSAI|CARREFOUR/,
+  ],
+  [
+    "Restaurantes",
+    /RESTAURA|BURG(UE)?R|KALZONE|OUTBACK|PIZZ|LANCH|\bBAR\b|\bCAFE\b|CAFETERIA|CHURRASC|SUSHI|SORVET|IFOOD|MCDONALD|SUBWAY/,
+  ],
+  [
+    "Compras",
+    /AMERICANAS|RIACHUELO|RENNER|\bC&A\b|\bZARA\b|OUTLET|STANLEY|\bSTORE\b|DECATHLON|CENTAURO|KALUNGA/,
+  ],
+];
+
+// Categories always offered when correcting, alphabetical with the fallback last.
+export const DEFAULT_CATEGORIES = [
+  ...[...new Set(INFERENCE.map(([category]) => category))].sort((a, b) => a.localeCompare(b, "pt-BR")),
+  UNKNOWN,
+];
+
+export function inferCategory(merchant: string): string {
+  const name = plain(merchant);
+  return INFERENCE.find(([, pattern]) => pattern.test(name))?.[0] ?? UNKNOWN;
+}
+
+// The purchase's own correction, then the merchant's, then the inference.
+export const categoryOf = (t: CardTransaction, rules: Map<string, string>) =>
+  t.category || rules.get(merchantKey(t.merchant)) || inferCategory(t.merchant);
+
+// The same purchase seen again: the same row, or another installment of it on
+// another invoice (banks put the odd cents on one of the installments).
+export const samePurchase = (a: ParsedTransaction, b: ParsedTransaction) =>
+  a.date.slice(0, 10) === b.date.slice(0, 10) &&
+  merchantKey(a.merchant) === merchantKey(b.merchant) &&
+  a.installments === b.installments &&
+  Math.abs(a.amount - b.amount) < 0.1;
+
+// "Fatura2027-01-01.csv" -> "2027-01"; "" when the name carries no month.
+export const monthFromFilename = (name: string) => {
+  const m = name.match(/(\d{4})-(0[1-9]|1[0-2])(?!\d)/);
+  return m ? `${m[1]}-${m[2]}` : "";
+};
+
+const HEADERS = ["DATA", "ESTABELECIMENTO", "PORTADOR", "VALOR", "PARCELA"];
+
+// Reads the bank's CSV (Data;Estabelecimento;Portador;Valor;Parcela). The
+// payment of the previous invoice is left out: it is not spending. Throws a
+// message ready for the user when the file is not what it should be, so a
+// partial invoice is never saved.
+export function parseCardCsv(text: string): ParsedTransaction[] {
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
+  const cells = (line: string) => line.split(";").map((c) => c.trim().replace(/^"(.*)"$/, "$1").trim());
+  const header = cells(lines[0]).map(plain);
+  const [iDate, iMerchant, iHolder, iAmount, iInstallment] = HEADERS.map((h) => header.indexOf(h));
+  if ([iDate, iMerchant, iAmount, iInstallment].some((i) => i < 0)) {
+    throw new Error("CSV sem as colunas Data, Estabelecimento, Valor e Parcela.");
+  }
+
+  const out: ParsedTransaction[] = [];
+  lines.slice(1).forEach((line, i) => {
+    if (!line.trim()) return;
+    const c = cells(line);
+    const date = c[iDate]?.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    const value = c[iAmount]?.replace(/[R$\s]/g, "") ?? "";
+    const merchant = c[iMerchant];
+    if (!date || !merchant || !/^-?(\d+|\d{1,3}(\.\d{3})+)(,\d{1,2})?$/.test(value)) {
+      throw new Error(`Linha ${i + 2} do CSV não foi reconhecida.`);
+    }
+    const amount = Number(value.replace(/\./g, "").replace(",", "."));
+    if (amount < 0 && /^PAGAMENTO/.test(plain(merchant))) return;
+    const parts = c[iInstallment]?.match(/^(\d+) de (\d+)$/i);
+    out.push({
+      date: `${date[3]}-${date[2]}-${date[1]}`,
+      merchant,
+      holder: c[iHolder] ?? "",
+      amount,
+      installment: parts ? Number(parts[1]) : 0,
+      installments: parts ? Number(parts[2]) : 0,
+    });
+  });
+  if (!out.length) throw new Error("Nenhuma compra no CSV.");
+  return out;
+}
+
+const remaining = (t: ParsedTransaction) => Math.max(0, t.installments - t.installment);
+
+export interface CategoryTotal<T> {
+  category: string;
+  cash: number;
+  installments: number;
+  total: number;
+  transactions: T[];
+}
+
+export function invoiceSummary(transactions: CardTransaction[], rules: Map<string, string>) {
+  const byCategory = new Map<string, CategoryTotal<CardTransaction>>();
+  let cash = 0;
+  let installments = 0;
+  let upcoming = 0;
+  for (const t of transactions) {
+    const category = categoryOf(t, rules);
+    const group = byCategory.get(category) ?? {
+      category,
+      cash: 0,
+      installments: 0,
+      total: 0,
+      transactions: [],
+    };
+    byCategory.set(category, group);
+    if (t.installments) {
+      installments += t.amount;
+      group.installments += t.amount;
+    } else {
+      cash += t.amount;
+      group.cash += t.amount;
+    }
+    group.total += t.amount;
+    group.transactions.push(t);
+    upcoming += t.amount * remaining(t);
+  }
+  const categories = [...byCategory.values()].sort((a, b) => b.total - a.total);
+  return { total: cash + installments, cash, installments, upcoming, categories };
+}
+
+// What the installments of this invoice already commit on the next ones.
+export function installmentForecast(month: string, transactions: ParsedTransaction[]) {
+  const year = Number(month.slice(0, 4));
+  const index = Number(month.slice(5, 7)) - 1;
+  const count = Math.max(0, ...transactions.map(remaining));
+  return Array.from({ length: count }, (_, i) => {
+    const at = index + i + 1;
+    return {
+      month: `${year + Math.floor(at / 12)}-${String((at % 12) + 1).padStart(2, "0")}`,
+      amount: transactions.reduce((sum, t) => sum + (remaining(t) > i ? t.amount : 0), 0),
+    };
+  });
+}

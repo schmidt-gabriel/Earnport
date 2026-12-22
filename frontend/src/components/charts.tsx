@@ -190,6 +190,7 @@ export function ColumnChart({
   tick,
   stacked = false,
   threshold,
+  directLabels = false,
   height = 210,
   grow = false,
   className,
@@ -202,21 +203,24 @@ export function ColumnChart({
   tick: (v: number) => string;
   stacked?: boolean;
   threshold?: { value: number; label: string };
+  // Writes each column's value above it and drops the axis it replaces.
+  directLabels?: boolean;
   height?: number;
   grow?: boolean;
   className?: string;
 }) {
   const [tip, setTip] = useState<Tip | null>(null);
   const plotW = W - PAD.left - PAD.right;
-  const plotH = height - PAD.top - PAD.bottom;
+  const padTop = directLabels ? 28 : PAD.top;
+  const plotH = height - padTop - PAD.bottom;
 
   const totals = data.map((d) =>
     stacked ? d.values.reduce((s, v) => s + v, 0) : Math.max(...d.values, 0),
   );
   const peak = Math.max(...totals, threshold?.value ?? 0, 0);
-  const ticks = niceTicks(peak);
-  const top = ticks[ticks.length - 1];
-  const y = (v: number) => PAD.top + plotH - (v / top) * plotH;
+  const ticks = directLabels ? [] : niceTicks(peak);
+  const top = directLabels ? peak || 1 : ticks[ticks.length - 1];
+  const y = (v: number) => padTop + plotH - (v / top) * plotH;
 
   const band = plotW / Math.max(data.length, 1);
   const barW = Math.min(BAR_MAX, (band * 0.62) / (stacked ? 1 : series.length));
@@ -328,7 +332,7 @@ export function ColumnChart({
                   {/* Hit area wider than the marks, so short columns are still hoverable. */}
                   <rect
                     x={PAD.left + band * di}
-                    y={PAD.top}
+                    y={padTop}
                     width={band}
                     height={plotH}
                     fill="transparent"
@@ -341,6 +345,16 @@ export function ColumnChart({
                       })
                     }
                   />
+                  {directLabels && (
+                    <text
+                      x={PAD.left + band * di + band / 2}
+                      y={y(totals[di]) - 6}
+                      textAnchor="middle"
+                      className="pointer-events-none fill-[var(--viz-ink)] text-[12px] tabular-nums"
+                    >
+                      {tick(totals[di])}
+                    </text>
+                  )}
                   <text
                     x={PAD.left + band * di + band / 2}
                     y={height - 10}
@@ -356,8 +370,8 @@ export function ColumnChart({
             <line
               x1={PAD.left}
               x2={W - PAD.right}
-              y1={PAD.top + plotH}
-              y2={PAD.top + plotH}
+              y1={padTop + plotH}
+              y2={padTop + plotH}
               stroke="var(--viz-axis)"
               strokeWidth="1"
             />

@@ -16,6 +16,8 @@ const COLLECTIONS = [
   { name: "investments_invest", label: "Investimentos (PF)" },
   { name: "fiis_invest", label: "FIIs (PF)" },
   { name: "fii_dividends_invest", label: "Proventos de FIIs (PF)" },
+  { name: "card_transactions_invest", label: "Cartão: compras (PF)" },
+  { name: "card_rules_invest", label: "Cartão: categorias por loja (PF)" },
 ];
 
 async function download(path: string, filename: string) {

@@ -25,6 +25,7 @@ const navPF = [
   { to: "/pf/geral", label: "Geral", end: true },
   { to: "/pf", label: "Renda fixa", end: true, newTo: "/pf?new=1" },
   { to: "/pf/fiis", label: "FIIs", end: true, newTo: "/pf/fiis?new=1" },
+  { to: "/pf/cartao", label: "Cartão", end: true, newTo: "/pf/cartao?new=1" },
 ];
 
 type NavItem = { to: string; label: string; end?: boolean; newTo?: string };
