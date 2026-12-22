@@ -67,7 +67,6 @@ const INFERENCE: [category: string, pattern: RegExp][] = [
     "Reforma",
     /VIDRAC|PEDRAS|MARMOR|GRANITO|LEROY|TELHANORTE|CONSTRU|\bTINTAS|FERRAGE|MADEIREIRA/,
   ],
-  ["Floricultura", /FLOR\b|FLORES\b|FLORICULTURA/],
   ["Cinema", /CINEMA|CINEPOLIS|KINOPLEX|\bCINE\b|INGRESSO\.COM/],
   [
     "Mercado",
@@ -79,7 +78,7 @@ const INFERENCE: [category: string, pattern: RegExp][] = [
   ],
   [
     "Compras",
-    /AMERICANAS|RIACHUELO|RENNER|\bC&A\b|\bZARA\b|OUTLET|STANLEY|\bSTORE\b|DECATHLON|CENTAURO|KALUNGA/,
+    /AMERICANAS|RIACHUELO|RENNER|\bC&A\b|\bZARA\b|OUTLET|STANLEY|\bSTORE\b|DECATHLON|CENTAURO|KALUNGA|FLOR\b|FLORES\b|FLORICULTURA/,
   ],
 ];
 
@@ -193,16 +192,32 @@ export function invoiceSummary(transactions: CardTransaction[], rules: Map<strin
   return { total: cash + installments, cash, installments, upcoming, categories };
 }
 
+// ("2027-11", 3) -> "2028-02"
+function addMonths(month: string, count: number) {
+  const at = Number(month.slice(5, 7)) - 1 + count;
+  const year = Number(month.slice(0, 4)) + Math.floor(at / 12);
+  return `${year}-${String((at % 12) + 1).padStart(2, "0")}`;
+}
+
 // What the installments of this invoice already commit on the next ones.
 export function installmentForecast(month: string, transactions: ParsedTransaction[]) {
-  const year = Number(month.slice(0, 4));
-  const index = Number(month.slice(5, 7)) - 1;
   const count = Math.max(0, ...transactions.map(remaining));
-  return Array.from({ length: count }, (_, i) => {
-    const at = index + i + 1;
-    return {
-      month: `${year + Math.floor(at / 12)}-${String((at % 12) + 1).padStart(2, "0")}`,
-      amount: transactions.reduce((sum, t) => sum + (remaining(t) > i ? t.amount : 0), 0),
-    };
-  });
+  return Array.from({ length: count }, (_, i) => ({
+    month: addMonths(month, i + 1),
+    amount: transactions.reduce((sum, t) => sum + (remaining(t) > i ? t.amount : 0), 0),
+  }));
+}
+
+// Purchases with installments still to come, the largest balance first.
+export function openInstallments(month: string, transactions: CardTransaction[]) {
+  return transactions
+    .filter((t) => remaining(t) > 0)
+    .map((t) => ({
+      id: t.id,
+      merchant: t.merchant,
+      left: remaining(t),
+      lastMonth: addMonths(month, remaining(t)),
+      amount: t.amount * remaining(t),
+    }))
+    .sort((a, b) => b.amount - a.amount);
 }

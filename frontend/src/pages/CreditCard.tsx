@@ -12,6 +12,7 @@ import {
   invoiceSummary,
   merchantKey,
   monthFromFilename,
+  openInstallments,
   parseCardCsv,
   samePurchase,
   type CardInvoice,
@@ -30,6 +31,38 @@ const NEW_CATEGORY = "\u0000new";
 // "2027-01" -> "Jan/27"
 const monthLabel = (month: string) =>
   `${MONTHS[Number(month.slice(5, 7)) - 1].slice(0, 3)}/${month.slice(2, 4)}`;
+
+const OPEN_ROWS = 5;
+
+// Which purchases the forecast beside it is made of, and when each one ends.
+function OpenInstallments({ items }: { items: ReturnType<typeof openInstallments> }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? items : items.slice(0, OPEN_ROWS);
+  return (
+    <Card className="p-4">
+      <h2 className="text-sm font-semibold text-neutral-700 dark:text-neutral-300">Parcelas em aberto</h2>
+      <p className="mt-0.5 text-[11px] text-neutral-400 dark:text-neutral-500">Quanto falta por compra</p>
+      <ul className="mt-3 divide-y divide-neutral-100 dark:divide-neutral-800">
+        {shown.map((item) => (
+          <li key={item.id} className="flex items-center justify-between gap-4 py-1.5">
+            <div className="min-w-0">
+              <p className="truncate text-sm">{item.merchant}</p>
+              <p className="text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
+                {item.left === 1 ? "Falta 1" : `Faltam ${num(item.left)}`} · até {monthLabel(item.lastMonth)}
+              </p>
+            </div>
+            <p className="shrink-0 text-sm font-medium tabular-nums">{brl(item.amount)}</p>
+          </li>
+        ))}
+      </ul>
+      {items.length > OPEN_ROWS && (
+        <Button variant="ghost" className="mt-1 w-full" aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? "Ver menos" : `Ver todas (${num(items.length)})`}
+        </Button>
+      )}
+    </Card>
+  );
+}
 
 function ImportModal({
   invoices,
@@ -452,15 +485,19 @@ export default function CreditCard() {
           </div>
 
           {forecast.length > 0 && (
-            <ColumnChart
-              title="Parcelas já contratadas"
-              subtitle="R$ por fatura"
-              data={forecast.map((f) => ({ label: monthLabel(f.month), values: [f.amount] }))}
-              series={[{ key: "installments", label: "Parcelas", color: INSTALLMENTS }]}
-              format={brl}
-              tick={(v) => num(v)}
-              directLabels
-            />
+            <div className="grid gap-4 lg:grid-cols-2">
+              <ColumnChart
+                title="Parcelas já contratadas"
+                subtitle="R$ por fatura"
+                data={forecast.map((f) => ({ label: monthLabel(f.month), values: [f.amount] }))}
+                series={[{ key: "installments", label: "Parcelas", color: INSTALLMENTS }]}
+                format={brl}
+                tick={(v) => num(v)}
+                directLabels
+                height={320}
+              />
+              <OpenInstallments key={invoice.id} items={openInstallments(invoice.month, current)} />
+            </div>
           )}
         </>
       )}

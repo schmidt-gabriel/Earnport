@@ -210,8 +210,12 @@ export function ColumnChart({
   className?: string;
 }) {
   const [tip, setTip] = useState<Tip | null>(null);
-  const plotW = W - PAD.left - PAD.right;
-  const padTop = directLabels ? 28 : PAD.top;
+  // Without an axis there is no gutter to reserve, and the labels grow so they
+  // stay readable in a half-width card.
+  const padLeft = directLabels ? PAD.right : PAD.left;
+  const labelEvery = directLabels ? Math.ceil(data.length / 12) : 1;
+  const plotW = W - padLeft - PAD.right;
+  const padTop = directLabels ? 34 : PAD.top;
   const plotH = height - padTop - PAD.bottom;
 
   const totals = data.map((d) =>
@@ -223,7 +227,7 @@ export function ColumnChart({
   const y = (v: number) => padTop + plotH - (v / top) * plotH;
 
   const band = plotW / Math.max(data.length, 1);
-  const barW = Math.min(BAR_MAX, (band * 0.62) / (stacked ? 1 : series.length));
+  const barW = Math.min(directLabels ? 36 : BAR_MAX, (band * 0.62) / (stacked ? 1 : series.length));
   const groupW = stacked ? barW : barW * series.length + GAP * (series.length - 1);
 
   const rowsFor = (d: Datum) =>
@@ -248,14 +252,14 @@ export function ColumnChart({
             {ticks.map((t) => (
               <g key={t}>
                 <line
-                  x1={PAD.left}
+                  x1={padLeft}
                   x2={W - PAD.right}
                   y1={y(t)}
                   y2={y(t)}
                   stroke="var(--viz-grid)"
                   strokeWidth="1"
                 />
-                <text x={PAD.left - 8} y={y(t) + 4} textAnchor="end" className={axisText}>
+                <text x={padLeft - 8} y={y(t) + 4} textAnchor="end" className={axisText}>
                   {tick(t)}
                 </text>
               </g>
@@ -264,7 +268,7 @@ export function ColumnChart({
             {threshold && threshold.value <= top && (
               <g>
                 <line
-                  x1={PAD.left}
+                  x1={padLeft}
                   x2={W - PAD.right}
                   y1={y(threshold.value)}
                   y2={y(threshold.value)}
@@ -283,7 +287,7 @@ export function ColumnChart({
             )}
 
             {data.map((d, di) => {
-              const x0 = PAD.left + band * di + (band - groupW) / 2;
+              const x0 = padLeft + band * di + (band - groupW) / 2;
               let acc = 0;
               return (
                 <g key={d.label}>
@@ -331,44 +335,46 @@ export function ColumnChart({
                   })}
                   {/* Hit area wider than the marks, so short columns are still hoverable. */}
                   <rect
-                    x={PAD.left + band * di}
+                    x={padLeft + band * di}
                     y={padTop}
                     width={band}
                     height={plotH}
                     fill="transparent"
                     onPointerEnter={() =>
                       setTip({
-                        x: PAD.left + band * di + band / 2,
+                        x: padLeft + band * di + band / 2,
                         y: y(totals[di]),
                         title: d.label,
                         rows: rowsFor(d),
                       })
                     }
                   />
-                  {directLabels && (
+                  {directLabels && di % labelEvery === 0 && (
                     <text
-                      x={PAD.left + band * di + band / 2}
+                      x={padLeft + band * di + band / 2}
                       y={y(totals[di]) - 6}
                       textAnchor="middle"
-                      className="pointer-events-none fill-[var(--viz-ink)] text-[12px] tabular-nums"
+                      className="pointer-events-none fill-[var(--viz-ink)] text-[18px] tabular-nums"
                     >
                       {tick(totals[di])}
                     </text>
                   )}
-                  <text
-                    x={PAD.left + band * di + band / 2}
-                    y={height - 10}
-                    textAnchor="middle"
-                    className={axisText}
-                  >
-                    {d.label}
-                  </text>
+                  {di % labelEvery === 0 && (
+                    <text
+                      x={padLeft + band * di + band / 2}
+                      y={height - 10}
+                      textAnchor="middle"
+                      className={directLabels ? "fill-[var(--viz-muted)] text-[18px]" : axisText}
+                    >
+                      {d.label}
+                    </text>
+                  )}
                 </g>
               );
             })}
 
             <line
-              x1={PAD.left}
+              x1={padLeft}
               x2={W - PAD.right}
               y1={padTop + plotH}
               y2={padTop + plotH}

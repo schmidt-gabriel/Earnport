@@ -277,7 +277,8 @@ browser; an unreadable line refuses the whole file. The month comes from the fil
 and can be changed. `POST /api/card/import` replaces that month's transactions in one
 transaction. The previous invoice's payment ("Pagamento...", negative) is skipped; any
 other negative is a refund and reduces the totals. "Ainda a vencer" and "Parcelas já
-contratadas" project the remaining installments of the selected invoice only.
+contratadas" project the remaining installments of the selected invoice only; "Parcelas em aberto",
+beside the chart, lists the purchases behind it with what is left and the last month.
 The category is **resolved on display**: the transaction's own `category`, else the
 merchant's rule, else `INFERENCE` in `lib/card.ts` (ordered, first match wins), else
 "Não identificado". So a stored `category` always means a manual "Só esta compra", and
