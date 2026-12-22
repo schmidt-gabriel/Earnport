@@ -49,7 +49,8 @@ export default function App() {
 
           {/* Pessoa Física: visão geral, renda fixa, FIIs, conta e cartão. */}
           <Route path="pf/geral" element={<PortfolioOverview />} />
-          <Route path="pf" element={<Investments />} />
+          <Route path="pf" element={<Investments key="renda-fixa" />} />
+          <Route path="pf/tesouro" element={<Investments key="tesouro" tesouro />} />
           <Route path="pf/fiis" element={<Fiis />} />
           <Route path="pf/conta-investimento" element={<BrokerAccount />} />
           <Route path="pf/conta" element={<BankAccount />} />

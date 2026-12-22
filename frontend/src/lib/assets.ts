@@ -1,12 +1,12 @@
 import { brokerKind, cents, dayOf, type BrokerTransaction } from "./account";
 import { holdingCost, type FiiDividend, type FiiHolding } from "./fiis";
-import type { Investment } from "./invest";
+import { isTesouro, type Investment } from "./invest";
 
 // The last link of Distribuição de lucros -> Conta -> Conta investimento ->
 // Ativos: what the broker's statement shows as bought or received against what is
-// registered in Renda fixa and FIIs. Read only.
+// registered in Renda Fixa, Tesouro and FIIs. Read only.
 
-export type AssetGroup = "Tesouro Direto" | "Renda fixa" | "Bolsa" | "Rendimentos";
+export type AssetGroup = "Tesouro Direto" | "Renda Fixa" | "Bolsa" | "Rendimentos";
 
 export interface AssetMatch {
   group: AssetGroup;
@@ -82,7 +82,7 @@ function pair(
 
   // Each private title is one purchase, so a wrong amount belongs to the one
   // bought around that day.
-  if (group === "Renda fixa") {
+  if (group === "Renda Fixa") {
     left = left.filter((r) => {
       const p = purchases.find((x) => r.date && near(x.date, r.date));
       if (!p) return true;
@@ -145,7 +145,7 @@ export function matchAssets(
   const covered = (s: Side) => !s.date || dayOf(s.date) <= dayOf(last.date);
   const titles = (tesouro: boolean) =>
     assets.titles
-      .filter((i) => (i.kind === "tesouro") === tesouro && (i.amount ?? 0) > 0)
+      .filter((i) => isTesouro(i) === tesouro && (i.amount ?? 0) > 0)
       .map((i) => ({ name: i.name, date: i.applied_at ?? "", amount: i.amount ?? 0 }))
       .filter(covered);
 
@@ -188,7 +188,7 @@ export function matchAssets(
 
   return [
     ...compare("Tesouro Direto", titles(true)),
-    ...compare("Renda fixa", titles(false)),
+    ...compare("Renda Fixa", titles(false)),
     ...compare(
       "Bolsa",
       assets.fiis.filter((f) => holdingCost(f) > 0).map((f) => ({ name: f.ticker, date: "", amount: holdingCost(f) })),

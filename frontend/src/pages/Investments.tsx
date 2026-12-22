@@ -6,6 +6,7 @@ import {
   contractedRateOf,
   indexerOf,
   indexersFor,
+  isTesouro,
   portfolioTotals,
   positions,
   type Indexer,
@@ -45,9 +46,13 @@ const rateFieldLabel: Record<Indexer, string> = {
   fixed: "Taxa fixa (% a.a.)",
 };
 
+const emptyTesouro = { ...empty, kind: "tesouro", indexer: "selic", rate_pct: "", liquidity: "daily" };
+
+// Renda Fixa and Tesouro are the same collection and form, one page each: Tesouro
+// has a single kind, with its own indexers and daily liquidity by default.
 // Purchased fixed-income positions lead with invested principal.
 // The optional IPCA and Selic references remain in the investment modal.
-export default function Investments() {
+export default function Investments({ tesouro = false }: { tesouro?: boolean }) {
   const { list, create, update, remove } = useCollection<Investment>(
     "investments_invest",
     { sort: "name" },
@@ -56,11 +61,8 @@ export default function Investments() {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Investment | null>(null);
   const [form, setForm] = useState<Record<string, string>>(empty);
-  // Whether the user picked a liquidity by hand; only then a kind change
-  // stops applying the kind's default liquidity.
-  const [liquidityTouched, setLiquidityTouched] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
-  const [sort, setSort] = useSortPref("renda-fixa");
+  const [sort, setSort] = useSortPref(tesouro ? "tesouro" : "renda-fixa");
 
   // The sidebar "+" links here with ?new=1, so react to the query string.
   useEffect(() => {
@@ -73,14 +75,12 @@ export default function Investments() {
 
   function openNew() {
     setEditing(null);
-    setLiquidityTouched(false);
-    setForm({ ...empty, ...referenceInputs() });
+    setForm({ ...(tesouro ? emptyTesouro : empty), ...referenceInputs() });
     setOpen(true);
   }
 
   function openEdit(inv: Investment) {
     setEditing(inv);
-    setLiquidityTouched(false);
     setForm({
       name: inv.name,
       broker: inv.broker ?? "",
@@ -102,25 +102,6 @@ export default function Investments() {
       ipca_rate: ipca === null ? "" : String(ipca),
       selic_rate: selic === null ? "" : String(selic),
     };
-  }
-
-  // Each kind offers its own indexers (Selic only for Tesouro, CDI never), so
-  // a kind change that invalidates the indexer falls back to the kind's first
-  // one. On a new record whose liquidity was not picked by hand, Tesouro
-  // defaults to daily liquidity and the other kinds to the form default.
-  function changeKind(kind: string) {
-    const allowed = indexersFor(kind as InvestKind);
-    const keepIndexer = allowed.includes(form.indexer as Indexer);
-    const applyDefault = !editing && !liquidityTouched;
-    setForm({
-      ...form,
-      kind,
-      indexer: keepIndexer ? form.indexer : allowed[0],
-      rate_pct: keepIndexer ? form.rate_pct : "",
-      liquidity: applyDefault
-        ? (kind === "tesouro" ? "daily" : empty.liquidity)
-        : form.liquidity,
-    });
   }
 
   async function submit(e: React.FormEvent) {
@@ -151,7 +132,12 @@ export default function Investments() {
     setOpen(false);
   }
 
-  const carteira = positions(list.data ?? [], rates, undefined, sort);
+  const carteira = positions(
+    (list.data ?? []).filter((i) => isTesouro(i) === tesouro),
+    rates,
+    undefined,
+    sort,
+  );
   const total = portfolioTotals(carteira);
   // Corretoras já usadas, para sugerir no formulário.
   const brokers = [
@@ -162,7 +148,7 @@ export default function Investments() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold">Renda fixa</h1>
+          <h1 className="text-2xl font-semibold">{tesouro ? "Tesouro Direto" : "Renda Fixa"}</h1>
           {/* A carteira em uma linha. */}
           <p className="mt-1 text-sm tabular-nums text-neutral-500 dark:text-neutral-400">
             {brl(total.amount)} aplicados
@@ -224,16 +210,17 @@ export default function Investments() {
                 <option key={b} value={b} />
               ))}
             </datalist>
-            <Field label="Tipo">
-              <Select
-                value={form.kind}
-                onChange={(e) => changeKind(e.target.value)}
-              >
-                <option value="cdb">CDB (IR regressivo)</option>
-                <option value="lci_lca">LCI/LCA (isento)</option>
-                <option value="tesouro">Tesouro (IR regressivo)</option>
-              </Select>
-            </Field>
+            {!tesouro && (
+              <Field label="Tipo">
+                <Select
+                  value={form.kind}
+                  onChange={(e) => setForm({ ...form, kind: e.target.value })}
+                >
+                  <option value="cdb">CDB (IR regressivo)</option>
+                  <option value="lci_lca">LCI/LCA (isento)</option>
+                </Select>
+              </Field>
+            )}
             <Field label="Indexador">
               <Select
                 value={form.indexer}
@@ -303,10 +290,7 @@ export default function Investments() {
             <Field label="Liquidez">
               <Select
                 value={form.liquidity}
-                onChange={(e) => {
-                  setLiquidityTouched(true);
-                  setForm({ ...form, liquidity: e.target.value });
-                }}
+                onChange={(e) => setForm({ ...form, liquidity: e.target.value })}
               >
                 <option value="maturity">No vencimento</option>
                 <option value="daily">Diária</option>

@@ -358,7 +358,7 @@ const BROKER_KINDS: [kind: string, pattern: RegExp][] = [
   [TRANSFER, /^TRANSFERENCIA|\bTED\b|\bPIX\b/],
   ["Tesouro Direto", /TESOURO/],
   ["Bolsa", /BOLSA/],
-  ["Renda fixa", /\b(CDB|LCI|LCA|CRI|CRA|LF|DEBENTURE)/],
+  ["Renda Fixa", /\b(CDB|LCI|LCA|CRI|CRA|LF|DEBENTURE)/],
   [EARNINGS, /RENDIMENTO|DIVIDENDO|JUROS|PROVENTO/],
 ];
 
