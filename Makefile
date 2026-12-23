@@ -20,8 +20,9 @@ backend:       ## run PocketBase locally on :8090
 frontend:      ## run Vite locally on :5173
 	cd frontend && npm install && npm run dev
 
-test:          ## backend tests
+test:          ## backend and frontend tests
 	cd backend && go test ./...
+	cd frontend && npm test
 
 admin:         ## create the owner user (usage: make admin EMAIL=.. PASS=..)
 	cd backend && go run . superuser create $(EMAIL) $(PASS)

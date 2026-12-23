@@ -71,7 +71,7 @@ Existing local installs: before starting the renamed Compose project, run
 ```bash
 make backend      # :8090  (creates pb_data/ on first run)
 make frontend     # :5173  (installs deps, then Vite dev)
-make test         # tax engine tests
+make test         # backend and frontend tests
 ```
 
 Create the login with `make admin EMAIL=.. PASS=..`, or export
