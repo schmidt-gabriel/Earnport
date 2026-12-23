@@ -250,18 +250,23 @@ export interface BillMatch {
   total: number;
   paid: number;
   paidAt: string; // "" while no payment was found
+  elsewhere: boolean; // marked as paid another way
 }
 
 // Ties each card payment to an invoice: the same amount first, then the invoice
 // due in the month of the payment or the one after. Invoices older than the
-// statement are left out, as their payment cannot be seen. A payment with no
-// invoice imported comes back in `unmatched`.
-export function matchCardBills(transactions: AccountTransaction[], invoices: { month: string; total: number }[]) {
+// statement are left out, as their payment cannot be seen. One marked as paid
+// elsewhere only takes a payment of its exact amount, which proves otherwise. A
+// payment with no invoice imported comes back in `unmatched`.
+export function matchCardBills(
+  transactions: AccountTransaction[],
+  invoices: { month: string; total: number; elsewhere?: boolean }[],
+) {
   const first = transactions[0]?.date.slice(0, 7) ?? "";
   const bills: BillMatch[] = invoices
     .filter((i) => first && i.month >= first)
     .sort((a, b) => a.month.localeCompare(b.month))
-    .map((i) => ({ ...i, paid: 0, paidAt: "" }));
+    .map((i) => ({ ...i, paid: 0, paidAt: "", elsewhere: !!i.elsewhere }));
   const pay = (bill: BillMatch, t: AccountTransaction) => {
     bill.paid -= t.amount;
     bill.paidAt = t.date;
@@ -275,7 +280,7 @@ export function matchCardBills(transactions: AccountTransaction[], invoices: { m
     const [year, month] = t.date.split("-").map(Number);
     const next = month === 12 ? `${year + 1}-01` : `${year}-${String(month + 1).padStart(2, "0")}`;
     const near = [next, t.date.slice(0, 7)]
-      .map((m) => bills.find((b) => b.month === m && cents(b.paid) < cents(b.total)))
+      .map((m) => bills.find((b) => b.month === m && !b.elsewhere && cents(b.paid) < cents(b.total)))
       .find(Boolean);
     if (near) pay(near, t);
     return !near;

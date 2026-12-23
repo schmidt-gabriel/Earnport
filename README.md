@@ -104,8 +104,8 @@ The old `FABE_MASTER_*` variables remain accepted during migration.
 - **Conta** (`/pf/conta`): importe o CSV do extrato
   (`Data;Hora;Descricao;Valor;Saldo`). A tela mostra entradas e saídas por
   categoria, o saldo, o que foi para a conta investimento e se cada fatura do
-  cartão bate com o pagamento. Compara também o que entrou da empresa com a
-  Distribuição de Lucros do lado CNPJ. Extratos que se sobrepõem não duplicam, e dias
+  cartão bate com o pagamento (ou foi paga de outra forma). Compara também
+  o que entrou da empresa com a Distribuição de Lucros do lado CNPJ. Extratos que se sobrepõem não duplicam, e dias
   faltando geram um aviso. Informe o saldo atual para comparar com o extrato.
 - **Previsão** (`/pf/previsao`): os próximos 6 meses, somando às parcelas do cartão
   a média do que se repete (água, luz, mercado, combustível, assinaturas) no último

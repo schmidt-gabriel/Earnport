@@ -4,6 +4,7 @@
 export interface CardInvoice {
   id: string;
   month: string; // "YYYY-MM"
+  paid_elsewhere?: boolean; // not from the imported account, marked by hand
 }
 
 export interface ParsedTransaction {

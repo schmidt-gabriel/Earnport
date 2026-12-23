@@ -140,7 +140,7 @@ set), notification_webhook_url),
 already delivered; operational, left out of exports),
 `fiis_invest` (ticker, quantity, average_price, current_price, quoted_at,
 broker), `fii_dividends_invest` (fii relation, payment_date, amount),
-`card_invoices_invest` (month "YYYY-MM", unique), `card_transactions_invest` (invoice
+`card_invoices_invest` (month "YYYY-MM", unique, paid_elsewhere), `card_transactions_invest` (invoice
 relation, date, merchant, holder, amount, installment, installments, category),
 `card_rules_invest` (merchant normalized and unique, category),
 `account_transactions_invest` (date with the bank's wall-clock time, position, description,
@@ -327,9 +327,9 @@ improving the inference reaches old invoices. That correction follows the purcha
 (`samePurchase`) to its other installments and survives a reimport.
 
 **Conta** (`/pf/conta`) shows the bank statement (`Data;Hora;Descricao;Valor;Saldo`), with the
-same month/year layout as Cartão (shared pieces in `components/spending.tsx`).
-`lib/account.ts` (pure) parses it and refuses a file whose balances do not follow from one
-row to the next. `POST /api/account/import` replaces everything stored between the file's
+same month/year layout as Cartão (shared pieces in `components/spending.tsx`), except that, like
+Geral, it lists the year first and opens on it. `lib/account.ts` (pure) parses it and refuses a file whose
+balances do not follow from one row to the next. `POST /api/account/import` replaces everything stored between the file's
 first and last transactions: the bank exports the last 90 days, so files overlap, and a
 transaction that comes back keeps its own category. A jump in the stored balances shows
 "Faltam lançamentos". Categories resolve as on the card, except that rules are per
@@ -338,7 +338,9 @@ side it undoes. Utilities are "Água", "Luz" and "Contas da casa" (gas, condomin
 here only but offered on the card too. "Investimentos" and "Entre contas" only move money, so they stay out of
 Entradas and Saídas. The card payment ("PAGAMENTO DE FATURA") is one line, "Cartão", and
 "Faturas do cartão" ties it to the imported invoice (same amount first, then nearest
-month). The broker's statement (XLSX, read by `lib/xlsx.ts` with browser APIs, no library)
+month). An invoice with no payment there can be marked "Paga de outra forma" (`paid_elsewhere`); only
+a payment of its exact amount wins over the mark, which changes nothing on Geral. The
+broker's statement (XLSX, read by `lib/xlsx.ts` with browser APIs, no library)
 goes through the same endpoint with `account: "broker"` and feeds
 **Conta investimento** (`components/BrokerMovements.tsx`): idle balance, what was applied by kind and what
 was earned. Its period selector affects only "Movimentação" and opens on the year, listed first. Each page imports only its own file (shared pieces in `components/statements.tsx`); both show the
