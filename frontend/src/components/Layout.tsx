@@ -31,6 +31,7 @@ const navInvestments = [
 const navAccount = [
   { to: "/pf/conta", label: "Conta", end: true, newTo: "/pf/conta?new=1" },
   { to: "/pf/cartao", label: "Cartão", end: true, newTo: "/pf/cartao?new=1" },
+  { to: "/pf/previsao", label: "Previsão", end: true },
 ];
 const navPF: { label?: string; items: NavItem[] }[] = [
   { items: [{ to: "/pf/geral", label: "Geral", end: true }] },

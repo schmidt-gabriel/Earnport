@@ -8,6 +8,7 @@ export interface CompanyTransaction {
   id: string;
   date: string;
   position: number;
+  created: string; // UTC, when it was imported
   description: string;
   amount: number; // negative when money leaves the account
   link?: string; // chosen by hand: a record key or a Mark; empty = automatic

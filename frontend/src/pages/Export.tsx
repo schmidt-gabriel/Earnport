@@ -22,6 +22,7 @@ const COLLECTIONS = [
   { name: "account_rules", label: "Conta: marcações por nome (CNPJ)" },
   { name: "account_transactions_invest", label: "Conta: lançamentos (PF)" },
   { name: "account_rules_invest", label: "Conta: categorias por nome (PF)" },
+  { name: "recurring_rules_invest", label: "Previsão: repete ou avulso (PF)" },
   { name: "broker_transactions_invest", label: "Corretora: lançamentos (PF)" },
 ];
 

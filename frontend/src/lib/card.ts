@@ -18,6 +18,7 @@ export interface ParsedTransaction {
 export interface CardTransaction extends ParsedTransaction {
   id: string;
   invoice: string;
+  created: string; // UTC, when it was imported
   // Set only when this purchase was corrected on its own.
   category?: string;
 }
@@ -61,9 +62,10 @@ const INFERENCE: [category: string, pattern: RegExp][] = [
     "Farmácia e beleza",
     /DROGA|FARMA|RD SAUDE|BOTICARIO|NATURA\b|SEPHORA|PERFUMARIA|BARBEARIA|SALAO/,
   ],
+  ["Combustível", /COMBUST|\bPOSTOS?\b|\bSHELL|IPIRANGA|PETROBRAS/],
   [
     "Carro",
-    /PNEU|CENTRO AUTO|AUTO ?CENTER|AUTO PECAS|COMBUST|\bPOSTO\b|SHELL|IPIRANGA|PEDAGIO|SEM PARAR|CONECTCAR|VELOE|ESTACIONAMENTO|ESTAPAR|OFICINA|\bBR ?\d{3}\b/,
+    /PNEU|CENTRO AUTO|AUTO ?CENTER|AUTO PECAS|PEDAGIO|SEM PARAR|CONECTCAR|VELOE|ESTACIONAMENTO|ESTAPAR|OFICINA|\bBR ?\d{3}\b/,
   ],
   [
     "Reforma",
@@ -223,11 +225,11 @@ export function topMerchants(transactions: CardTransaction[], rules: Map<string,
     .slice(0, limit);
 }
 
-// ("2027-11", 3) -> "2028-02"
-function addMonths(month: string, count: number) {
+// ("2027-11", 3) -> "2028-02"; the count may be negative.
+export function addMonths(month: string, count: number) {
   const at = Number(month.slice(5, 7)) - 1 + count;
-  const year = Number(month.slice(0, 4)) + Math.floor(at / 12);
-  return `${year}-${String((at % 12) + 1).padStart(2, "0")}`;
+  const years = Math.floor(at / 12);
+  return `${Number(month.slice(0, 4)) + years}-${String(at - years * 12 + 1).padStart(2, "0")}`;
 }
 
 // What the installments of this invoice already commit on the next ones.

@@ -1,4 +1,4 @@
-import { CARD_BILL, INVESTMENTS, OWN_ACCOUNTS, PROFITS } from "../lib/account";
+import { BILLS, CARD_BILL, INVESTMENTS, OWN_ACCOUNTS, POWER, PROFITS, WATER } from "../lib/account";
 import { OTHER, UNKNOWN } from "../lib/card";
 
 // Line icons of the Cartão and Conta pages (24x24 stroke paths, drawn inline like the rest
@@ -18,6 +18,9 @@ const PATHS = {
     circle(7, 17, 2),
     circle(17, 17, 2),
   ],
+  fuel: ["M3 22h12", "M4 9h10", "M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18", "M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 4 0V9.8a2 2 0 0 0-.6-1.4L18 5"],
+  drop: ["M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5S12.5 5 12 2.5C11.5 5 10 7.9 8 9.5S5 13 5 15a7 7 0 0 0 7 7Z"],
+  bolt: ["M13 2 4 14h8l-1 8 9-12h-8l1-8Z"],
   wrench: [
     "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z",
   ],
@@ -51,6 +54,7 @@ const BY_CATEGORY: Record<string, IconName> = {
   Assinaturas: "repeat",
   Carro: "car",
   Cinema: "ticket",
+  Combustível: "fuel",
   Compras: "bag",
   "Farmácia e beleza": "pill",
   Mercado: "cart",
@@ -58,7 +62,9 @@ const BY_CATEGORY: Record<string, IconName> = {
   Restaurantes: "utensils",
   Seguro: "shield",
   Viagem: "plane",
-  "Contas da casa": "home",
+  [WATER]: "drop",
+  [POWER]: "bolt",
+  [BILLS]: "home",
   Renda: "arrowIn",
   [PROFITS]: "arrowIn",
   Rendimento: "trend",

@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { ColumnChart } from "../components/charts";
 import NewCompanyRecord from "../components/NewCompanyRecord";
+import StatementAlerts from "../components/StatementAlerts";
 import { StatCards } from "../components/spending";
 import { Figure, ImportModal, WARN } from "../components/statements";
 import { Button, Card, Field, Modal, Select } from "../components/ui";
@@ -26,6 +27,7 @@ import {
   type Mark,
   type RecordKind,
 } from "../lib/companyAccount";
+import { localDay, statementAlerts, statementPeriods } from "../lib/coverage";
 import type { Expense, ImportRecord, ProfitDistribution, TaxPeriod } from "../lib/types";
 import { useCollection, usePlatforms } from "../lib/useCollection";
 import { MONTHS, useYear } from "../lib/year";
@@ -372,6 +374,7 @@ export default function CompanyAccount() {
     0,
   );
   const distributed = (profits.list.data ?? []).reduce((s, d) => s + (inYear(d.month) ? d.amount : 0), 0);
+  const today = localDay(new Date());
   const picked = matches.find((m) => m.transaction.id === editing);
   const ruleOf = (t: CompanyTransaction) => (rules.list.data ?? []).find((r) => r.party === companyKey(t));
 
@@ -437,6 +440,7 @@ export default function CompanyAccount() {
         </Card>
       ) : (
         <>
+          <StatementAlerts items={statementAlerts(statementPeriods(all, today), today)} />
           <StatCards
             items={[
               { label: "Entradas", value: income, icon: "arrowIn" },

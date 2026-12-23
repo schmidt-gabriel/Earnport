@@ -14,10 +14,11 @@ export type PeriodView = "month" | "year";
 
 export interface SpendingRow {
   id: string;
-  date: string;
+  date?: string; // no date column without it
   name: string;
   detail?: string;
   amount: number;
+  action?: ReactNode;
 }
 
 export interface SpendingGroup {
@@ -25,6 +26,7 @@ export interface SpendingGroup {
   total: number;
   parts: { value: number; color: string }[];
   rows: SpendingRow[];
+  action?: ReactNode; // beside the row, apart from what opens it
 }
 
 // "2027-01" -> "Jan/27"
@@ -188,54 +190,60 @@ function CategoryRow({
   const width = (v: number) => `${peak > 0 ? (v / peak) * 100 : 0}%`;
   return (
     <Card className="overflow-hidden">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={onToggle}
-        className="flex w-full items-center gap-4 px-4 py-3 text-left hover:bg-neutral-50 dark:hover:bg-neutral-800/50"
-      >
-        <span className="flex w-44 shrink-0 items-center gap-3 text-sm font-medium">
-          <CardIcon name={categoryIcon(group.category)} />
-          <span className="min-w-0 truncate">{group.category}</span>
-        </span>
-        <span className="flex h-4 min-w-0 flex-1 gap-0.5" aria-hidden="true">
-          {parts.map((p, i) => (
-            <span
-              key={p.color}
-              className={i === parts.length - 1 ? "rounded-r" : ""}
-              style={{ width: width(p.value), background: p.color }}
-            />
-          ))}
-        </span>
-        <span className="w-28 shrink-0 text-right tabular-nums">
-          <span className="block text-sm font-medium">{brl(group.total)}</span>
-          {total !== undefined && (
-            <span className="block text-xs text-neutral-500 dark:text-neutral-400">
-              {pct(total ? (group.total / total) * 100 : 0)}%
-            </span>
-          )}
-        </span>
-        <svg
-          width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-          strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
-          className={`shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
+      <div className="flex flex-wrap items-center">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={onToggle}
+          className="flex min-w-0 flex-1 basis-80 items-center gap-4 px-4 py-3 text-left hover:bg-neutral-50 dark:hover:bg-neutral-800/50"
         >
-          <path d="m6 9 6 6 6-6" />
-        </svg>
-      </button>
+          <span className="flex w-44 shrink-0 items-center gap-3 text-sm font-medium">
+            <CardIcon name={categoryIcon(group.category)} />
+            <span className="min-w-0 truncate">{group.category}</span>
+          </span>
+          <span className="flex h-4 min-w-0 flex-1 gap-0.5" aria-hidden="true">
+            {parts.map((p, i) => (
+              <span
+                key={p.color}
+                className={i === parts.length - 1 ? "rounded-r" : ""}
+                style={{ width: width(p.value), background: p.color }}
+              />
+            ))}
+          </span>
+          <span className="w-28 shrink-0 text-right tabular-nums">
+            <span className="block text-sm font-medium">{brl(group.total)}</span>
+            {total !== undefined && (
+              <span className="block text-xs text-neutral-500 dark:text-neutral-400">
+                {pct(total ? (group.total / total) * 100 : 0)}%
+              </span>
+            )}
+          </span>
+          <svg
+            width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+            strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+            className={`shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
+          >
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </button>
+        {group.action && <div className="ml-auto w-48 shrink-0 pr-4 text-right">{group.action}</div>}
+      </div>
       {open && (
         <div className="overflow-x-auto border-t border-neutral-100 dark:border-neutral-800">
           <table className="w-full min-w-[550px] text-sm">
             <tbody>
               {group.rows.map((t) => (
                 <tr key={t.id} className="border-t border-neutral-100 first:border-t-0 dark:border-neutral-800">
-                  <td className="w-28 px-4 py-2 tabular-nums text-neutral-500 dark:text-neutral-400">{fmtDate(t.date)}</td>
+                  {t.date && (
+                    <td className="w-28 px-4 py-2 tabular-nums text-neutral-500 dark:text-neutral-400">{fmtDate(t.date)}</td>
+                  )}
                   <td className="px-4 py-2">{t.name}</td>
                   <td className="px-4 py-2 tabular-nums text-neutral-500 dark:text-neutral-400">
                     {t.detail}
                   </td>
                   <td className="px-4 py-2 text-right tabular-nums">{brl(t.amount)}</td>
-                  <td className="w-24 px-4 py-1 text-right">
+                  <td className={`${t.action ? "w-48" : "w-24"} px-4 py-1 text-right`}>
+                    {t.action}
                     {onEdit && (
                       <Button
                         variant="ghost"

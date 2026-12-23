@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { useCollection } from "../lib/useCollection";
 import { brl, fromDateInput, num, pb } from "../lib/pb";
+import { BILLS, POWER, WATER } from "../lib/account";
 import {
   barParts,
   categoryOf,
@@ -328,7 +329,7 @@ export default function CreditCard() {
   const thisYear = String(new Date().getFullYear());
   const year = [pickedYear, thisYear].find((y) => years.includes(y)) ?? years[0];
 
-  const categories = categoryOptions([...allRules, ...allTransactions].map((r) => r.category));
+  const categories = categoryOptions([WATER, POWER, BILLS, ...[...allRules, ...allTransactions].map((r) => r.category)]);
 
   const edit = (id: string) => setEditing(allTransactions.find((t) => t.id === id) ?? null);
   const ruleOf = (t: CardTransaction) => allRules.find((r) => r.merchant === merchantKey(t.merchant));

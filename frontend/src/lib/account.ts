@@ -13,6 +13,7 @@ export interface StatementRow {
 export interface AccountTransaction extends StatementRow {
   id: string;
   position: number;
+  created: string; // UTC, when it was imported
   // Set only when this transaction was corrected on its own.
   category?: string;
 }
@@ -28,7 +29,10 @@ export const INVESTMENTS = "Investimentos";
 export const OWN_ACCOUNTS = "Entre contas";
 export const CARD_BILL = "Cartão";
 export const PROFITS = "Distribuição de lucros";
-const BILLS = "Contas da casa";
+// Paid from the account or on the card, so both pickers offer them.
+export const WATER = "Água";
+export const POWER = "Luz";
+export const BILLS = "Contas da casa";
 const CASH = "Saque";
 const YIELD = "Rendimento";
 const INCOME = "Renda";
@@ -145,9 +149,10 @@ function inferAccountCategory(t: StatementRow): string {
   if (directionOf(t) === "in") return /^RENDIMENTO/.test(description) ? YIELD : UNKNOWN;
   if (isCardBill(t)) return CARD_BILL;
   if (/^SAQUE\b/.test(description)) return CASH;
-  if (/CEMIG|COPASA|SANEAMENTO|ENERGIA|\bENEL\b|SABESP|LIGHT S|\bCPFL\b|COMGAS|GASMIG|CONDOMINIO/.test(description)) {
-    return BILLS;
-  }
+  // Water first: a sanitation company may carry "energia" in its name.
+  if (/COPASA|SANEAMENTO|SABESP/.test(description)) return WATER;
+  if (/CEMIG|ENERGIA|\bENEL\b|LIGHT S|\bCPFL\b/.test(description)) return POWER;
+  if (/COMGAS|GASMIG|CONDOMINIO/.test(description)) return BILLS;
   return inferCategory(partyOf(t.description));
 }
 
@@ -159,7 +164,7 @@ export const sideOf = (t: AccountTransaction, category: string): Side =>
 
 // What can be picked for a transaction: income has its own short list.
 export function accountCategoryOptions(direction: "in" | "out", used: (string | undefined)[]) {
-  if (direction === "out") return categoryOptions([CARD_BILL, BILLS, CASH, INVESTMENTS, OWN_ACCOUNTS, ...used]);
+  if (direction === "out") return categoryOptions([CARD_BILL, WATER, POWER, BILLS, CASH, INVESTMENTS, OWN_ACCOUNTS, ...used]);
   const names = new Set([PROFITS, INCOME, YIELD, INVESTMENTS, OWN_ACCOUNTS, ...used.filter((c): c is string => !!c)]);
   names.delete(OTHER);
   names.delete(UNKNOWN);
@@ -305,6 +310,13 @@ export const profitPayers = (transactions: AccountTransaction[], profits: Profit
       )
       .map(partyKey),
   );
+
+// Category per party. A rule saved by hand wins over what the distributions suggest.
+export const accountRuleMap = (transactions: AccountTransaction[], rules: AccountRule[], profits: ProfitRecord[]) =>
+  new Map([
+    ...[...profitPayers(transactions, profits)].map((party): [string, string] => [party, PROFITS]),
+    ...rules.map((r): [string, string] => [r.party, r.category]),
+  ]);
 
 export interface ProfitMatch {
   date: string;

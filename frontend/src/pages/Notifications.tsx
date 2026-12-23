@@ -4,6 +4,7 @@ import { DEFAULT_CDI } from "../lib/invest";
 import { pb } from "../lib/pb";
 import { useCollection } from "../lib/useCollection";
 import { Button, Card, Field, Input } from "../components/ui";
+import CardDaysForm from "./CardDaysForm";
 
 type InvestSettings = { id: string; cdi_rate?: number; notification_webhook_url?: string };
 
@@ -123,6 +124,8 @@ export default function Notifications() {
       <p className="text-sm text-neutral-500 dark:text-neutral-400">
         Títulos com vencimento são avisados 7, 3 e 1 dia antes e no dia, uma vez cada, pela rotina diária das 06:00.
       </p>
+
+      <CardDaysForm />
     </div>
   );
 }
