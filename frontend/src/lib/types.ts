@@ -1,3 +1,5 @@
+import { createdDay } from "./coverage";
+
 // A platform reference is the id of a `platforms` record (a relation), so a
 // rename in Config reaches every record. Resolve it with usePlatforms().name.
 export type Platform = string;
@@ -92,7 +94,8 @@ export const expenseMatchesService = (e: Expense, service: string) => {
 // A service is only due from its first expense on, or from when it was added:
 // months before that never had it. `ym` is "YYYY-MM".
 export const serviceStarted = (service: RecurringService, expenses: Expense[], ym: string) =>
-  (service.created ?? "").slice(0, 7) <= ym ||
+  !service.created ||
+  createdDay(service.created).slice(0, 7) <= ym ||
   expenses.some((e) => e.date.slice(0, 7) <= ym && expenseMatchesService(e, service.name));
 
 export interface ProfitDistribution extends BaseRecord {
