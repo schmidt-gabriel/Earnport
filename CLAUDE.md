@@ -43,12 +43,13 @@ backend/
 frontend/
   src/pages/                    # Dashboard, Remittances, Imports, Expenses,
                                 # ProfitDistributions, CompanyAccount, Taxes, Config, Export, Login,
-                                # PersonalOverview, InvestmentAccount, BankAccount, Investments, Fiis, CreditCard (Pessoa Física)
+                                # PersonalOverview, InvestmentAccount, BankAccount, Investments, Fiis, CreditCard, Forecast (Pessoa Física)
   src/lib/                      # pb (client + formatters), numberFormat (separator
                                 # preference), money (MoneyInput helpers), useCollection,
                                 # types, theme, useSortPref, mode (PJ/PF switch),
                                 # invest (renda fixa calculator), fiis,
-                                # card (invoice CSV, category inference)
+                                # card (invoice CSV, category inference),
+                                # coverage (months not imported in full), forecast
   src/components/               # ui primitives, Layout,
                                 # OverviewSections (year strip + month cards of
                                 # the landing page), charts (SVG chart kit),
@@ -133,7 +134,8 @@ daily|maturity|market, maturity; `selic` only pairs with `tesouro`, `cdi` never 
 "not set", added by `migrations/1752030000_invest_current_value.go`),
 `settings_invest` (singleton: cdi_rate, optional ipca_rate and selic_rate estimates
 each with its `*_set` flag, cash_balance (no longer used), account_balance with
-account_balance_at (empty date = not set), notification_webhook_url),
+account_balance_at (empty date = not set), card_closing_day and card_due_day (1 to 31, 0 = not
+set), notification_webhook_url),
 `notifications_invest` (key unique, event, sent_at: log of webhook notices
 already delivered; operational, left out of exports),
 `fiis_invest` (ticker, quantity, average_price, current_price, quoted_at,
@@ -143,7 +145,8 @@ relation, date, merchant, holder, amount, installment, installments, category),
 `card_rules_invest` (merchant normalized and unique, category),
 `account_transactions_invest` (date with the bank's wall-clock time, position, description,
 amount, balance, category), `account_rules_invest` (party "in:NAME" | "out:NAME", unique,
-category), `broker_transactions_invest` (date = settlement day, position, description,
+category), `recurring_rules_invest` (key "category:NAME" | "name:KEY", unique, mark repeat|once),
+`broker_transactions_invest` (date = settlement day, position, description,
 amount, balance).
 The legacy `cdi_pct` field remains for old backup imports; new positions use
 `indexer` and `rate_pct`.
@@ -176,7 +179,7 @@ reload (the `/` route bounces to `/pf/geral` when PF was the side in use, via th
 component in `App.tsx`: an inline ternary in the `element` prop would be frozen at
 whatever the mode was when `App` last rendered). PF has no month/year filter, so
 the sidebar hides those selectors there, lists **Geral** first and groups the other pages
-under **Investimentos** (Conta investimento, Renda Fixa, Tesouro Direto, Fundos Imobiliários) and **Conta** (Conta, Cartão).
+under **Investimentos** (Conta investimento, Renda Fixa, Tesouro Direto, Fundos Imobiliários) and **Conta** (Conta, Cartão, Previsão).
 
 ### Pessoa Física: a carteira
 
@@ -241,8 +244,8 @@ Investimentos **sorts** by application date, oldest first, with positions withou
 name (A-Z, pt-BR collation); FIIs offers the same selector, sorting by the record's
 `created` date ("Data de cadastro", no schema field for a purchase date) or by ticker.
 Each page remembers its choice in localStorage (`lib/useSortPref.ts`, keys
-`sort:renda-fixa`, `sort:tesouro` and `sort:fiis`). A backup overwrite import recreates the FII
-records, so their `created` becomes the import time. The % líquido do CDI is still
+`sort:renda-fixa`, `sort:tesouro` and `sort:fiis`). A backup import keeps `created` (and
+`updated`); a backup without them gets the import time. The % líquido do CDI is still
 computed in `yieldFor` but neither shown nor used for ordering.
 
 The engine is `frontend/src/lib/invest.ts`, pure and free of React/IO. It runs in
@@ -320,7 +323,8 @@ first and last transactions: the bank exports the last 90 days, so files overlap
 transaction that comes back keeps its own category. A jump in the stored balances shows
 "Faltam lançamentos". Categories resolve as on the card, except that rules are per
 direction (paying someone and being paid by them are apart); a returned Pix reduces the
-side it undoes. "Investimentos" and "Entre contas" only move money, so they stay out of
+side it undoes. Utilities are "Água", "Luz" and "Contas da casa" (gas, condominium), inferred
+here only but offered on the card too. "Investimentos" and "Entre contas" only move money, so they stay out of
 Entradas and Saídas. The card payment ("PAGAMENTO DE FATURA") is one line, "Cartão", and
 "Faturas do cartão" ties it to the imported invoice (same amount first, then nearest
 month). The broker's statement (XLSX, read by `lib/xlsx.ts` with browser APIs, no library)
@@ -336,6 +340,27 @@ arrived, read only: whoever sent exactly a registered amount on its day is taken
 company, so any other transfer from them shows as "Sem registro no CNPJ". A registered distribution
 that never arrived is taken as paid into another account ("Outra conta"), not as a difference. "Saldo atual" is typed by hand and compared with the statement at that moment. These checks only speak up
 when something does not match: no "Confere" labels.
+
+**Previsão** (`/pf/previsao`, `lib/forecast.ts`, pure) projects the next 6 months: the average of
+what repeats plus the card installments still to come (from the stored invoice of that month, else
+from the latest one before it). The account is averaged by calendar month and the card by invoice
+month, each over its latest 12 complete periods (or as many as there are), and the two add up; the
+"Cartão" payment, refunds and installments stay out of the averages. What repeats: the rule of the
+name, else of the category (`recurring_rules_invest`), else the default: Água, Luz, Contas da casa,
+Mercado, Combustível and Assinaturas repeat, Reforma and Viagem do not, and in the others a name
+does when seen in 3 of the latest 6 periods, the latest among them. Água, Luz and Contas da casa
+divide by the months with a payment. Switching a category drops the opposite marks of the names
+listed in it.
+
+**Falta importar** (`lib/coverage.ts`, pure; `components/StatementAlerts.tsx`) lists the months
+missing or imported halfway: statement and invoices on Geral only, the company's on the CNPJ
+Conta. A past month is complete when something later is stored or when its rows were imported
+(`created`: every import recreates them) after it ended. The PF bank only exports 90 days, so the
+line says until when it can be downloaded. An invoice is expected once its closing day has passed
+(Config → Notificações, never guessed) and partial when imported up to that day; without both days
+only a missing invoice is told. The same periods tell the forecast what is complete: never the
+current month, an open invoice or a first month that starts after day 1. `created` is UTC and is
+compared as a local day; transaction dates already are the bank's local time.
 
 UI text on the PF side is deliberately terse: labels of at most 5 words, one badge
 per fact. No tooltips, no educational paragraphs. Percentages go through `pct()` in

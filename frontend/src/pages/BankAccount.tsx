@@ -10,6 +10,7 @@ import {
   PROFITS,
   accountCategoryOf,
   accountCategoryOptions,
+  accountRuleMap,
   accountSummary,
   balanceAt,
   closingBalances,
@@ -19,7 +20,6 @@ import {
   matchTransfers,
   partyKey,
   partyOf,
-  profitPayers,
   topRecipients,
   type AccountGroup,
   type AccountRule,
@@ -274,11 +274,7 @@ export default function BankAccount() {
   const all = transactions.list.data ?? [];
   const allRules = ruleRecords.list.data ?? [];
   const distributions = profits.list.data ?? [];
-  // A rule saved by hand wins over what the distributions suggest.
-  const rules = new Map([
-    ...[...profitPayers(all, distributions)].map((party): [string, string] => [party, PROFITS]),
-    ...allRules.map((r): [string, string] => [r.party, r.category]),
-  ]);
+  const rules = accountRuleMap(all, allRules, distributions);
   const months = [...new Set(all.map((t) => t.date.slice(0, 7)))];
   const years = [...new Set(months.map((m) => m.slice(0, 4)))];
   const month = months.includes(pickedMonth) ? pickedMonth : (months.at(-1) ?? "");

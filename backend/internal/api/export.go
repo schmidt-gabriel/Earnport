@@ -11,6 +11,7 @@ import (
 
 	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/pocketbase/tools/types"
 )
 
 // exportable lists the business collections safe to export. System/auth
@@ -38,6 +39,7 @@ var exportable = []string{
 	"card_rules_invest",
 	"account_transactions_invest",
 	"account_rules_invest",
+	"recurring_rules_invest",
 	"broker_transactions_invest",
 }
 
@@ -136,9 +138,20 @@ func importBackup(app core.App, re *core.RequestEvent) error {
 					if n == "id" {
 						continue
 					}
-					if v, ok := data[n]; ok {
-						rec.Set(n, v)
+					v, ok := data[n]
+					if !ok {
+						continue
 					}
+					// Autodate fields ignore Set. The dates are kept because
+					// `created` tells a statement imported halfway through its
+					// month from a complete one.
+					if _, auto := f.(*core.AutodateField); auto {
+						if date, err := types.ParseDateTime(v); err == nil && !date.IsZero() {
+							rec.SetRaw(n, date)
+						}
+						continue
+					}
+					rec.Set(n, v)
 				}
 				if err := tx.Save(rec); err != nil {
 					return err

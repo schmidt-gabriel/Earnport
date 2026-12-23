@@ -1,21 +1,23 @@
 import { useState } from "react";
 import { ColumnChart } from "../components/charts";
 import { CategoryBreakdown, PeriodHeader, StatCards, TopSpending, monthLabel, type PeriodView } from "../components/spending";
+import StatementAlerts from "../components/StatementAlerts";
 import { GapWarnings } from "../components/statements";
 import { Card } from "../components/ui";
 import {
-  PROFITS,
+  accountRuleMap,
   accountSummary,
   partyOf,
-  profitPayers,
   type AccountRule,
   type AccountTransaction,
 } from "../lib/account";
 import type { CardInvoice, CardRule, CardTransaction } from "../lib/card";
+import { invoiceAlerts, statementAlerts } from "../lib/coverage";
 import { paidPurchases, spentByCategory, topSpent, type SpentRow } from "../lib/overview";
 import { brl, num } from "../lib/pb";
 import type { ProfitDistribution } from "../lib/types";
 import { useCollection } from "../lib/useCollection";
+import { usePersonalCoverage } from "../lib/usePersonalCoverage";
 
 const RECEIVED = "var(--viz-s1)";
 const SPENT = "var(--viz-s2)";
@@ -37,16 +39,15 @@ export default function PersonalOverview() {
   const [pickedMonth, setPickedMonth] = useState("");
   const [pickedYear, setPickedYear] = useState("");
 
+  const { today, periods } = usePersonalCoverage();
+  const alerts = [...statementAlerts(periods.statement, today, true), ...invoiceAlerts(periods.invoices)];
+
   const lists = [transactions.list, accountRules.list, invoices.list, purchases.list, cardRules.list, profits.list];
   const ready = lists.every((l) => l.data);
   const failed = lists.some((l) => l.isError);
 
   const all = transactions.list.data ?? [];
-  // Same precedence as Conta: a rule saved by hand wins.
-  const rules = new Map([
-    ...[...profitPayers(all, profits.list.data ?? [])].map((party): [string, string] => [party, PROFITS]),
-    ...(accountRules.list.data ?? []).map((r): [string, string] => [r.party, r.category]),
-  ]);
+  const rules = accountRuleMap(all, accountRules.list.data ?? [], profits.list.data ?? []);
   const months = [...new Set(all.map((t) => t.date.slice(0, 7)))];
   const years = [...new Set(months.map((m) => m.slice(0, 4)))];
   const month = months.includes(pickedMonth) ? pickedMonth : (months.at(-1) ?? "");
@@ -87,6 +88,8 @@ export default function PersonalOverview() {
         onMonth={setPickedMonth}
         onYear={setPickedYear}
       />
+
+      {ready && <StatementAlerts items={alerts} />}
 
       {!ready || !all.length ? (
         <Card className="p-10 text-center text-sm text-neutral-500 dark:text-neutral-400">

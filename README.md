@@ -107,6 +107,12 @@ The old `FABE_MASTER_*` variables remain accepted during migration.
   cartão bate com o pagamento. Compara também o que entrou da empresa com a
   Distribuição de Lucros do lado CNPJ. Extratos que se sobrepõem não duplicam, e dias
   faltando geram um aviso. Informe o saldo atual para comparar com o extrato.
+- **Previsão** (`/pf/previsao`): os próximos 6 meses, somando às parcelas do cartão
+  a média do que se repete (água, luz, mercado, combustível, assinaturas) no último
+  ano, ou nos meses que houver. Cada categoria ou nome pode ser trocado entre
+  "Repete" e "Avulso". Meses sem extrato, ou importados antes do fim, ficam fora da
+  média e aparecem em Geral; informe o fechamento e o vencimento da fatura em
+  Config → Notificações para valer também para o cartão.
 
 Uma possível evolução futura é atualizar cotações e importar proventos
 automaticamente. A versão atual usa somente os valores informados pelo usuário.

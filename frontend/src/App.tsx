@@ -19,6 +19,7 @@ import Fiis from "./pages/Fiis";
 import CompanyAccount from "./pages/CompanyAccount";
 import BankAccount from "./pages/BankAccount";
 import CreditCard from "./pages/CreditCard";
+import Forecast from "./pages/Forecast";
 
 // Landing route. The CNPJ Dashboard owns "/", so a reload while the Pessoa
 // Física side was in use is bounced over to it. It has to be a component (not
@@ -49,7 +50,7 @@ export default function App() {
           <Route path="impostos" element={<Taxes />} />
           <Route path="config" element={<Config />} />
 
-          {/* Pessoa Física: geral, conta investimento, renda fixa, FIIs, conta e cartão. */}
+          {/* Pessoa Física: geral, conta investimento, renda fixa, FIIs, conta, cartão e previsão. */}
           <Route path="pf/geral" element={<PersonalOverview />} />
           <Route path="pf/conta-investimento" element={<InvestmentAccount />} />
           <Route path="pf" element={<Investments key="renda-fixa" />} />
@@ -57,6 +58,7 @@ export default function App() {
           <Route path="pf/fiis" element={<Fiis />} />
           <Route path="pf/conta" element={<BankAccount />} />
           <Route path="pf/cartao" element={<CreditCard />} />
+          <Route path="pf/previsao" element={<Forecast />} />
         </Route>
       </Routes>
     </YearProvider>
