@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useCollection } from "../lib/useCollection";
 import { brl, fmtDate, num } from "../lib/pb";
 import type { ProfitDistribution } from "../lib/types";
-import { DEFAULT_CDI } from "../lib/invest";
+import { useInvestSettings, type InvestSettings } from "../lib/useInvestSettings";
 import { isMonth } from "../lib/year";
 import { type CardInvoice, type CardTransaction } from "../lib/card";
 import {
@@ -54,8 +54,6 @@ const IN = "var(--viz-s1)";
 const OUT = "var(--viz-s2)";
 const OWN = "var(--viz-neutral)";
 const FLOW_MONTHS = 6;
-
-type AccountSettings = { id: string; account_balance?: number; account_balance_at?: string };
 
 // The device's wall clock, comparable with the statement's.
 function now() {
@@ -122,7 +120,7 @@ function BalanceCheck({
   onEdit,
 }: {
   transactions: AccountTransaction[];
-  settings?: AccountSettings;
+  settings?: InvestSettings;
   onEdit: () => void;
 }) {
   const at = settings?.account_balance_at || "";
@@ -284,8 +282,7 @@ export default function BankAccount() {
   const transactions = useCollection<AccountTransaction>("account_transactions_invest", { sort: "date,position" });
   const brokerRecords = useCollection<BrokerTransaction>("broker_transactions_invest", { sort: "date,position" });
   const ruleRecords = useCollection<AccountRule>("account_rules_invest", { sort: "party" });
-  // Singleton without a `created` field, so the default sort would fail.
-  const settings = useCollection<AccountSettings>("settings_invest", { sort: "-updated" });
+  const settings = useInvestSettings();
   const invoices = useCollection<CardInvoice>("card_invoices_invest", { sort: "-month" });
   const purchases = useCollection<CardTransaction>("card_transactions_invest", { sort: "date,merchant" });
   const profits = useCollection<ProfitDistribution>("profit_distributions", { sort: "month" });
@@ -389,14 +386,8 @@ export default function BankAccount() {
     if (rule) await ruleRecords.remove.mutateAsync(rule.id);
   }
 
-  const stored = settings.list.data?.[0];
-
-  async function saveBalance(balance: number | null) {
-    const data = { account_balance: balance ?? 0, account_balance_at: balance === null ? "" : now() };
-    if (stored) await settings.update.mutateAsync({ id: stored.id, data });
-    // The first record of the singleton also carries the CDI the other pages read.
-    else await settings.create.mutateAsync({ ...data, cdi_rate: DEFAULT_CDI });
-  }
+  const saveBalance = (balance: number | null) =>
+    settings.save({ account_balance: balance ?? 0, account_balance_at: balance === null ? "" : now() });
 
   return (
     <div className="viz space-y-6">
@@ -420,7 +411,7 @@ export default function BankAccount() {
       ) : (
         <>
           <GapWarnings transactions={all} />
-          <BalanceCheck transactions={all} settings={stored} onEdit={() => setTyping(true)} />
+          <BalanceCheck transactions={all} settings={settings.record} onEdit={() => setTyping(true)} />
           <StatCards
             items={[
               { label: `Saldo em ${dayMonth(last.date)}`, value: last.balance, icon: "wallet" },
@@ -508,7 +499,7 @@ export default function BankAccount() {
       )}
       {typing && (
         <BalanceModal
-          initial={stored?.account_balance_at ? (stored.account_balance ?? 0) : null}
+          initial={settings.record?.account_balance_at ? (settings.record.account_balance ?? 0) : null}
           onSave={saveBalance}
           onClose={() => setTyping(false)}
         />

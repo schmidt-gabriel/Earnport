@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "test": "node --disable-warning=ExperimentalWarning --experimental-strip-types --import ./tests/resolve.mjs --test --test-reporter=spec \"tests/*.test.ts\""
   },
   "dependencies": {
     "@tanstack/react-query": "^5.62.0",

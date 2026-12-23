@@ -28,8 +28,6 @@ const empty = {
   applied_at: "",
   liquidity: "maturity",
   maturity: "",
-  ipca_rate: "",
-  selic_rate: "",
 };
 
 const indexerOptions: Record<Indexer, string> = {
@@ -51,13 +49,13 @@ const emptyTesouro = { ...empty, kind: "tesouro", indexer: "selic", rate_pct: ""
 // Renda Fixa and Tesouro are the same collection and form, one page each: Tesouro
 // has a single kind, with its own indexers and daily liquidity by default.
 // Purchased fixed-income positions lead with invested principal.
-// The optional IPCA and Selic references remain in the investment modal.
+// The optional IPCA and Selic references can also be edited in the modal.
 export default function Investments({ tesouro = false }: { tesouro?: boolean }) {
   const { list, create, update, remove } = useCollection<Investment>(
     "investments_invest",
     { sort: "name" },
   );
-  const { rates, ipca, selic, saveReference } = useRates();
+  const { rates, saveReference } = useRates();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Investment | null>(null);
   const [form, setForm] = useState<Record<string, string>>(empty);
@@ -75,7 +73,7 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
 
   function openNew() {
     setEditing(null);
-    setForm({ ...(tesouro ? emptyTesouro : empty), ...referenceInputs() });
+    setForm(tesouro ? emptyTesouro : empty);
     setOpen(true);
   }
 
@@ -92,17 +90,14 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
       applied_at: toDateInput(inv.applied_at),
       liquidity: inv.liquidity ?? "maturity",
       maturity: toDateInput(inv.maturity),
-      ...referenceInputs(),
     });
     setOpen(true);
   }
 
-  function referenceInputs() {
-    return {
-      ipca_rate: ipca === null ? "" : String(ipca),
-      selic_rate: selic === null ? "" : String(selic),
-    };
-  }
+  // `ipca_rate` and `selic_rate` only enter the form once typed, so one left
+  // alone shows what is stored and is not saved back.
+  const referenceInput = (indexer: "ipca" | "selic") =>
+    form[`${indexer}_rate`] ?? (rates[indexer] === null ? "" : String(rates[indexer]));
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -123,11 +118,9 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
     };
     if (editing) await update.mutateAsync({ id: editing.id, data });
     else await create.mutateAsync(data);
-    if (form.indexer === "ipca") {
-      await saveReference("ipca", form.ipca_rate === "" ? null : Number(form.ipca_rate));
-    }
-    if (form.indexer === "selic") {
-      await saveReference("selic", form.selic_rate === "" ? null : Number(form.selic_rate));
+    if (form.indexer === "ipca" || form.indexer === "selic") {
+      const typed = form[`${form.indexer}_rate`];
+      if (typed !== undefined) await saveReference(form.indexer, typed === "" ? null : Number(typed));
     }
     setOpen(false);
   }
@@ -248,7 +241,7 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
                   step="0.01"
                   min={0}
                   placeholder="Informar"
-                  value={form.ipca_rate}
+                  value={referenceInput("ipca")}
                   onChange={(e) => setForm({ ...form, ipca_rate: e.target.value })}
                 />
               </Field>
@@ -260,7 +253,7 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
                   step="0.01"
                   min={0}
                   placeholder="Informar"
-                  value={form.selic_rate}
+                  value={referenceInput("selic")}
                   onChange={(e) => setForm({ ...form, selic_rate: e.target.value })}
                 />
               </Field>

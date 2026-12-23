@@ -71,7 +71,7 @@ Existing local installs: before starting the renamed Compose project, run
 ```bash
 make backend      # :8090  (creates pb_data/ on first run)
 make frontend     # :5173  (installs deps, then Vite dev)
-make test         # tax engine tests
+make test         # backend and frontend tests
 ```
 
 Create the login with `make admin EMAIL=.. PASS=..`, or export
@@ -89,7 +89,9 @@ The old `FABE_MASTER_*` variables remain accepted during migration.
   para onde foi o dinheiro e o que não bate com a conta ou com os ativos
   cadastrados.
 - **Renda Fixa** (`/pf`): CDB e LCI/LCA com taxa CDI, IPCA + taxa ou prefixada.
-  O valor aplicado aparece em destaque. A estimativa de IPCA é informada no modal do investimento.
+  O valor aplicado aparece em destaque. CDI,
+  IPCA e Selic ficam em Config → Taxas; as estimativas de IPCA e Selic também podem ser
+  informadas no modal do investimento.
 - **Tesouro Direto** (`/pf/tesouro`): títulos do Tesouro Direto (Selic, IPCA + taxa ou
   prefixado), separados da renda fixa.
 - **Fundos Imobiliários** (`/pf/fiis`): informe manualmente ticker, cotas, preço médio,
@@ -112,7 +114,7 @@ The old `FABE_MASTER_*` variables remain accepted during migration.
   ano, ou nos meses que houver. Cada categoria ou nome pode ser trocado entre
   "Repete" e "Avulso". Meses sem extrato, ou importados antes do fim, ficam fora da
   média e aparecem em Geral; informe o fechamento e o vencimento da fatura em
-  Config → Notificações para valer também para o cartão.
+  Config → Cartão para valer também para o cartão.
 
 Uma possível evolução futura é atualizar cotações e importar proventos
 automaticamente. A versão atual usa somente os valores informados pelo usuário.

@@ -47,14 +47,15 @@ frontend/
   src/lib/                      # pb (client + formatters), numberFormat (separator
                                 # preference), money (MoneyInput helpers), useCollection,
                                 # types, theme, useSortPref, mode (PJ/PF/Config),
-                                # invest (renda fixa calculator), fiis,
+                                # invest (renda fixa calculator), useInvestSettings, fiis,
                                 # card (invoice CSV, category inference),
                                 # coverage (months not imported in full), forecast
   src/components/               # ui primitives, Layout,
                                 # OverviewSections (year strip + month cards of
                                 # the landing page), CompanyHeader (period of
                                 # the CNPJ pages), charts (SVG chart kit),
-                                # invest (PF: rate inputs + position card)
+                                # invest (PF: reference rates + position card)
+  tests/                        # of the pure modules in src/lib, one file per module
 docker-compose.yml, Makefile      # data backup lives OUTSIDE the repo (see below)
 ```
 
@@ -64,8 +65,24 @@ docker-compose.yml, Makefile      # data backup lives OUTSIDE the repo (see belo
 make up          # docker: backend :8090 + frontend :5173
 make backend     # local: go run . serve --http=127.0.0.1:8090
 make frontend    # local: vite dev :5173
-make test        # backend tests (tax, fx)
+make test        # backend and frontend tests
 ```
+
+### Tests
+
+Without Go or Node on the machine, from the repo root:
+
+```bash
+docker run --rm -v "$PWD/backend:/src:ro" -w /src golang:1.26-alpine sh -c "go vet ./... && go test ./..."
+docker run --rm -v "$PWD/frontend:/app:ro" -w /app -e TZ=America/Sao_Paulo node:22-alpine npm test
+```
+
+The frontend tests use node's own runner and need no `npm install`; `tests/resolve.mjs` finds the
+imports without extension. They cover the pure modules only: no React, no browser. **A rule changed in
+`src/lib/` comes with a case in `frontend/tests/`**, always with invented data (the repo is public) and
+no dependence on today's date or the time zone. `tsc` does not check them, as that would need
+`@types/node`. `.github/workflows/test.yml` runs everything on each PR and on main, the frontend in UTC
+and in São Paulo time; `docker-publish.yml` does not wait for it.
 
 Login (single account): on a fresh DB, PocketBase prints a `pbinstall` link on
 startup (replace `0.0.0.0` with `localhost`) to create the first **superuser**.
@@ -133,7 +150,7 @@ cdi|ipca|fixed|selic, rate_pct, amount, current_value, applied_at, liquidity
 daily|maturity|market, maturity; `selic` only pairs with `tesouro`, `cdi` never does;
 `current_value` is optional and typed by hand, stored as 0 when empty, and 0 means
 "not set", added by `migrations/1752030000_invest_current_value.go`),
-`settings_invest` (singleton: cdi_rate, optional ipca_rate and selic_rate estimates
+`settings_invest` (singleton: cdi_rate (0 = not informed), optional ipca_rate and selic_rate estimates
 each with its `*_set` flag, cash_balance (no longer used), account_balance with
 account_balance_at (empty date = not set), card_closing_day and card_due_day (1 to 31, 0 = not
 set), notification_webhook_url),
@@ -235,11 +252,16 @@ bought. Each record carries `amount` (valor aplicado), `applied_at` and
 `broker` ("XP"). The card leads with the **invested principal** and shows the
 application date, the typed-in "Valor atual" (only when set) and contracted rate below it. The maturity value is labeled as
 an estimate, with the applicable IR bracket. The portfolio subtitle shows the total invested principal. Every input field
-of a title lives inside its modal; only the optional **estimated IPCA** and
-**estimated Selic** references are editable there, each when its indexer is selected.
-The CDI reference remains in `settings_invest` for existing projections but has no
-modal input. An IPCA or Selic position has no estimated value until the user
-provides that estimate.
+of a title lives inside its modal; the optional **estimated IPCA** and
+**estimated Selic** references are editable there too, each when its indexer is selected.
+An IPCA or Selic position has no estimated value until the user provides that estimate.
+
+**Config → Taxas** edits the three reference rates (CDI, IPCA and Selic, % a year). IPCA and
+Selic empty means not informed and a typed 0 is a real 0%; CDI empty or 0 means not informed
+and the estimates fall back to `DEFAULT_CDI`, only in `ratesOf` (`lib/invest.ts`). The
+`settings_invest` singleton is shared by Taxas, Cartão, Notificações, the balance in Conta and
+the investment modal: all save through `useInvestSettings` (`lib/useInvestSettings.ts`), each
+only its own fields, and the first save creates the record.
 
 **Tesouro Direto** (`/pf/tesouro`) is a page of its own for the third `kind` (`tesouro`), split
 from Renda Fixa by `isTesouro`. Same collection, card and form (`Investments.tsx` with the
@@ -385,7 +407,7 @@ missing or imported halfway: statement and invoices on Geral only, the company's
 Conta. A past month is complete when something later is stored or when its rows were imported
 (`created`: every import recreates them) after it ended. The PF bank only exports 90 days, so the
 line says until when it can be downloaded. An invoice is expected once its closing day has passed
-(Config → Notificações, never guessed) and partial when imported up to that day; without both days
+(Config → Cartão, never guessed) and partial when imported up to that day; without both days
 only a missing invoice is told. The same periods tell the forecast what is complete: never the
 current month, an open invoice or a first month that starts after day 1. `created` is UTC and is
 compared as a local day; transaction dates already are the bank's local time.
@@ -576,6 +598,6 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   the value (`parsePastedMoney`: "250" -> 250, "1,234.5" -> 1234.5; a lone separator
   followed by exactly 3 digits is a thousands one, "1.099" -> 1099). Backspace/Delete
   next to a separator removes the neighbouring digit. The placeholder defaults to the
-  formatted zero. Rates, quantities and days stay native
-  `type="number"` inputs.
+  formatted zero. Config → Taxas uses it for its rates too; the other rates, quantities and
+  days stay native `type="number"` inputs.
 - No em dashes in written output.
