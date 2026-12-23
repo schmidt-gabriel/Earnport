@@ -54,6 +54,7 @@ frontend/
                                 # OverviewSections (year strip + month cards of
                                 # the landing page), charts (SVG chart kit),
                                 # invest (PF: reference rates + position card)
+  tests/                        # of the pure modules in src/lib, one file per module
 docker-compose.yml, Makefile      # data backup lives OUTSIDE the repo (see below)
 ```
 
@@ -63,8 +64,24 @@ docker-compose.yml, Makefile      # data backup lives OUTSIDE the repo (see belo
 make up          # docker: backend :8090 + frontend :5173
 make backend     # local: go run . serve --http=127.0.0.1:8090
 make frontend    # local: vite dev :5173
-make test        # backend tests (tax, fx)
+make test        # backend and frontend tests
 ```
+
+### Tests
+
+Without Go or Node on the machine, from the repo root:
+
+```bash
+docker run --rm -v "$PWD/backend:/src:ro" -w /src golang:1.26-alpine sh -c "go vet ./... && go test ./..."
+docker run --rm -v "$PWD/frontend:/app:ro" -w /app -e TZ=America/Sao_Paulo node:22-alpine npm test
+```
+
+The frontend tests use node's own runner and need no `npm install`; `tests/resolve.mjs` finds the
+imports without extension. They cover the pure modules only: no React, no browser. **A rule changed in
+`src/lib/` comes with a case in `frontend/tests/`**, always with invented data (the repo is public) and
+no dependence on today's date or the time zone. `tsc` does not check them, as that would need
+`@types/node`. `.github/workflows/test.yml` runs everything on each PR and on main, the frontend in UTC
+and in São Paulo time; `docker-publish.yml` does not wait for it.
 
 Login (single account): on a fresh DB, PocketBase prints a `pbinstall` link on
 startup (replace `0.0.0.0` with `localhost`) to create the first **superuser**.

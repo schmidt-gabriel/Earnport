@@ -21,8 +21,11 @@ const pad = (n: number) => String(n).padStart(2, "0");
 export const localDay = (moment: Date) =>
   `${moment.getFullYear()}-${pad(moment.getMonth() + 1)}-${pad(moment.getDate())}`;
 
+// The same for a stored `created` ("2026-06-01 01:00:00.000Z").
+export const createdDay = (created: string) => localDay(new Date(created.replace(" ", "T")));
+
 const importedOn = (rows: { created: string }[]) =>
-  localDay(new Date(rows.reduce((last, r) => (r.created > last ? r.created : last), "").replace(" ", "T")));
+  createdDay(rows.reduce((last, r) => (r.created > last ? r.created : last), ""));
 
 const monthsBetween = (first: string, last: string) => {
   const months: string[] = [];
