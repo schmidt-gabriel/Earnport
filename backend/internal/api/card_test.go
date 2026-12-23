@@ -1,6 +1,9 @@
 package api
 
 import (
+	"encoding/json"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
@@ -56,5 +59,61 @@ func TestReplaceCardInvoice(t *testing.T) {
 	}
 	if got := countRecords(t, app, "card_invoices_invest"); got != 2 {
 		t.Errorf("invoices = %d, want 2", got)
+	}
+}
+
+// The mark is set by hand, so neither importing the month again nor going
+// through a backup may lose it.
+func TestInvoiceKeepsPaidElsewhere(t *testing.T) {
+	app := newTestApp(t)
+	in := cardImport{"2027-01", []cardTransaction{{Date: "2026-12-01 12:00:00.000Z", Merchant: "A", Amount: 10}}}
+	id, err := replaceCardInvoice(app, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	find := func() *core.Record {
+		t.Helper()
+		r, err := app.FindRecordById("card_invoices_invest", id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	invoice := find()
+	if invoice.GetBool("paid_elsewhere") {
+		t.Error("a new invoice should not be marked")
+	}
+	invoice.Set("paid_elsewhere", true)
+	if err := app.Save(invoice); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := replaceCardInvoice(app, in); err != nil {
+		t.Fatal(err)
+	}
+	if !find().GetBool("paid_elsewhere") {
+		t.Error("mark lost when importing the month again")
+	}
+
+	dump, err := json.Marshal(map[string]any{"card_invoices_invest": []*core.Record{find()}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	re := new(core.RequestEvent)
+	re.Request = httptest.NewRequest("POST", "/api/import/backup?mode=overwrite", strings.NewReader(string(dump)))
+	re.Response = httptest.NewRecorder()
+	if err := importBackup(app, re); err != nil {
+		t.Fatal(err)
+	}
+	if !find().GetBool("paid_elsewhere") {
+		t.Error("mark lost in the backup")
+	}
+
+	csv, err := collectionToCSV(app, "card_invoices_invest")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(csv), "paid_elsewhere") || !strings.Contains(string(csv), "true") {
+		t.Errorf("mark missing from the CSV: %s", csv)
 	}
 }

@@ -147,8 +147,31 @@ function BalanceCheck({
   );
 }
 
-function CardBills({ bills, unmatched }: { bills: BillMatch[]; unmatched: AccountTransaction[] }) {
+function CardBills({
+  bills,
+  unmatched,
+  onMark,
+}: {
+  bills: BillMatch[];
+  unmatched: AccountTransaction[];
+  onMark: (month: string, elsewhere: boolean) => Promise<unknown>;
+}) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
   const row = "flex items-center justify-between gap-4 py-2";
+
+  async function mark(bill: BillMatch) {
+    setSaving(true);
+    setError("");
+    try {
+      await onMark(bill.month, !bill.elsewhere);
+    } catch {
+      setError("Não foi possível salvar.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <Card className="p-4">
       <h2 className="text-sm font-semibold text-neutral-700 dark:text-neutral-300">Faturas do cartão</h2>
@@ -158,14 +181,26 @@ function CardBills({ bills, unmatched }: { bills: BillMatch[]; unmatched: Accoun
       )}
       <ul className="mt-2 divide-y divide-neutral-100 dark:divide-neutral-800">
         {bills.map((b) => {
+          const action = b.elsewhere ? "Desfazer" : "Paga de outra forma";
           return (
             <li key={b.month} className={row}>
               <div>
                 <p className="text-sm">{monthLabel(b.month)}</p>
                 <p className="text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
-                  {b.paidAt ? `Paga em ${fmtDate(b.paidAt)}` : "Sem pagamento no extrato"}
+                  {b.paidAt ? `Paga em ${fmtDate(b.paidAt)}` : b.elsewhere ? "Outra forma" : "Sem pagamento no extrato"}
                 </p>
               </div>
+              {!b.paidAt && (
+                <Button
+                  variant="ghost"
+                  className="ml-auto"
+                  disabled={saving}
+                  aria-label={`${monthLabel(b.month)}: ${action}`}
+                  onClick={() => mark(b)}
+                >
+                  {action}
+                </Button>
+              )}
               <div className="text-right tabular-nums">
                 <p className="text-sm font-medium">{brl(b.total)}</p>
                 {b.paidAt && !same(b.paid, b.total) && (
@@ -185,6 +220,7 @@ function CardBills({ bills, unmatched }: { bills: BillMatch[]; unmatched: Accoun
           </li>
         ))}
       </ul>
+      {error && <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p>}
     </Card>
   );
 }
@@ -252,7 +288,7 @@ export default function BankAccount() {
   const invoices = useCollection<CardInvoice>("card_invoices_invest", { sort: "-month" });
   const purchases = useCollection<CardTransaction>("card_transactions_invest", { sort: "date,merchant" });
   const profits = useCollection<ProfitDistribution>("profit_distributions", { sort: "month" });
-  const [view, setView] = useState<PeriodView>("month");
+  const [view, setView] = useState<PeriodView>("year");
   const [pickedMonth, setPickedMonth] = useState("");
   const [pickedYear, setPickedYear] = useState("");
   const [importing, setImporting] = useState(false);
@@ -280,7 +316,6 @@ export default function BankAccount() {
   const month = months.includes(pickedMonth) ? pickedMonth : (months.at(-1) ?? "");
   const year = years.includes(pickedYear) ? pickedYear : (years.at(-1) ?? "");
   const period = view === "month" ? month : year;
-  const isLatest = period === (view === "month" ? months : years).at(-1);
 
   const current = all.filter((t) => t.date.startsWith(period));
   const last = current.at(-1);
@@ -302,9 +337,20 @@ export default function BankAccount() {
     all,
     (invoices.list.data ?? []).map((i) => ({
       month: i.month,
+      elsewhere: i.paid_elsewhere,
       total: (purchases.list.data ?? []).filter((p) => p.invoice === i.id).reduce((s, p) => s + p.amount, 0),
     })),
   );
+
+  // With no payment to date it, a bill waits in the latest period; one paid
+  // elsewhere goes back to its own month once that is past.
+  const latest = months.at(-1) ?? "";
+  const billDate = (b: BillMatch) => b.paidAt || (b.elsewhere && b.month < latest ? b.month : latest);
+
+  async function markBill(billMonth: string, elsewhere: boolean) {
+    const invoice = invoices.list.data?.find((i) => i.month === billMonth);
+    if (invoice) await invoices.update.mutateAsync({ id: invoice.id, data: { paid_elsewhere: elsewhere } });
+  }
 
   const profitMatches = matchProfits(
     all,
@@ -356,6 +402,7 @@ export default function BankAccount() {
   return (
     <div className="viz space-y-6">
       <PeriodHeader
+        yearFirst
         title="Conta"
         subtitle="Extrato importado"
         monthLabel="Mês"
@@ -430,8 +477,9 @@ export default function BankAccount() {
             <div className="space-y-4">
               <Profits items={profitMatches.filter((i) => i.date.startsWith(period))} />
               <CardBills
-                bills={bills.filter((b) => (b.paidAt ? b.paidAt.startsWith(period) : isLatest))}
+                bills={bills.filter((b) => billDate(b).startsWith(period))}
                 unmatched={unmatched.filter((t) => t.date.startsWith(period))}
+                onMark={markBill}
               />
             </div>
             <InvestmentTransfers
