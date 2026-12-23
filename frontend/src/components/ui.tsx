@@ -37,6 +37,16 @@ export function Button({
   );
 }
 
+// Outcome of a form's last action, beside its buttons.
+export function SaveStatus({ status }: { status: { ok: boolean; text: string } | null }) {
+  if (!status) return null;
+  return (
+    <span className={`text-sm ${status.ok ? "text-emerald-700 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}>
+      {status.text}
+    </span>
+  );
+}
+
 const fieldClass =
   "w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 placeholder-neutral-400 outline-none focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:placeholder-neutral-500 dark:focus:border-neutral-400 dark:focus:ring-neutral-400";
 
@@ -67,7 +77,12 @@ export function MoneyInput({
   // The mousedown that focused the field, so its mouseup can select all.
   const focusingClick = useRef(false);
   const display = formatMoneyInput(toMoneyValue(value));
+  const placed = useRef(display);
   useLayoutEffect(() => {
+    // Only a reformat moves the caret: on mount it would undo the selection
+    // that `autoFocus` has just made.
+    if (placed.current === display) return;
+    placed.current = display;
     const el = ref.current;
     if (!el || document.activeElement !== el) return;
     const pos =
