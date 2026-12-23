@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 
-// Global year + month filters, selected in the sidebar and applied across
-// pages (Visão geral, Remessas, Notas Fiscais, Despesas).
+// Period of the CNPJ pages, picked in their header (components/CompanyHeader)
+// and shared by all of them, so it survives moving between pages.
 
 const FIRST_YEAR = 2023; // first year with data
 
@@ -10,19 +10,26 @@ export const MONTHS = [
   "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
 ];
 
+const ymOf = (year: number, index: number) => `${year}-${String(index + 1).padStart(2, "0")}`;
+
+export const currentMonth = () => ymOf(new Date().getFullYear(), new Date().getMonth());
+
+// Oldest first, up to the current year.
 export function yearOptions(): number[] {
-  const current = new Date().getFullYear();
   const years: number[] = [];
-  for (let y = current; y >= FIRST_YEAR; y--) years.push(y);
+  for (let y = FIRST_YEAR; y <= new Date().getFullYear(); y++) years.push(y);
   return years;
 }
 
-// Month filter, "01".."12". Defaults to the current month in the current year
-// and to December in past years.
-const defaultMonth = (year: number) =>
-  year === new Date().getFullYear()
-    ? String(new Date().getMonth() + 1).padStart(2, "0")
-    : "12";
+// "YYYY-MM", oldest first, up to the current month.
+export const monthOptions = () =>
+  yearOptions()
+    .flatMap((y) => MONTHS.map((_, i) => ymOf(y, i)))
+    .filter((m) => m <= currentMonth());
+
+// The current month in the current year and December in past years.
+export const defaultMonth = (year: number) =>
+  year === new Date().getFullYear() ? currentMonth() : ymOf(year, 11);
 
 const initialYear = () => {
   const saved = Number(localStorage.getItem("app_year"));
@@ -30,34 +37,36 @@ const initialYear = () => {
   return saved >= FIRST_YEAR && saved <= current ? saved : current;
 };
 
+// A period is a whole year ("2026") or one month of it ("2026-03"), which is
+// what the dates in it start with.
+export const isMonth = (period: string) => period.length > 4;
+
 const YearContext = createContext<{
-  year: number;
-  setYear: (y: number) => void;
-  month: string;
-  setMonth: (m: string) => void;
+  period: string;
+  setPeriod: (p: string) => void;
 }>({
-  year: new Date().getFullYear(),
-  setYear: () => {},
-  month: "01",
-  setMonth: () => {},
+  period: String(new Date().getFullYear()),
+  setPeriod: () => {},
 });
 
 export function YearProvider({ children }: { children: ReactNode }) {
-  const [year, setYearState] = useState(initialYear);
-  const [month, setMonth] = useState(() => defaultMonth(initialYear()));
-  const setYear = (y: number) => {
-    localStorage.setItem("app_year", String(y));
-    setYearState(y);
-    // Switching year resets the month (this month, or December in past years).
-    setMonth(defaultMonth(y));
+  const [period, setPeriodState] = useState(() => String(initialYear()));
+  const setPeriod = (p: string) => {
+    // A reload keeps the year, not the month.
+    localStorage.setItem("app_year", p.slice(0, 4));
+    setPeriodState(p);
   };
-  return (
-    <YearContext.Provider value={{ year, setYear, month, setMonth }}>
-      {children}
-    </YearContext.Provider>
-  );
+  return <YearContext.Provider value={{ period, setPeriod }}>{children}</YearContext.Provider>;
 }
 
 export function useYear() {
-  return useContext(YearContext);
+  const { period, setPeriod } = useContext(YearContext);
+  const year = period.slice(0, 4);
+  return {
+    period,
+    setPeriod,
+    year: Number(year),
+    // "2026" or "Janeiro de 2026"
+    periodName: isMonth(period) ? `${MONTHS[Number(period.slice(5)) - 1]} de ${year}` : year,
+  };
 }

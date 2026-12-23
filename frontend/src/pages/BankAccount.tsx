@@ -4,6 +4,7 @@ import { useCollection } from "../lib/useCollection";
 import { brl, fmtDate, num } from "../lib/pb";
 import type { ProfitDistribution } from "../lib/types";
 import { DEFAULT_CDI } from "../lib/invest";
+import { isMonth } from "../lib/year";
 import { type CardInvoice, type CardTransaction } from "../lib/card";
 import {
   INVESTMENTS,
@@ -36,7 +37,7 @@ import {
   StatCards,
   TopSpending,
   monthLabel,
-  type PeriodView,
+  periodOf,
 } from "../components/spending";
 import {
   Figure,
@@ -288,9 +289,7 @@ export default function BankAccount() {
   const invoices = useCollection<CardInvoice>("card_invoices_invest", { sort: "-month" });
   const purchases = useCollection<CardTransaction>("card_transactions_invest", { sort: "date,merchant" });
   const profits = useCollection<ProfitDistribution>("profit_distributions", { sort: "month" });
-  const [view, setView] = useState<PeriodView>("year");
-  const [pickedMonth, setPickedMonth] = useState("");
-  const [pickedYear, setPickedYear] = useState("");
+  const [picked, setPicked] = useState("");
   const [importing, setImporting] = useState(false);
   const [typing, setTyping] = useState(false);
   const [editing, setEditing] = useState<AccountTransaction | null>(null);
@@ -313,9 +312,7 @@ export default function BankAccount() {
   const rules = accountRuleMap(all, allRules, distributions);
   const months = [...new Set(all.map((t) => t.date.slice(0, 7)))];
   const years = [...new Set(months.map((m) => m.slice(0, 4)))];
-  const month = months.includes(pickedMonth) ? pickedMonth : (months.at(-1) ?? "");
-  const year = years.includes(pickedYear) ? pickedYear : (years.at(-1) ?? "");
-  const period = view === "month" ? month : year;
+  const period = periodOf(picked, months);
 
   const current = all.filter((t) => t.date.startsWith(period));
   const last = current.at(-1);
@@ -323,13 +320,15 @@ export default function BankAccount() {
   const broker = brokerRecords.list.data ?? [];
 
   const flowMonths =
-    view === "year" ? months.filter((m) => m.startsWith(year)) : months.slice(0, months.indexOf(month) + 1).slice(-FLOW_MONTHS);
+    isMonth(period)
+      ? months.slice(0, months.indexOf(period) + 1).slice(-FLOW_MONTHS)
+      : months.filter((m) => m.startsWith(period));
   const flows = flowMonths.map((m) => {
     const s = accountSummary(all.filter((t) => t.date.startsWith(m)), rules);
     return { label: monthLabel(m), values: [s.income, s.spending] };
   });
-  const balances = closingBalances(current, view === "month" ? 10 : 7).map((b) => ({
-    label: view === "month" ? dayMonth(b.period) : monthLabel(b.period),
+  const balances = closingBalances(current, isMonth(period) ? 10 : 7).map((b) => ({
+    label: isMonth(period) ? dayMonth(b.period) : monthLabel(b.period),
     values: [b.balance],
   }));
 
@@ -402,18 +401,12 @@ export default function BankAccount() {
   return (
     <div className="viz space-y-6">
       <PeriodHeader
-        yearFirst
         title="Conta"
         subtitle="Extrato importado"
-        monthLabel="Mês"
-        months={months}
         years={years}
-        view={view}
-        month={month}
-        year={year}
-        onView={setView}
-        onMonth={setPickedMonth}
-        onYear={setPickedYear}
+        months={months}
+        period={period}
+        onPeriod={setPicked}
       >
         <Button className="whitespace-nowrap" disabled={!ready} onClick={() => setImporting(true)}>
           Importar extrato
@@ -452,7 +445,7 @@ export default function BankAccount() {
             />
             <LineChart
               title="Saldo"
-              subtitle={view === "month" ? "No fim do dia" : "No fim do mês"}
+              subtitle={isMonth(period) ? "No fim do dia" : "No fim do mês"}
               data={balances}
               color={IN}
               label="Saldo"
@@ -508,8 +501,7 @@ export default function BankAccount() {
           stored={all}
           onClose={() => setImporting(false)}
           onImported={(m) => {
-            setPickedMonth(m);
-            setView("month");
+            setPicked(m);
             setImporting(false);
           }}
         />

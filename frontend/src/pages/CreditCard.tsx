@@ -32,7 +32,7 @@ import {
   StatCards,
   TopSpending,
   monthLabel,
-  type PeriodView,
+  periodOf,
 } from "../components/spending";
 import { Button, Card, Field, Input, Modal } from "../components/ui";
 
@@ -293,9 +293,7 @@ export default function CreditCard() {
   const invoices = useCollection<CardInvoice>("card_invoices_invest", { sort: "-month" });
   const transactions = useCollection<CardTransaction>("card_transactions_invest", { sort: "date,merchant" });
   const ruleRecords = useCollection<CardRule>("card_rules_invest", { sort: "merchant" });
-  const [month, setMonth] = useState("");
-  const [view, setView] = useState<PeriodView>("month");
-  const [pickedYear, setPickedYear] = useState("");
+  const [picked, setPicked] = useState("");
   const [importing, setImporting] = useState(false);
   const [editing, setEditing] = useState<CardTransaction | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -315,8 +313,10 @@ export default function CreditCard() {
   const allTransactions = transactions.list.data ?? [];
   const allRules = ruleRecords.list.data ?? [];
   const rules = new Map(allRules.map((r) => [r.merchant, r.category]));
-  // The latest invoice until another one is picked.
-  const invoice = allInvoices.find((i) => i.month === month) ?? allInvoices[0];
+  const months = allInvoices.map((i) => i.month).reverse();
+  // The latest invoice until another period is picked.
+  const period = periodOf(picked || (months.at(-1) ?? ""), months);
+  const invoice = allInvoices.find((i) => i.month === period); // none in a whole year
   const current = allTransactions.filter((t) => t.invoice === invoice?.id);
   const summary = invoiceSummary(current, rules);
   const forecast = invoice ? installmentForecast(invoice.month, current) : [];
@@ -324,10 +324,6 @@ export default function CreditCard() {
     month: i.month,
     transactions: allTransactions.filter((t) => t.invoice === i.id),
   }));
-  // The current year until another one is picked, or the latest with invoices.
-  const years = [...new Set(allInvoices.map((i) => i.month.slice(0, 4)))];
-  const thisYear = String(new Date().getFullYear());
-  const year = [pickedYear, thisYear].find((y) => years.includes(y)) ?? years[0];
 
   const categories = categoryOptions([WATER, POWER, BILLS, ...[...allRules, ...allTransactions].map((r) => r.category)]);
 
@@ -364,27 +360,22 @@ export default function CreditCard() {
       <PeriodHeader
         title="Cartão"
         subtitle="Faturas importadas do CSV"
-        monthLabel="Fatura"
-        months={allInvoices.map((i) => i.month).reverse()}
-        years={[...years].reverse()}
-        view={view}
-        month={invoice?.month ?? ""}
-        year={year ?? ""}
-        onView={setView}
-        onMonth={setMonth}
-        onYear={setPickedYear}
+        years={[...new Set(months.map((m) => m.slice(0, 4)))]}
+        months={months}
+        period={period}
+        onPeriod={setPicked}
       >
         <Button className="whitespace-nowrap" disabled={!ready} onClick={() => setImporting(true)}>
           Importar CSV
         </Button>
       </PeriodHeader>
 
-      {!ready || !invoice ? (
+      {!ready || !months.length ? (
         <Card className="p-10 text-center text-sm text-neutral-500 dark:text-neutral-400">
           {failed ? "Não foi possível carregar as faturas." : ready ? "Nenhuma fatura importada." : "Carregando..."}
         </Card>
-      ) : view === "year" ? (
-        <YearView year={year} invoices={monthInvoices} rules={rules} onEdit={edit} />
+      ) : !invoice ? (
+        <YearView year={period} invoices={monthInvoices} rules={rules} onEdit={edit} />
       ) : (
         <>
           <StatCards
@@ -421,8 +412,7 @@ export default function CreditCard() {
           transactions={allTransactions}
           onClose={() => setImporting(false)}
           onImported={(m) => {
-            setMonth(m);
-            setView("month");
+            setPicked(m);
             setImporting(false);
           }}
         />

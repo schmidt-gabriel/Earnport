@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useCollection, usePlatforms } from "../lib/useCollection";
-import { MONTHS, useYear } from "../lib/year";
+import { useYear } from "../lib/year";
 import type { Client, Remittance } from "../lib/types";
 import { usd, fmtDate, toDateInput, fromDateInput } from "../lib/pb";
+import CompanyHeader from "../components/CompanyHeader";
 import { Button, Card, Field, Input, Modal, MoneyInput, Select } from "../components/ui";
 
 const empty = { client: "", platform: "", amount_usd: "", pay_day: "", notes: "" };
@@ -91,19 +92,15 @@ export default function Remittances() {
     setOpen(false);
   }
 
-  // Year + month come from the sidebar selectors.
-  const { year, month } = useYear();
-  const rows = (list.data ?? []).filter(
-    (r) => r.pay_day.slice(0, 4) === String(year) && r.pay_day.slice(5, 7) === month,
-  );
+  const { period, periodName } = useYear();
+  const rows = (list.data ?? []).filter((r) => r.pay_day.startsWith(period));
   const total = rows.reduce((s, r) => s + r.amount_usd, 0);
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Remessas · {year}</h1>
+      <CompanyHeader title="Remessas">
         <Button onClick={openNew}>+ Adicionar</Button>
-      </div>
+      </CompanyHeader>
 
       <Card className="overflow-hidden">
         <table className="w-full text-sm">
@@ -136,7 +133,7 @@ export default function Remittances() {
             {rows.length === 0 && (
               <tr>
                 <td colSpan={5} className="px-4 py-8 text-center text-neutral-400 dark:text-neutral-500">
-                  Nenhuma remessa registrada em {MONTHS[Number(month) - 1]} de {year}.
+                  Nenhuma remessa registrada em {periodName}.
                 </td>
               </tr>
             )}

@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { ColumnChart } from "../components/charts";
 import NewCompanyRecord from "../components/NewCompanyRecord";
 import StatementAlerts from "../components/StatementAlerts";
+import CompanyHeader from "../components/CompanyHeader";
 import { StatCards } from "../components/spending";
 import { Figure, ImportModal, WARN } from "../components/statements";
 import { Button, Card, Field, Modal, Select } from "../components/ui";
@@ -30,7 +31,7 @@ import {
 import { localDay, statementAlerts, statementPeriods } from "../lib/coverage";
 import type { Expense, ImportRecord, ProfitDistribution, TaxPeriod } from "../lib/types";
 import { useCollection, usePlatforms } from "../lib/useCollection";
-import { MONTHS, useYear } from "../lib/year";
+import { MONTHS, isMonth, useYear } from "../lib/year";
 
 const IN = "var(--viz-s1)";
 const OUT = "var(--viz-s2)";
@@ -318,7 +319,7 @@ function LinkModal({
 // Lucros and Impostos. It only changes those records when asked to correct an amount.
 export default function CompanyAccount() {
   const queryClient = useQueryClient();
-  const { year, setYear, month, setMonth } = useYear();
+  const { year, period, setPeriod } = useYear();
   const transactions = useCollection<CompanyTransaction>("account_transactions", { sort: "date,position" });
   const rules = useCollection<CompanyRule>("account_rules", { sort: "party" });
   const imports = useCollection<ImportRecord>("imports", { sort: "convert_day" });
@@ -356,7 +357,7 @@ export default function CompanyAccount() {
     new Map((rules.list.data ?? []).map((r) => [r.party, r.mark])),
   );
   const inYear = (date: string) => date.startsWith(String(year));
-  const current = matches.filter((m) => m.transaction.date.startsWith(`${year}-${month}`));
+  const current = matches.filter((m) => m.transaction.date.startsWith(period));
   const pending = matches.filter((m) => inYear(m.transaction.date) && noteOf(m));
   const absent = missing.filter((r) => inYear(r.date));
   const sum = (list: CompanyMatch[], side: 1 | -1) =>
@@ -424,15 +425,11 @@ export default function CompanyAccount() {
 
   return (
     <div className="viz space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">Conta</h1>
-          <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
-            {MONTHS[Number(month) - 1]} de {year}
-          </p>
-        </div>
-        <Button disabled={!ready} onClick={() => setImporting(true)}>Importar extrato</Button>
-      </div>
+      <CompanyHeader title="Conta" subtitle="Extrato importado">
+        <Button className="whitespace-nowrap" disabled={!ready} onClick={() => setImporting(true)}>
+          Importar extrato
+        </Button>
+      </CompanyHeader>
 
       {!ready || !all.length ? (
         <Card className="p-10 text-center text-sm text-neutral-500 dark:text-neutral-400">
@@ -445,7 +442,7 @@ export default function CompanyAccount() {
             items={[
               { label: "Entradas", value: income, icon: "arrowIn" },
               { label: "Saídas", value: spending, icon: "arrowOut" },
-              { label: "Resultado do mês", value: income - spending, icon: "wallet" },
+              { label: isMonth(period) ? "Resultado do mês" : "Resultado do ano", value: income - spending, icon: "wallet" },
               {
                 label: "Sem registro",
                 value: current.reduce((s, m) => s + (noteOf(m) === UNREGISTERED ? Math.abs(m.transaction.amount) : 0), 0),
@@ -453,14 +450,6 @@ export default function CompanyAccount() {
               },
             ]}
           />
-          <Card className="p-4">
-            <h2 className="font-semibold">Movimentação</h2>
-            {current.length ? (
-              <Movements matches={current} onPick={(t) => setEditing(t.id)} />
-            ) : (
-              <p className="mt-3 text-sm text-neutral-500 dark:text-neutral-400">Nada neste mês.</p>
-            )}
-          </Card>
           {personal > 0 && (
             <Card className="p-4">
               <h2 className="font-semibold">Distribuição de lucros em {year}</h2>
@@ -511,6 +500,17 @@ export default function CompanyAccount() {
             format={brl}
             tick={(v) => num(v)}
           />
+          {/* Last: a whole year of rows would push the checks out of sight. */}
+          <Card className="p-4">
+            <h2 className="font-semibold">Movimentação</h2>
+            {current.length ? (
+              <Movements matches={current} onPick={(t) => setEditing(t.id)} />
+            ) : (
+              <p className="mt-3 text-sm text-neutral-500 dark:text-neutral-400">
+                {isMonth(period) ? "Nada neste mês." : "Nada neste ano."}
+              </p>
+            )}
+          </Card>
         </>
       )}
 
@@ -520,8 +520,7 @@ export default function CompanyAccount() {
           stored={all}
           onClose={() => setImporting(false)}
           onImported={(m) => {
-            setYear(Number(m.slice(0, 4)));
-            setMonth(m.slice(5, 7));
+            setPeriod(m);
             setImporting(false);
           }}
         />

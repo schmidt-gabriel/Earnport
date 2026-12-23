@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCollection } from "../lib/useCollection";
 import { useYear } from "../lib/year";
+import CompanyHeader from "../components/CompanyHeader";
 import type { Client, Expense, ImportRecord, ProfitDistribution, Remittance } from "../lib/types";
 import { expenseCountsInBrl, IRRF_MONTHLY_LIMIT } from "../lib/types";
 import { pb, brl, usd, fmtDate, num, quote } from "../lib/pb";
@@ -44,7 +45,7 @@ const usdTick = (v: number) =>
 type Quarter = { quarter: number; irpj: number; irpj_adicional: number; csll: number; total: number };
 
 export default function Dashboard() {
-  const { year } = useYear(); // global, selected in the sidebar
+  const { year } = useYear();
   const { name: monthName } = useSelectedMonth();
 
   const now = new Date();
@@ -181,14 +182,7 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold">Dashboard</h1>
-        {/* The sidebar selectors drive the page; naming the period here is
-            what replaced the old collapsible section headers. */}
-        <p className="text-sm text-neutral-500 dark:text-neutral-400">
-          {year} · mês de {monthName.toLowerCase()}
-        </p>
-      </div>
+      <CompanyHeader title="Dashboard" subtitle={`${year} · cards de ${monthName.toLowerCase()}`} />
 
       <YearSummary />
 

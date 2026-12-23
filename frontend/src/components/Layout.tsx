@@ -2,13 +2,12 @@ import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { pb } from "../lib/pb";
 import { useCollection } from "../lib/useCollection";
-import { MONTHS, useYear, yearOptions } from "../lib/year";
 import { applyTheme, getInitialTheme, type Theme } from "../lib/theme";
 import { modeHome, moduleOf, saveMode, type Mode, type Module } from "../lib/mode";
 import { useNumberFormat } from "../lib/useNumberFormat";
 import { configGroups } from "../pages/Config";
 
-// Pages driven by the sidebar month filter, separated from the annual ones.
+// Pages with a year or month period, separated from the annual ones.
 const navMonthly = [
   { to: "/", label: "Dashboard", end: true },
   { to: "/remessas", label: "Remessas", newTo: "/remessas?new=1" },
@@ -22,7 +21,7 @@ const navAnnual = [
 ];
 
 // Pessoa Física: a separate app sharing the same DB (collections suffixed
-// `_invest`). It has no month/year filter.
+// `_invest`).
 const navInvestments = [
   { to: "/pf/conta-investimento", label: "Conta investimento", end: true, newTo: "/pf/conta-investimento?new=1" },
   { to: "/pf", label: "Renda Fixa", end: true, newTo: "/pf?new=1" },
@@ -162,10 +161,9 @@ function ThemeToggle() {
 }
 
 export default function Layout() {
-  const { year, setYear, month, setMonth } = useYear();
   // The formatters read the number format preference directly, so a change
   // remounts the page (keyed below) to re-render every number at once. The
-  // query cache, the sidebar and the year/month filter survive it.
+  // query cache, the sidebar and the CNPJ period survive it.
   const numberFormat = useNumberFormat();
   // Which module is on screen. Derived from the route; the side (never Config)
   // is remembered so a reload lands on it again.
@@ -174,10 +172,6 @@ export default function Layout() {
     if (mode !== "config") saveMode(mode);
     document.title = TITLES[mode];
   }, [mode]);
-  // Same pattern as the Overview dropdown: don't offer future months in the
-  // current year.
-  const now = new Date();
-  const maxMonth = year === now.getFullYear() ? now.getMonth() : 11;
 
   // Re-render when the auth record changes (e.g. email edited in Config →
   // Usuário) so the sidebar shows the current email.
@@ -207,48 +201,6 @@ export default function Layout() {
             </p>
           </div>
           <div className="my-2 border-t border-neutral-200 dark:border-neutral-800" />
-          {/* The month/year filter only drives the CNPJ pages. */}
-          {mode === "pj" && (
-          <>
-          <div className="px-2 pb-1">
-            <label className="mb-1 block text-xs font-medium text-neutral-400 dark:text-neutral-500">
-              Ano
-            </label>
-            <select
-              value={year}
-              onChange={(e) => setYear(Number(e.target.value))}
-              className="w-full rounded-lg border border-neutral-200 bg-white px-2 py-1.5 text-sm text-neutral-900 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
-            >
-              {yearOptions().map((y) => (
-                <option key={y} value={y}>
-                  {y}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="px-2 pb-1 pt-2">
-            <label className="mb-1 block text-xs font-medium text-neutral-400 dark:text-neutral-500">
-              Mês
-            </label>
-            {/* Months listed newest-first so the current month is always on
-                top, mirroring the Overview dropdown. */}
-            <select
-              value={month}
-              onChange={(e) => setMonth(e.target.value)}
-              className="w-full rounded-lg border border-neutral-200 bg-white px-2 py-1.5 text-sm text-neutral-900 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
-            >
-              {MONTHS.slice(0, maxMonth + 1)
-                .map((name, i) => (
-                  <option key={name} value={String(i + 1).padStart(2, "0")}>
-                    {name}
-                  </option>
-                ))
-                .reverse()}
-            </select>
-          </div>
-          <div className="my-2 border-t border-neutral-200 dark:border-neutral-800" />
-          </>
-          )}
           <nav className="flex-1 space-y-1">
             {mode !== "pj" ? (
               (mode === "pf" ? navPF : navConfig).map((group, i) => (

@@ -99,7 +99,7 @@ The old `FABE_MASTER_*` variables remain accepted during migration.
   (`Data;Estabelecimento;Portador;Valor;Parcela`). A tela mostra os gastos por
   categoria e as parcelas já contratadas das próximas faturas. A categoria é
   inferida pela loja e pode ser corrigida para a loja toda ou só para uma compra.
-  A visão "Ano" soma as faturas do ano e projeta as próximas: parcelas em aberto
+  Sem um mês selecionado, soma as faturas do ano e projeta as próximas: parcelas em aberto
   mais a média das compras à vista das últimas 3 faturas.
 - **Conta** (`/pf/conta`): importe o CSV do extrato
   (`Data;Hora;Descricao;Valor;Saldo`). A tela mostra entradas e saídas por
