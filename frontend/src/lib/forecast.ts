@@ -11,7 +11,7 @@ import {
   sideOf,
   type AccountTransaction,
 } from "./account";
-import { addMonths, categoryOf, installmentForecast, merchantKey, type MonthInvoice } from "./card";
+import { addMonths, byPayee, categoryOf, installmentForecast, payeeOf, type MonthInvoice } from "./card";
 import { groupBy } from "./coverage";
 
 export type RecurringMark = "repeat" | "once";
@@ -24,6 +24,9 @@ export interface RecurringRule {
 
 export const categoryRule = (category: string) => `category:${category}`;
 export const nameRule = (nameKey: string) => `name:${nameKey}`;
+// Rules saved before payeeOf() carry one spelling of the name.
+export const currentKey = (key: string) =>
+  key.startsWith(nameRule("")) ? nameRule(payeeOf(key.slice(nameRule("").length)).key) : key;
 
 export type Source = "account" | "card";
 
@@ -48,15 +51,17 @@ const HABIT_WINDOW = 6; // ...among the latest ones, or 3 times a year would do
 
 const MONTHLY_BILLS = [WATER, POWER, BILLS];
 const REPEATING = new Set([...MONTHLY_BILLS, "Mercado", "Combustível", "Assinaturas"]);
-// One-off by nature: works and trips end, however many months they take.
-const ONE_OFF = new Set(["Reforma", "Viagem"]);
+// One-off by nature, however many months it takes: works and trips end, and a
+// shop seen every month did not sell the same thing.
+const ONE_OFF = new Set(["Reforma", "Viagem", "Compras"]);
 
 interface Spent {
   source: Source;
   period: string;
+  date: string;
   category: string;
   name: string;
-  nameKey: string;
+  nameKey: string; // payeeOf()
   amount: number; // negative when it came back
 }
 
@@ -114,7 +119,9 @@ export function forecast({
     // The card is counted from its invoices, not from the payment.
     if (sideOf(t, category) !== "out" || category === CARD_BILL) return [];
     const name = partyOf(t.description);
-    return [{ source: "account", period, category, name, nameKey: merchantKey(name), amount: -t.amount }];
+    return [
+      { source: "account", period, date: t.date, category, name, nameKey: payeeOf(name).key, amount: -t.amount },
+    ];
   });
   const card = invoices
     .filter((i) => periods.card.includes(i.month))
@@ -124,9 +131,10 @@ export function forecast({
         .map((t): Spent => ({
           source: "card",
           period: i.month,
+          date: t.date,
           category: categoryOf(t, cardRules),
           name: t.merchant,
-          nameKey: merchantKey(t.merchant),
+          nameKey: payeeOf(t.merchant).key,
           amount: t.amount,
         })),
     );
@@ -160,13 +168,13 @@ export function forecast({
       MONTHLY_BILLS.includes(category) ? paidPeriods(list, source).length : periods[source].length;
     const divisors = { account: divisor("account"), card: divisor("card") };
     const average = (items: Spent[]) => items.reduce((s, i) => s + i.amount / (divisors[i.source] || 1), 0);
-    const names = grouped(list, (s) => s.nameKey)
-      .map((items) => ({
-        nameKey: items[0].nameKey,
-        key: nameRule(items[0].nameKey),
-        name: items[0].name,
-        average: average(items),
-        sources: [...new Set(items.map((i) => i.source))],
+    const names = byPayee(list, (s) => s.name)
+      .map(({ key, name, rows }) => ({
+        nameKey: key,
+        key: nameRule(key),
+        name,
+        average: average(rows),
+        sources: [...new Set(rows.map((r) => r.source))],
       }))
       .filter((n) => cents(n.average) !== 0)
       .sort((a, b) => b.average - a.average);
