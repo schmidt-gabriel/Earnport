@@ -3,16 +3,23 @@
 // sidebar. They share the database; the PF collections carry the `_invest`
 // suffix.
 //
-// The mode is derived from the route, never held in state, so the two can
+// Config (everything under "/config") is a third module that belongs to
+// neither side.
+//
+// The module is derived from the route, never held in state, so the two can
 // never disagree. localStorage only remembers which side to land on after a
-// reload.
+// reload, and Config never changes it.
 
 export type Mode = "pj" | "pf";
+export type Module = Mode | "config";
 
 const KEY = "app_mode";
 
-export const modeOf = (pathname: string): Mode =>
-  pathname === "/pf" || pathname.startsWith("/pf/") ? "pf" : "pj";
+const under = (pathname: string, base: string) =>
+  pathname === base || pathname.startsWith(`${base}/`);
+
+export const moduleOf = (pathname: string): Module =>
+  under(pathname, "/config") ? "config" : under(pathname, "/pf") ? "pf" : "pj";
 
 export const savedMode = (): Mode => (localStorage.getItem(KEY) === "pf" ? "pf" : "pj");
 

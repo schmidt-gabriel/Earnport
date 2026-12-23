@@ -48,7 +48,7 @@ export default function App() {
           <Route path="conta" element={<CompanyAccount />} />
           <Route path="lucros" element={<ProfitDistributions />} />
           <Route path="impostos" element={<Taxes />} />
-          <Route path="config" element={<Config />} />
+          <Route path="config/:section?" element={<Config />} />
 
           {/* Pessoa Física: geral, conta investimento, renda fixa, FIIs, conta, cartão e previsão. */}
           <Route path="pf/geral" element={<PersonalOverview />} />

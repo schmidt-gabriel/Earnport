@@ -74,12 +74,9 @@ export default function Notifications() {
 
   return (
     <div className="max-w-xl space-y-4">
-      <div>
-        <h2 className="text-lg font-semibold">Notificações</h2>
-        <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
-          Envie os avisos da carteira de investimentos para um webhook.
-        </p>
-      </div>
+      <p className="text-sm text-neutral-500 dark:text-neutral-400">
+        Envie os avisos da carteira de investimentos para um webhook.
+      </p>
 
       <Card className="p-5">
         <form onSubmit={save} className="space-y-4">

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Navigate, useParams } from "react-router-dom";
 import Clients from "./Clients";
 import Platforms from "./Platforms";
 import RecurringServices from "./RecurringServices";
@@ -6,51 +6,44 @@ import Export from "./Export";
 import Account from "./Account";
 import Maintenance from "./Maintenance";
 import Notifications from "./Notifications";
-import Preferences, { consumeResumeTab } from "./Preferences";
+import Preferences from "./Preferences";
 
-const TABS = [
-  { key: "clientes", label: "Clientes" },
-  { key: "plataformas", label: "Plataformas" },
-  { key: "vencimentos", label: "Vencimentos" },
-  { key: "rotinas", label: "Rotinas" },
-  { key: "notificacoes", label: "Notificações" },
-  { key: "dados", label: "Dados" },
-  { key: "usuario", label: "Usuário" },
-  { key: "preferencias", label: "Preferências" },
-] as const;
-type TabKey = (typeof TABS)[number]["key"];
+// Each section lives at /config/<key>; the sidebar (Layout) lists them in
+// these groups. "Rotinas" is shared: it posts CNPJ expenses and sends the
+// Pessoa Física maturity notices.
+export const configGroups = [
+  {
+    label: "CNPJ",
+    sections: [
+      { key: "clientes", label: "Clientes", Page: Clients },
+      { key: "plataformas", label: "Plataformas", Page: Platforms },
+      { key: "vencimentos", label: "Vencimentos", Page: RecurringServices },
+    ],
+  },
+  {
+    label: "Pessoa Física",
+    sections: [{ key: "notificacoes", label: "Notificações", Page: Notifications }],
+  },
+  {
+    label: "Geral",
+    sections: [
+      { key: "dados", label: "Dados", Page: Export },
+      { key: "rotinas", label: "Rotinas", Page: Maintenance },
+      { key: "usuario", label: "Usuário", Page: Account },
+      { key: "preferencias", label: "Preferências", Page: Preferences },
+    ],
+  },
+];
+const sections = configGroups.flatMap((g) => g.sections);
 
 export default function Config() {
-  // A number format change remounts the page; come back to the tab it was made on.
-  const [tab, setTab] = useState<TabKey>(() => consumeResumeTab() ?? "clientes");
+  const { section } = useParams();
+  const current = sections.find((s) => s.key === section);
+  if (!current) return <Navigate to={`/config/${sections[0].key}`} replace />;
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Configurações</h1>
-
-      <div className="flex gap-1 overflow-x-auto border-b border-neutral-200 dark:border-neutral-800">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            onClick={() => setTab(t.key)}
-            className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
-              tab === t.key
-                ? "border-neutral-900 text-neutral-900 dark:border-neutral-100 dark:text-neutral-100"
-                : "border-transparent text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      {tab === "clientes" && <Clients />}
-      {tab === "plataformas" && <Platforms />}
-      {tab === "vencimentos" && <RecurringServices />}
-      {tab === "rotinas" && <Maintenance />}
-      {tab === "notificacoes" && <Notifications />}
-      {tab === "dados" && <Export />}
-      {tab === "usuario" && <Account />}
-      {tab === "preferencias" && <Preferences />}
+      <h1 className="text-2xl font-semibold">{current.label}</h1>
+      <current.Page />
     </div>
   );
 }

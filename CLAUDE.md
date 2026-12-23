@@ -46,7 +46,7 @@ frontend/
                                 # PersonalOverview, InvestmentAccount, BankAccount, Investments, Fiis, CreditCard, Forecast (Pessoa Física)
   src/lib/                      # pb (client + formatters), numberFormat (separator
                                 # preference), money (MoneyInput helpers), useCollection,
-                                # types, theme, useSortPref, mode (PJ/PF switch),
+                                # types, theme, useSortPref, mode (PJ/PF/Config),
                                 # invest (renda fixa calculator), fiis,
                                 # card (invoice CSV, category inference),
                                 # coverage (months not imported in full), forecast
@@ -165,7 +165,7 @@ free text; `migrations/1752040000_platform_relation.go` converted them in place,
 creating an inactive platform for any name missing from the list. CSV exports write
 every relation column as the related record's name, never the id.
 
-## Modalidades (CNPJ / Pessoa Física)
+## Modalidades (CNPJ / Pessoa Física) e Config
 
 The app has two sides, swapped by the switch at the top of the sidebar: the CNPJ
 one (everything under `/`) and **Pessoa Física** (everything under `/pf`). They
@@ -180,6 +180,14 @@ component in `App.tsx`: an inline ternary in the `element` prop would be frozen 
 whatever the mode was when `App` last rendered). PF has no month/year filter, so
 the sidebar hides those selectors there, lists **Geral** first and groups the other pages
 under **Investimentos** (Conta investimento, Renda Fixa, Tesouro Direto, Fundos Imobiliários) and **Conta** (Conta, Cartão, Previsão).
+
+**Config** (everything under `/config`) is a third module that belongs to neither side: the
+switch shows with nothing selected, and visiting it never changes the remembered side. Each
+section is its own route, `/config/<key>`; `/config` and unknown keys redirect to the first
+one. The sections and their sidebar groups (**CNPJ**, **Pessoa Física**, **Geral**) are listed
+once, in `configGroups` (`pages/Config.tsx`), which also gives the page its heading, so a
+section does not repeat its own name. What serves both sides goes under **Geral**, like
+Rotinas (CNPJ expenses and PF maturity notices).
 
 ### Pessoa Física: a carteira
 
@@ -433,7 +441,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   at 7, 3 and 1 days before and on the day. Each notice is logged in `notifications_invest`
   under `maturity:<id>:<date>:<threshold>`, so it goes out once; a missed day falls into the
   next window, editing the maturity re-arms them, and a failed POST is not logged, so the
-  next run retries it. Configurações → Notificações has a "Testar" button that POSTs
+  next run retries it. Config → Notificações has a "Testar" button that POSTs
   `{event: "test", text}` to the URL as typed (saved or not) via
   `POST /api/invest/notifications/test {url}`; it is not logged.
   All of it can be triggered manually via `POST /api/maintenance/auto-register` (Config → Rotinas →
