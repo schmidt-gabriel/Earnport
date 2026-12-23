@@ -313,7 +313,10 @@ column per invoice, the categories of the year and "Projeção das próximas fat
 months). The projection always starts from the latest invoice: its installments still to
 come plus the average cash purchases of the last 3 invoices, refunds excluded.
 Both views (and Geral, which joins account and card) list the "Top 10 gastos" by merchant, net of refunds; a row opens its
-purchases of the period in a modal. The icons
+purchases of the period in a modal. These lists and the Previsão join the spellings of one company
+through `payeeOf()` in `lib/card.ts`: case, accents, punctuation and a trailing legal form (SA, LTDA,
+ME...) do not count, and `BRANDS` joins the utilities billed under unrelated names. It never joins
+by similarity, and it is display only: the category rules keep `merchantKey()`/`partyKey()`. The icons
 (`components/cardIcons.tsx`) are neutral on purpose: blue and orange already mean cash and
 installments.
 The category is **resolved on display**: the transaction's own `category`, else the
@@ -355,10 +358,11 @@ from the latest one before it). The account is averaged by calendar month and th
 month, each over its latest 12 complete periods (or as many as there are), and the two add up; the
 "Cartão" payment, refunds and installments stay out of the averages. What repeats: the rule of the
 name, else of the category (`recurring_rules_invest`), else the default: Água, Luz, Contas da casa,
-Mercado, Combustível and Assinaturas repeat, Reforma and Viagem do not, and in the others a name
-does when seen in 3 of the latest 6 periods, the latest among them. Água, Luz and Contas da casa
-divide by the months with a payment. Switching a category drops the opposite marks of the names
-listed in it.
+Mercado, Combustível and Assinaturas repeat, Reforma, Viagem and Compras do not, and in the others a
+name does when seen in 3 of the latest 6 periods, the latest among them. A name is `payeeOf()`, all
+its spellings together, in the habit and in the key of its rule (`currentKey()` reads the rules saved
+under one spelling). Água, Luz and Contas da casa divide by the months with a payment. Switching a
+category drops the opposite marks of the names listed in it.
 
 **Falta importar** (`lib/coverage.ts`, pure; `components/StatementAlerts.tsx`) lists the months
 missing or imported halfway: statement and invoices on Geral only, the company's on the CNPJ

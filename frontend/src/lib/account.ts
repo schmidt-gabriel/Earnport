@@ -1,6 +1,6 @@
 // Bank account statement (Pessoa Física): CSV parsing, category inference and
 // the figures of the Conta page. Pure, no React/IO.
-import { OTHER, UNKNOWN, categoryOptions, inferCategory, merchantKey } from "./card";
+import { OTHER, UNKNOWN, byPayee, categoryOptions, inferCategory, merchantKey } from "./card";
 import { serialToDate, type Cell } from "./xlsx";
 
 export interface StatementRow {
@@ -209,20 +209,15 @@ export function accountSummary(transactions: AccountTransaction[], rules: Map<st
 
 // Where the most money went, by recipient and net of what was returned.
 export function topRecipients(transactions: AccountTransaction[], rules: Map<string, string>, limit = 10) {
-  const byParty = new Map<
-    string,
-    { key: string; name: string; category: string; total: number; transactions: AccountTransaction[] }
-  >();
-  for (const t of transactions) {
-    const category = accountCategoryOf(t, rules);
-    if (sideOf(t, category) !== "out") continue;
-    const key = partyKey(t);
-    const entry = byParty.get(key) ?? { key, name: partyOf(t.description), category, total: 0, transactions: [] };
-    byParty.set(key, entry);
-    entry.total -= t.amount;
-    entry.transactions.push(t);
-  }
-  return [...byParty.values()]
+  const spent = transactions.filter((t) => sideOf(t, accountCategoryOf(t, rules)) === "out");
+  return byPayee(spent, (t) => partyOf(t.description))
+    .map(({ key, name, rows }) => ({
+      key,
+      name,
+      category: accountCategoryOf(rows[0], rules),
+      total: rows.reduce((s, t) => s - t.amount, 0),
+      transactions: rows,
+    }))
     .filter((p) => p.total > 0)
     .sort((a, b) => b.total - a.total)
     .slice(0, limit);

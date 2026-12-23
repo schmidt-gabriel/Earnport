@@ -44,6 +44,41 @@ const plain = (s: string) =>
 // Identity of a merchant across invoices, whatever the spacing or accents.
 export const merchantKey = (merchant: string) => plain(merchant);
 
+// Utilities that show up under names sharing nothing but the brand.
+const BRANDS: [name: string, pattern: RegExp][] = [
+  ["Copasa", /\bCOPASA\b/],
+  ["Sabesp", /\bSABESP\b/],
+  ["Cemig", /\bCEMIG\b/],
+  ["Enel", /\bENEL\b/],
+  ["Light", /^LIGHT (S ?A|SERVICOS DE ELETRICIDADE)\b/],
+  ["CPFL", /\bCPFL\b/],
+  ["Comgás", /\bCOMGAS\b/],
+  ["Gasmig", /\bGASMIG\b/],
+];
+
+// Who a name stands for when listing: one key for the spellings of a company,
+// which differ in punctuation and in the trailing legal form. For display only:
+// stored rules match on merchantKey(), and similar names are never joined.
+export function payeeOf(name: string) {
+  const words = plain(name.replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")) || plain(name);
+  const brand = BRANDS.find(([, pattern]) => pattern.test(words))?.[0];
+  if (brand) return { key: plain(brand), name: brand };
+  return { key: words.replace(/( (S A|SA|LTDA|ME|EIRELI|EPP))+$/, ""), name };
+}
+
+// The rows of each payee, named by its most recent spelling.
+export function byPayee<T extends { date: string }>(rows: T[], nameOf: (row: T) => string) {
+  const payees = new Map<string, { key: string; name: string; date: string; rows: T[] }>();
+  for (const row of rows) {
+    const { key, name } = payeeOf(nameOf(row));
+    const entry = payees.get(key) ?? { key, name, date: row.date, rows: [] };
+    payees.set(key, entry);
+    entry.rows.push(row);
+    if (row.date > entry.date) Object.assign(entry, { name, date: row.date });
+  }
+  return [...payees.values()].map(({ key, name, rows }) => ({ key, name, rows }));
+}
+
 // Checked in order against the normalized name, first match wins: subscriptions
 // come before the marketplaces that bill them, and marketplaces before the
 // product words a seller's name may carry ("SHOPEE *CASADASTINTAS").
@@ -202,24 +237,14 @@ export function invoiceSummary(transactions: CardTransaction[], rules: Map<strin
 
 // Where the most money went, by merchant and net of refunds.
 export function topMerchants(transactions: CardTransaction[], rules: Map<string, string>, limit = 10) {
-  const byMerchant = new Map<
-    string,
-    { key: string; name: string; category: string; total: number; transactions: CardTransaction[] }
-  >();
-  for (const t of transactions) {
-    const key = merchantKey(t.merchant);
-    const entry = byMerchant.get(key) ?? {
+  return byPayee(transactions, (t) => t.merchant)
+    .map(({ key, name, rows }) => ({
       key,
-      name: t.merchant,
-      category: categoryOf(t, rules),
-      total: 0,
-      transactions: [],
-    };
-    byMerchant.set(key, entry);
-    entry.total += t.amount;
-    entry.transactions.push(t);
-  }
-  return [...byMerchant.values()]
+      name,
+      category: categoryOf(rows[0], rules),
+      total: rows.reduce((s, t) => s + t.amount, 0),
+      transactions: rows,
+    }))
     .filter((m) => m.total > 0)
     .sort((a, b) => b.total - a.total)
     .slice(0, limit);

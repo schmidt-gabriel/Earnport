@@ -6,6 +6,7 @@ import { accountRuleMap, type AccountRule, type AccountTransaction } from "../li
 import type { CardInvoice, CardRule, CardTransaction } from "../lib/card";
 import { wholeMonths } from "../lib/coverage";
 import {
+  currentKey,
   forecast,
   type ForecastGroup,
   type RecurringMark,
@@ -40,7 +41,7 @@ export default function Forecast() {
   const cardRules = useCollection<CardRule>("card_rules_invest", { sort: "merchant" });
   const profits = useCollection<ProfitDistribution>("profit_distributions", { sort: "month" });
   const settings = useCollection("settings_invest", { sort: "-updated" });
-  const recurringRules = useCollection<RecurringRule>("recurring_rules_invest", { sort: "key" });
+  const recurringRules = useCollection<RecurringRule>("recurring_rules_invest", { sort: "updated" });
   const { today, periods } = usePersonalCoverage();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -53,7 +54,8 @@ export default function Forecast() {
   const failed = lists.some((l) => l.isError);
 
   const all = transactions.list.data ?? [];
-  const rules = recurringRules.list.data ?? [];
+  // Two spellings of a name may each have a rule: the latest one counts.
+  const rules = (recurringRules.list.data ?? []).map((r) => ({ ...r, key: currentKey(r.key) }));
   const next = forecast({
     transactions: all,
     accountRules: accountRuleMap(all, accountRules.list.data ?? [], profits.list.data ?? []),
@@ -81,34 +83,36 @@ export default function Forecast() {
     }
   }
 
-  const setMark = (key: string, mark: RecurringMark) => {
-    const rule = rules.find((r) => r.key === key);
-    return rule
-      ? recurringRules.update.mutateAsync({ id: rule.id, data: { mark } })
-      : recurringRules.create.mutateAsync({ key, mark });
-  };
+  async function dropMarks(dropped: RecurringRule[]) {
+    for (const rule of dropped) await recurringRules.remove.mutateAsync(rule.id);
+  }
+
+  async function setMark(key: string, mark: RecurringMark) {
+    const [rule, ...others] = rules.filter((r) => r.key === key);
+    await dropMarks(others);
+    if (rule) await recurringRules.update.mutateAsync({ id: rule.id, data: { mark } });
+    else await recurringRules.create.mutateAsync({ key, mark });
+  }
 
   // The whole category moves, so the names listed with a mark of their own lose it:
   // it would keep them behind.
   async function moveGroup(group: ForecastGroup, mark: RecurringMark) {
     const keys = new Set(group.names.map((n) => n.key));
-    for (const rule of rules) {
-      if (keys.has(rule.key) && rule.mark !== mark) await recurringRules.remove.mutateAsync(rule.id);
-    }
+    await dropMarks(rules.filter((r) => keys.has(r.key) && r.mark !== mark));
     await setMark(group.key, mark);
   }
 
   // `mark` is what the row would become.
   const actions = (key: string, label: string, mark: RecurringMark, move: () => Promise<unknown>) => {
-    const rule = rules.find((r) => r.key === key);
+    const own = rules.filter((r) => r.key === key);
     return (
       <span className="whitespace-nowrap">
-        {rule && (
+        {own.length > 0 && (
           <Button
             variant="ghost"
             disabled={saving}
             aria-label={`${label}: automático`}
-            onClick={() => run(() => recurringRules.remove.mutateAsync(rule.id))}
+            onClick={() => run(() => dropMarks(own))}
           >
             Automático
           </Button>
