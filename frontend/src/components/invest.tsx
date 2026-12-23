@@ -1,15 +1,13 @@
-import { useEffect, useState } from "react";
 import { brl } from "../lib/pb";
-import { useCollection } from "../lib/useCollection";
+import { useInvestSettings } from "../lib/useInvestSettings";
 import {
-  DEFAULT_CDI,
   currentValueOf,
   kindLabel,
   liquidityLabel,
   rateLabel,
   indexerOf,
+  ratesOf,
   type Position,
-  type Rates,
 } from "../lib/invest";
 import { fmtDate, pct } from "../lib/pb";
 import { Button, Card } from "./ui";
@@ -17,69 +15,20 @@ import { Button, Card } from "./ui";
 // Shared pieces of the Pessoa Física module: reference rates persisted in
 // `settings_invest` and the card each position is rendered as.
 
-type InvestSettings = {
-  id: string;
-  cdi_rate?: number;
-  ipca_rate?: number;
-  ipca_rate_set?: boolean;
-  selic_rate?: number;
-  selic_rate_set?: boolean;
-};
-
-const ratesOf = (record?: InvestSettings): Rates => ({
-  cdi: record?.cdi_rate ?? DEFAULT_CDI,
-  ipca: record?.ipca_rate_set ? (record.ipca_rate ?? 0) : null,
-  selic: record?.selic_rate_set ? (record.selic_rate ?? 0) : null,
-});
-
 /**
- * Stored CDI reference and optional IPCA and Selic estimates from
- * `settings_invest`. Only the IPCA and Selic estimates can be edited in the
- * investment modal.
+ * Rates of `settings_invest`. All of them are edited in Config → Taxas; the
+ * IPCA and Selic estimates also in the investment modal, through `saveReference`.
  */
 export function useRates() {
-  const { list, create, update } = useCollection<InvestSettings>("settings_invest", {
-    // singleton: no `created` field, so the default -created sort would 400.
-    sort: "-updated",
-  });
-  const record = list.data?.[0];
-  const [rates, setRates] = useState<Rates | null>(null);
+  const { list, record, save } = useInvestSettings();
+  const rates = ratesOf(record);
 
-  // Adopt the stored value once, when it arrives.
-  useEffect(() => {
-    if (rates !== null || !list.isSuccess) return;
-    setRates(ratesOf(record));
-  }, [list.isSuccess, record, rates]);
-
-  async function saveReference(indexer: keyof Rates, value: number | null) {
-    const current = record ?? (await list.refetch()).data?.[0];
-    const previous = rates ?? ratesOf(current);
-    const next: Rates = indexer === "cdi"
-      ? { ...previous, cdi: value as number }
-      : { ...previous, [indexer]: value };
-    if (next.cdi === previous.cdi && next.ipca === previous.ipca && next.selic === previous.selic) return;
-    const data = {
-      cdi_rate: next.cdi,
-      ipca_rate: next.ipca ?? 0,
-      ipca_rate_set: next.ipca !== null,
-      selic_rate: next.selic ?? 0,
-      selic_rate_set: next.selic !== null,
-    };
-    if (current) await update.mutateAsync({ id: current.id, data });
-    else await create.mutateAsync(data);
-    setRates(next);
+  async function saveReference(indexer: "ipca" | "selic", value: number | null) {
+    if (value === rates[indexer]) return;
+    await save({ [`${indexer}_rate`]: value ?? 0, [`${indexer}_rate_set`]: value !== null });
   }
 
-  const resolved = rates ?? ratesOf();
-  return {
-    rates: resolved,
-    cdi: resolved.cdi,
-    ipca: resolved.ipca,
-    selic: resolved.selic,
-    ready: rates !== null,
-    error: list.isError,
-    saveReference,
-  };
+  return { rates, ready: !!list.data, error: list.isError, saveReference };
 }
 
 function Badge({

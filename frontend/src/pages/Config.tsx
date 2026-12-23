@@ -5,7 +5,9 @@ import RecurringServices from "./RecurringServices";
 import Export from "./Export";
 import Account from "./Account";
 import Maintenance from "./Maintenance";
+import CardDaysForm from "./CardDaysForm";
 import Notifications from "./Notifications";
+import Rates from "./Rates";
 import Preferences from "./Preferences";
 
 // Each section lives at /config/<key>; the sidebar (Layout) lists them in
@@ -22,7 +24,11 @@ export const configGroups = [
   },
   {
     label: "Pessoa Física",
-    sections: [{ key: "notificacoes", label: "Notificações", Page: Notifications }],
+    sections: [
+      { key: "taxas", label: "Taxas", Page: Rates },
+      { key: "cartao", label: "Cartão", Page: CardDaysForm },
+      { key: "notificacoes", label: "Notificações", Page: Notifications },
+    ],
   },
   {
     label: "Geral",

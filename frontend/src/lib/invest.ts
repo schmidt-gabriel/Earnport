@@ -38,7 +38,7 @@ export interface Investment extends BaseRecord {
   notes?: string;
 }
 
-/** CDI usado enquanto o singleton `settings_invest` não tem um valor. */
+/** CDI usado enquanto o singleton `settings_invest` não tem um valor (vazio ou 0). */
 export const DEFAULT_CDI = 13.9;
 
 export const kindLabel = (k: InvestKind) =>
@@ -217,6 +217,28 @@ export interface Rates {
   ipca: number | null;
   selic: number | null;
 }
+
+/** How `settings_invest` stores the rates. */
+export interface StoredRates {
+  cdi_rate?: number; // 0 or missing = not informed
+  ipca_rate?: number;
+  ipca_rate_set?: boolean; // tells "not informed" from a real 0%
+  selic_rate?: number;
+  selic_rate_set?: boolean;
+}
+
+/** The rates as informed by the user, null for the ones that were not. */
+export const storedRates = (s?: StoredRates) => ({
+  cdi: s?.cdi_rate || null,
+  ipca: s?.ipca_rate_set ? (s.ipca_rate ?? 0) : null,
+  selic: s?.selic_rate_set ? (s.selic_rate ?? 0) : null,
+});
+
+/** The rates to estimate with: the CDI always has one. */
+export const ratesOf = (s?: StoredRates): Rates => {
+  const stored = storedRates(s);
+  return { ...stored, cdi: stored.cdi ?? DEFAULT_CDI };
+};
 
 /**
  * Estimate for any indexer. Prefixado, IPCA + spread and Selic + spread use a
