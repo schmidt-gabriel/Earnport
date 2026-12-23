@@ -4,8 +4,9 @@ import { pb } from "../lib/pb";
 import { useCollection } from "../lib/useCollection";
 import { MONTHS, useYear, yearOptions } from "../lib/year";
 import { applyTheme, getInitialTheme, type Theme } from "../lib/theme";
-import { modeHome, modeOf, saveMode, type Mode } from "../lib/mode";
+import { modeHome, moduleOf, saveMode, type Mode, type Module } from "../lib/mode";
 import { useNumberFormat } from "../lib/useNumberFormat";
+import { configGroups } from "../pages/Config";
 
 // Pages driven by the sidebar month filter, separated from the annual ones.
 const navMonthly = [
@@ -33,13 +34,26 @@ const navAccount = [
   { to: "/pf/cartao", label: "Cartão", end: true, newTo: "/pf/cartao?new=1" },
   { to: "/pf/previsao", label: "Previsão", end: true },
 ];
-const navPF: { label?: string; items: NavItem[] }[] = [
+const navPF: NavGroup[] = [
   { items: [{ to: "/pf/geral", label: "Geral", end: true }] },
   { label: "Investimentos", items: navInvestments },
   { label: "Conta", items: navAccount },
 ];
 
+// Config: a module of its own, belonging to neither side.
+const navConfig: NavGroup[] = configGroups.map((g) => ({
+  label: g.label,
+  items: g.sections.map((s) => ({ to: `/config/${s.key}`, label: s.label, end: true })),
+}));
+
+const TITLES: Record<Module, string> = {
+  pj: "Earnport · CNPJ",
+  pf: "Earnport · PF",
+  config: "Earnport · Config",
+};
+
 type NavItem = { to: string; label: string; end?: boolean; newTo?: string };
+type NavGroup = { label?: string; items: NavItem[] };
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   `block rounded-lg py-2 pl-3 pr-8 text-sm font-medium ${
@@ -82,8 +96,8 @@ function NavRow({ item }: { item: NavItem }) {
 }
 
 // PJ / PF switch, at the very top of the page. It just navigates: the mode is
-// read back from the route (see lib/mode.ts).
-function ModeSwitch({ mode }: { mode: Mode }) {
+// read back from the route (see lib/mode.ts). In Config neither is selected.
+function ModeSwitch({ mode }: { mode: Module }) {
   const navigate = useNavigate();
   const options: { key: Mode; label: string }[] = [
     { key: "pj", label: "CNPJ" },
@@ -153,12 +167,12 @@ export default function Layout() {
   // remounts the page (keyed below) to re-render every number at once. The
   // query cache, the sidebar and the year/month filter survive it.
   const numberFormat = useNumberFormat();
-  // Which side of the app is on screen. Derived from the route, and remembered
-  // so a reload lands on the same side.
-  const mode = modeOf(useLocation().pathname);
+  // Which module is on screen. Derived from the route; the side (never Config)
+  // is remembered so a reload lands on it again.
+  const mode = moduleOf(useLocation().pathname);
   useEffect(() => {
-    saveMode(mode);
-    document.title = mode === "pf" ? "Earnport · PF" : "Earnport · CNPJ";
+    if (mode !== "config") saveMode(mode);
+    document.title = TITLES[mode];
   }, [mode]);
   // Same pattern as the Overview dropdown: don't offer future months in the
   // current year.
@@ -184,9 +198,7 @@ export default function Layout() {
             <ModeSwitch mode={mode} />
           </div>
           <div className="px-2 pb-3 pt-1">
-            <h1 className="text-lg font-semibold">
-              {mode === "pf" ? "Earnport · PF" : "Earnport · CNPJ"}
-            </h1>
+            <h1 className="text-lg font-semibold">{TITLES[mode]}</h1>
             {mode === "pj" && cnpj && (
               <p className="text-xs text-neutral-500 dark:text-neutral-400">{cnpj}</p>
             )}
@@ -238,8 +250,8 @@ export default function Layout() {
           </>
           )}
           <nav className="flex-1 space-y-1">
-            {mode === "pf" ? (
-              navPF.map((group, i) => (
+            {mode !== "pj" ? (
+              (mode === "pf" ? navPF : navConfig).map((group, i) => (
                 <div
                   key={group.label ?? "geral"}
                   role="group"
