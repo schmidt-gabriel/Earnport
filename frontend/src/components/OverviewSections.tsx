@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCollection, usePlatforms } from "../lib/useCollection";
-import { MONTHS, useYear } from "../lib/year";
+import { MONTHS, defaultMonth, isMonth, useYear } from "../lib/year";
 import type { Client, Expense, ImportRecord, ProfitDistribution, RecurringService, Remittance } from "../lib/types";
 import {
   expenseCountsInBrl,
@@ -35,20 +35,13 @@ const sumMonth = <T,>(rows: T[] | undefined, pick: (r: T) => number, ym: string,
 const accountingFee = (f: number) =>
   f <= 50000 ? 295 : f <= 100000 ? 444 : f <= 1000000 ? 622 : 918;
 
-// The month the sidebar is pointing at, clamped to the latest available one
-// (this month, or December in a past year). Shared by the page header and the
-// month cards, so both always name the same month.
+// The month of the cards: the one selected, or the latest of the year (this
+// month, or December in a past one) when a whole year is. Shared by the page
+// header and the month cards, so both always name the same month.
 export function useSelectedMonth() {
-  const { year, month } = useYear();
-  const now = new Date();
-  const maxMonth = year === now.getFullYear() ? now.getMonth() : 11;
-  const index = Math.min(Number(month) - 1, maxMonth);
-  return {
-    year,
-    index,
-    name: MONTHS[index],
-    ym: `${year}-${String(index + 1).padStart(2, "0")}`,
-  };
+  const { period, year } = useYear();
+  const ym = isMonth(period) ? period : defaultMonth(year);
+  return { year, name: MONTHS[Number(ym.slice(5, 7)) - 1], ym };
 }
 
 // Shared floor for the cards that sit on top of a chart: the short ones (the
@@ -125,7 +118,7 @@ function Meter({
 // The year in six numbers. Everything that used to take a card of its own
 // (annual distribution, FX quote, total received) is a hint here.
 export function YearSummary() {
-  const { year } = useYear(); // global, selected in the sidebar
+  const { year } = useYear();
 
   const imports = useCollection<ImportRecord>("imports", { sort: "-convert_day" });
   const remittances = useCollection<Remittance>("remittances", { sort: "-pay_day" });
@@ -253,7 +246,7 @@ function annualDistribution(rows: ProfitDistribution[] | undefined, year: number
 
 // The month cards are separate components so the page can pair each one with
 // the chart that tells the same story (meter on top, chart below). They each
-// read the month from the sidebar and their own collection; the queries are
+// read the month from the shared period and their own collection; the queries are
 // shared by TanStack Query, so this costs no extra requests.
 
 // Lowercase: the month is read inline in a label ("Notas fiscais · agosto"),

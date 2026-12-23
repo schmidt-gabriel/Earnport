@@ -5,6 +5,7 @@ import { useYear } from "../lib/year";
 import type { ProfitDistribution } from "../lib/types";
 import { IRRF_MONTHLY_LIMIT, IRRF_START_YEAR, suggestedIrrf } from "../lib/types";
 import { brl, fmtDate, num, toDateInput, fromDateInput } from "../lib/pb";
+import CompanyHeader from "../components/CompanyHeader";
 import { Button, Card, Field, Input, Modal, MoneyInput } from "../components/ui";
 
 const ANNUAL_LIMIT = 600000; // yearly quota; above it the IRRF stops being refundable
@@ -140,10 +141,9 @@ export default function ProfitDistributions() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Distribuição de Lucros · {year}</h1>
+      <CompanyHeader annual title="Distribuição de Lucros">
         <Button onClick={openNew}>+ Adicionar</Button>
-      </div>
+      </CompanyHeader>
 
       {Object.entries(byYear)
         .filter(([yr]) => Number(yr) >= IRRF_START_YEAR)

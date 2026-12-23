@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useCollection } from "../lib/useCollection";
-import { MONTHS, useYear } from "../lib/year";
+import { currentMonth, isMonth, useYear } from "../lib/year";
 import type { Expense, RecurringService } from "../lib/types";
 import {
   EXPENSE_CATEGORIES,
@@ -13,6 +13,7 @@ import {
   serviceStarted,
 } from "../lib/types";
 import { brl, usd, fmtDate, toDateInput, fromDateInput } from "../lib/pb";
+import CompanyHeader from "../components/CompanyHeader";
 import { Button, Card, Field, Input, Modal, MoneyInput, Select } from "../components/ui";
 
 const empty = {
@@ -35,8 +36,7 @@ export default function Expenses() {
   // Recurring services show as "a pagar" rows until their expense exists,
   // mirroring the Overview "Próximos pagamentos" card.
   const services = useCollection<RecurringService>("recurring_services", { sort: "exp_day" });
-  // Year + month come from the sidebar selectors.
-  const { year, month } = useYear();
+  const { year, period, periodName } = useYear();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Expense | null>(null);
   const [form, setForm] = useState<Record<string, string>>(empty);
@@ -130,17 +130,17 @@ export default function Expenses() {
     const n = new Date();
     return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`;
   })();
-  const inYear = (list.data ?? []).filter((x) => x.date.slice(0, 4) === String(year));
-  const rows = inYear.filter((x) => x.date.slice(5, 7) === month);
+  const rows = (list.data ?? []).filter((x) => x.date.startsWith(period));
 
   // Recurring services without an expense in the selected month yet. Each gets
-  // a "Registrar" shortcut that creates the matching expense.
-  const ym = `${year}-${month}`;
+  // a "Registrar" shortcut that creates the matching expense. A whole year only
+  // offers those of the current month, so a past year offers none.
+  const ym = isMonth(period) ? period : currentMonth();
   const servicePaid = (name: string) =>
-    inYear.some(
-      (x) => expensePaid(x) && expenseMatchesService(x, name) && x.date.slice(5, 7) === month,
+    (list.data ?? []).some(
+      (x) => expensePaid(x) && expenseMatchesService(x, name) && x.date.startsWith(ym),
     );
-  const upcoming = (services.list.data ?? [])
+  const upcoming = (ym.startsWith(String(year)) ? (services.list.data ?? []) : [])
     .filter((s) => !servicePaid(s.name) && serviceStarted(s, list.data ?? [], ym))
     .map((s) => ({
       key: `svc-${s.id}`,
@@ -184,10 +184,9 @@ export default function Expenses() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Despesas · {year}</h1>
+      <CompanyHeader title="Despesas">
         <Button onClick={openNew}>+ Adicionar</Button>
-      </div>
+      </CompanyHeader>
 
       <Card className="overflow-hidden">
         <table className="w-full text-sm">
@@ -271,7 +270,7 @@ export default function Expenses() {
             {rows.length === 0 && upcoming.length === 0 && (
               <tr>
                 <td colSpan={7} className="px-4 py-8 text-center text-neutral-400 dark:text-neutral-500">
-                  Nenhuma despesa registrada em {MONTHS[Number(month) - 1]} de {year}.
+                  Nenhuma despesa registrada em {periodName}.
                 </td>
               </tr>
             )}

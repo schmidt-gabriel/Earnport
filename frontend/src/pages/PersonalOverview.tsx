@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ColumnChart } from "../components/charts";
-import { CategoryBreakdown, PeriodHeader, StatCards, TopSpending, monthLabel, type PeriodView } from "../components/spending";
+import { CategoryBreakdown, PeriodHeader, StatCards, TopSpending, monthLabel, periodOf } from "../components/spending";
 import StatementAlerts from "../components/StatementAlerts";
 import { GapWarnings } from "../components/statements";
 import { Card } from "../components/ui";
@@ -18,6 +18,7 @@ import { brl, num } from "../lib/pb";
 import type { ProfitDistribution } from "../lib/types";
 import { useCollection } from "../lib/useCollection";
 import { usePersonalCoverage } from "../lib/usePersonalCoverage";
+import { isMonth } from "../lib/year";
 
 const RECEIVED = "var(--viz-s1)";
 const SPENT = "var(--viz-s2)";
@@ -35,9 +36,7 @@ export default function PersonalOverview() {
   const purchases = useCollection<CardTransaction>("card_transactions_invest", { sort: "date,merchant" });
   const cardRules = useCollection<CardRule>("card_rules_invest", { sort: "merchant" });
   const profits = useCollection<ProfitDistribution>("profit_distributions", { sort: "month" });
-  const [view, setView] = useState<PeriodView>("year");
-  const [pickedMonth, setPickedMonth] = useState("");
-  const [pickedYear, setPickedYear] = useState("");
+  const [picked, setPicked] = useState("");
 
   const { today, periods } = usePersonalCoverage();
   const alerts = [...statementAlerts(periods.statement, today, true), ...invoiceAlerts(periods.invoices)];
@@ -50,9 +49,7 @@ export default function PersonalOverview() {
   const rules = accountRuleMap(all, accountRules.list.data ?? [], profits.list.data ?? []);
   const months = [...new Set(all.map((t) => t.date.slice(0, 7)))];
   const years = [...new Set(months.map((m) => m.slice(0, 4)))];
-  const month = months.includes(pickedMonth) ? pickedMonth : (months.at(-1) ?? "");
-  const year = years.includes(pickedYear) ? pickedYear : (years.at(-1) ?? "");
-  const period = view === "month" ? month : year;
+  const period = periodOf(picked, months);
 
   const current = all.filter((t) => t.date.startsWith(period));
   const summary = accountSummary(current, rules);
@@ -64,9 +61,9 @@ export default function PersonalOverview() {
   );
 
   const chartMonths =
-    view === "year"
-      ? months.filter((m) => m.startsWith(year))
-      : months.slice(0, months.indexOf(month) + 1).slice(-CHART_MONTHS);
+    isMonth(period)
+      ? months.slice(0, months.indexOf(period) + 1).slice(-CHART_MONTHS)
+      : months.filter((m) => m.startsWith(period));
   const flows = chartMonths.map((m) => {
     const s = accountSummary(all.filter((t) => t.date.startsWith(m)), rules);
     return { label: monthLabel(m), values: [s.income, s.spending] };
@@ -75,18 +72,12 @@ export default function PersonalOverview() {
   return (
     <div className="viz space-y-6">
       <PeriodHeader
-        yearFirst
         title="Geral"
         subtitle="Conta + Cartão"
-        monthLabel="Mês"
-        months={months}
         years={years}
-        view={view}
-        month={month}
-        year={year}
-        onView={setView}
-        onMonth={setPickedMonth}
-        onYear={setPickedYear}
+        months={months}
+        period={period}
+        onPeriod={setPicked}
       />
 
       {ready && <StatementAlerts items={alerts} />}

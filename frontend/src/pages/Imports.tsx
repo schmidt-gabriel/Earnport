@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useCollection, usePlatforms } from "../lib/useCollection";
-import { MONTHS, useYear } from "../lib/year";
+import { useYear } from "../lib/year";
 import type { ImportRecord } from "../lib/types";
 import { pb, brl, usd, fmtDate, quote, toDateInput, fromDateInput } from "../lib/pb";
+import CompanyHeader from "../components/CompanyHeader";
 import { Button, Card, Field, Input, Modal, MoneyInput, Select } from "../components/ui";
 
 const empty = { platform: "", amount_usd: "", convert_day: "", amount_brl: "", notes: "" };
@@ -92,20 +93,16 @@ export default function Imports() {
     setOpen(false);
   }
 
-  // Year + month come from the sidebar selectors.
-  const { year, month } = useYear();
-  const rows = (list.data ?? []).filter(
-    (i) => i.convert_day.slice(0, 4) === String(year) && i.convert_day.slice(5, 7) === month,
-  );
+  const { period, periodName } = useYear();
+  const rows = (list.data ?? []).filter((i) => i.convert_day.startsWith(period));
   const totalUsd = rows.reduce((s, i) => s + i.amount_usd, 0);
   const totalBrl = rows.reduce((s, i) => s + i.amount_brl, 0);
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Notas Fiscais · {year}</h1>
+      <CompanyHeader title="Notas Fiscais">
         <Button onClick={openNew}>+ Adicionar</Button>
-      </div>
+      </CompanyHeader>
 
       <Card className="overflow-hidden">
         <table className="w-full text-sm">
@@ -140,7 +137,7 @@ export default function Imports() {
             {rows.length === 0 && (
               <tr>
                 <td colSpan={6} className="px-4 py-8 text-center text-neutral-400 dark:text-neutral-500">
-                  Nenhuma importação registrada em {MONTHS[Number(month) - 1]} de {year}.
+                  Nenhuma importação registrada em {periodName}.
                 </td>
               </tr>
             )}

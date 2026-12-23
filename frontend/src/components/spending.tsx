@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { merchantKey } from "../lib/card";
 import { brl, fmtDate, num, pct } from "../lib/pb";
-import { MONTHS } from "../lib/year";
+import { MONTHS, isMonth } from "../lib/year";
 import { CardIcon, categoryIcon, type IconName } from "./cardIcons";
 import { Button, Card, Field, Input, Modal, Select } from "./ui";
 
@@ -9,8 +9,6 @@ import { Button, Card, Field, Input, Modal, Select } from "./ui";
 // by category, top 10 and the category correction.
 
 const NEW_CATEGORY = "\u0000new";
-
-export type PeriodView = "month" | "year";
 
 export interface SpendingRow {
   id: string;
@@ -33,42 +31,61 @@ export interface SpendingGroup {
 export const monthLabel = (month: string) =>
   `${MONTHS[Number(month.slice(5, 7)) - 1].slice(0, 3)}/${month.slice(2, 4)}`;
 
+// The period picked while there is data in it, else the latest year.
+export const periodOf = (picked: string, months: string[]) =>
+  picked && months.some((m) => m.startsWith(picked)) ? picked : (months.at(-1) ?? "").slice(0, 4);
+
 // Row of options in a pill. One too long for its place scrolls sideways, with
 // the selected option kept in sight.
-function Segmented<T extends string>({
+function Segmented({
   label,
   options,
   value,
   onChange,
+  optionClass,
 }: {
   label: string;
-  options: { key: T; label: string }[];
-  value: T;
-  onChange: (value: T) => void;
+  options: { key: string; label: string; disabled?: boolean }[];
+  value: string;
+  onChange: (value: string) => void;
+  optionClass: string;
 }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = box.current;
-    const selected = el?.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (el && selected) el.scrollLeft = selected.offsetLeft - (el.clientWidth - selected.offsetWidth) / 2;
+    if (!el) return;
+    // Runs once on observe, and again whenever the room for it changes.
+    const observer = new ResizeObserver(() => {
+      // Clearing the selection leaves the row where it is.
+      const target =
+        el.querySelector<HTMLElement>('[aria-pressed="true"]') ??
+        (el.scrollLeft ? null : el.querySelector<HTMLElement>("button:enabled"));
+      if (target) el.scrollLeft = target.offsetLeft - (el.clientWidth - target.offsetWidth) / 2;
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
   }, [value, options.length]);
   return (
+    // Without a scrollbar, which would change the height of the row.
     <div
       ref={box}
       role="group"
       aria-label={label}
-      className="relative flex max-w-full gap-1 overflow-x-auto rounded-lg bg-neutral-100 p-1 [scrollbar-width:thin] dark:bg-neutral-800"
+      className="relative flex max-w-full gap-1 overflow-x-auto rounded-lg bg-neutral-100 p-1 [scrollbar-width:none] dark:bg-neutral-800"
     >
       {options.map((o) => (
         <button
           key={o.key}
           type="button"
+          disabled={o.disabled}
           aria-pressed={value === o.key}
           onClick={() => onChange(o.key)}
-          className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium tabular-nums transition-colors ${
-            value === o.key
-              ? "bg-white text-neutral-900 shadow-sm dark:bg-neutral-900 dark:text-neutral-100"
-              : "text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200"
+          className={`shrink-0 rounded-md py-1.5 text-sm font-medium tabular-nums transition-colors ${optionClass} ${
+            o.disabled
+              ? "text-neutral-300 dark:text-neutral-600"
+              : value === o.key
+                ? "bg-white text-neutral-900 shadow-sm dark:bg-neutral-900 dark:text-neutral-100"
+                : "text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200"
           }`}
         >
           {o.label}
@@ -78,76 +95,70 @@ function Segmented<T extends string>({
   );
 }
 
-// Page header with the period picker: "Fatura | Ano" (or "Mês | Ano") beside the
-// months or the years imported, oldest first.
+// Page header with the period picker: the years and, below them, the months of
+// the selected one. No month selected is the whole year; the selected month,
+// clicked again, clears. Without `months`, only the years.
 export function PeriodHeader({
   title,
   subtitle,
-  monthLabel: monthView,
-  months,
   years,
-  view,
-  month,
-  year,
-  onView,
-  onMonth,
-  onYear,
-  yearFirst = false,
+  months,
+  period,
+  onPeriod,
   section = false,
   children,
 }: {
   title: string;
-  subtitle: string;
-  monthLabel: string;
-  months: string[];
+  subtitle?: string;
   years: string[];
-  view: PeriodView;
-  month: string;
-  year: string;
-  onView: (view: PeriodView) => void;
-  onMonth: (month: string) => void;
-  onYear: (year: string) => void;
-  yearFirst?: boolean;
+  months?: string[]; // "YYYY-MM", of every year
+  period: string; // "YYYY" or "YYYY-MM"
+  onPeriod: (period: string) => void;
   section?: boolean; // heads a part of a page instead of the page
   children?: ReactNode;
 }) {
-  const views: { key: PeriodView; label: string }[] = [
-    { key: "month", label: monthView },
-    { key: "year", label: "Ano" },
-  ];
-  if (yearFirst) views.reverse();
+  const year = period.slice(0, 4);
   return (
-    <div className="grid items-center gap-4 xl:grid-cols-[1fr_minmax(0,auto)_1fr]">
+    <div className="grid items-start gap-4 xl:grid-cols-[1fr_auto_1fr]">
       <div>
         {section ? (
           <h2 className="text-lg font-semibold">{title}</h2>
         ) : (
           <h1 className="text-2xl font-semibold">{title}</h1>
         )}
-        <p className="mt-1 whitespace-nowrap text-sm text-neutral-500 dark:text-neutral-400">{subtitle}</p>
+        {subtitle && (
+          <p className="mt-1 whitespace-nowrap text-sm text-neutral-500 dark:text-neutral-400">{subtitle}</p>
+        )}
       </div>
-      <div className="flex min-w-0 items-center justify-center gap-2 xl:max-w-xl 2xl:max-w-3xl">
-        {months.length > 0 && (
-          <>
-            <div className="shrink-0">
-              <Segmented label="Período" options={views} value={view} onChange={onView} />
-            </div>
-            {/* Both rows share one cell, the unused one invisible, so switching
-                views never moves the start. */}
-            <div className="grid min-w-0 grid-cols-[minmax(0,auto)] justify-items-start">
-              <div className={`col-start-1 row-start-1 max-w-full ${view === "month" ? "" : "invisible"}`}>
-                <Segmented
-                  label={monthView}
-                  options={months.map((m) => ({ key: m, label: monthLabel(m) }))}
-                  value={month}
-                  onChange={onMonth}
-                />
-              </div>
-              <div className={`col-start-1 row-start-1 max-w-full ${view === "year" ? "" : "invisible"}`}>
-                <Segmented label="Ano" options={years.map((y) => ({ key: y, label: y }))} value={year} onChange={onYear} />
-              </div>
-            </div>
-          </>
+      {/* The height of both rows is kept while the data loads. On a small screen
+          a table may be wider than the window, so the lists stay at its start. */}
+      <div
+        className={`flex min-w-0 flex-col items-center gap-2 max-lg:max-w-[calc(100vw-18rem)] max-lg:items-start max-sm:max-w-[calc(100vw-13.5rem)] ${
+          months ? "min-h-22" : ""
+        }`}
+      >
+        {years.length > 0 && (
+          <Segmented
+            label="Ano"
+            options={years.map((y) => ({ key: y, label: y }))}
+            value={year}
+            onChange={onPeriod}
+            optionClass="px-3"
+          />
+        )}
+        {/* Always the 12 months, so another year never moves the list. */}
+        {years.length > 0 && months && (
+          <Segmented
+            key={year}
+            label="Mês"
+            options={MONTHS.map((name, i) => {
+              const key = `${year}-${String(i + 1).padStart(2, "0")}`;
+              return { key, label: name.slice(0, 3), disabled: !months.includes(key) };
+            })}
+            value={isMonth(period) ? period : ""}
+            onChange={(m) => onPeriod(m === period ? year : m)}
+            optionClass="w-11"
+          />
         )}
       </div>
       <div className="flex xl:justify-end">{children}</div>

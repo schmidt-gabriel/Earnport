@@ -11,8 +11,9 @@ import {
   type BrokerTransaction,
 } from "../lib/account";
 import type { AssetMatch } from "../lib/assets";
+import { isMonth } from "../lib/year";
 import { ColumnChart, LineChart } from "./charts";
-import { PeriodHeader, monthLabel, type PeriodView } from "./spending";
+import { PeriodHeader, monthLabel, periodOf } from "./spending";
 import { InvestmentTransfers, WARN, dayMonth } from "./statements";
 import { Card } from "./ui";
 
@@ -98,28 +99,24 @@ export function BrokerMovements({
   bank: AccountTransaction[];
   rules: Map<string, string>;
 }) {
-  const [view, setView] = useState<PeriodView>("year");
-  const [pickedMonth, setPickedMonth] = useState("");
-  const [pickedYear, setPickedYear] = useState("");
+  const [picked, setPicked] = useState("");
 
   const months = [...new Set(broker.map((t) => t.date.slice(0, 7)))];
   const years = [...new Set(months.map((m) => m.slice(0, 4)))];
-  const month = months.includes(pickedMonth) ? pickedMonth : (months.at(-1) ?? "");
-  const year = years.includes(pickedYear) ? pickedYear : (years.at(-1) ?? "");
-  const period = view === "month" ? month : year;
+  const period = periodOf(picked, months);
   const current = broker.filter((t) => t.date.startsWith(period));
 
   const chartMonths =
-    view === "year"
-      ? months.filter((m) => m.startsWith(year))
-      : months.slice(0, months.indexOf(month) + 1).slice(-CHART_MONTHS);
+    isMonth(period)
+      ? months.slice(0, months.indexOf(period) + 1).slice(-CHART_MONTHS)
+      : months.filter((m) => m.startsWith(period));
   const flows = chartMonths.map((m) => {
     const s = brokerSummary(broker.filter((t) => t.date.startsWith(m)));
     // A month that took out more than it put in has no column to draw.
     return { label: monthLabel(m), values: [Math.max(0, s.received), Math.max(0, s.applied)] };
   });
-  const balances = closingBalances(current, view === "month" ? 10 : 7).map((b) => ({
-    label: view === "month" ? dayMonth(b.period) : monthLabel(b.period),
+  const balances = closingBalances(current, isMonth(period) ? 10 : 7).map((b) => ({
+    label: isMonth(period) ? dayMonth(b.period) : monthLabel(b.period),
     values: [b.balance],
   }));
 
@@ -130,18 +127,12 @@ export function BrokerMovements({
     <section className="viz space-y-4">
       <PeriodHeader
         section
-        yearFirst
         title="Movimentação"
         subtitle="Extrato da corretora"
-        monthLabel="Mês"
-        months={months}
         years={years}
-        view={view}
-        month={month}
-        year={year}
-        onView={setView}
-        onMonth={setPickedMonth}
-        onYear={setPickedYear}
+        months={months}
+        period={period}
+        onPeriod={setPicked}
       />
       <div className="grid gap-4 lg:grid-cols-2">
         <ColumnChart
@@ -159,7 +150,7 @@ export function BrokerMovements({
         />
         <LineChart
           title="Saldo parado"
-          subtitle={view === "month" ? "No fim do dia" : "No fim do mês"}
+          subtitle={isMonth(period) ? "No fim do dia" : "No fim do mês"}
           data={balances}
           color={RECEIVED}
           label="Saldo"

@@ -52,7 +52,8 @@ frontend/
                                 # coverage (months not imported in full), forecast
   src/components/               # ui primitives, Layout,
                                 # OverviewSections (year strip + month cards of
-                                # the landing page), charts (SVG chart kit),
+                                # the landing page), CompanyHeader (period of
+                                # the CNPJ pages), charts (SVG chart kit),
                                 # invest (PF: reference rates + position card)
   tests/                        # of the pure modules in src/lib, one file per module
 docker-compose.yml, Makefile      # data backup lives OUTSIDE the repo (see below)
@@ -194,9 +195,22 @@ The mode is **derived from the route** (`lib/mode.ts`), never held in state, so 
 two can never disagree; localStorage only remembers which side to land on after a
 reload (the `/` route bounces to `/pf/geral` when PF was the side in use, via the `Home`
 component in `App.tsx`: an inline ternary in the `element` prop would be frozen at
-whatever the mode was when `App` last rendered). PF has no month/year filter, so
-the sidebar hides those selectors there, lists **Geral** first and groups the other pages
+whatever the mode was when `App` last rendered). On PF
+the sidebar lists **Geral** first and groups the other pages
 under **Investimentos** (Conta investimento, Renda Fixa, Tesouro Direto, Fundos Imobiliários) and **Conta** (Conta, Cartão, Previsão).
+
+The period is picked at the top of each page with `PeriodHeader` (`components/spending.tsx`),
+never in the sidebar: two lists, the years and the months of the selected one. A period is one
+string, "2026" or "2026-03" (`isMonth` in `lib/year.tsx`), which the dates in it start with. No month
+selected is the whole year, clicking the selected month clears it, and choosing a year shows all of
+it. The 12 months are always listed, so switching never moves anything; one without data
+(on PF) or still to come (on CNPJ) is disabled.
+
+The CNPJ pages use it through `components/CompanyHeader.tsx`, over one period they all share,
+of which a reload keeps only the year. Remessas, Notas Fiscais, Despesas and Conta
+list the whole year or one month; Distribuição de Lucros and Impostos are `annual` and offer only
+the years. With no month selected the Dashboard cards show the current one (December in a past
+year), and Despesas offers only the current month's recurring services.
 
 **Config** (everything under `/config`) is a third module that belongs to neither side: the
 switch shows with nothing selected, and visiting it never changes the remembered side. Each
@@ -209,7 +223,7 @@ Rotinas (CNPJ expenses and PF maturity notices).
 ### Pessoa Física: a carteira
 
 **Geral** (`/pf/geral`, `PersonalOverview.tsx`) is the PF landing page: what was received and
-where it was spent, by year (listed first) or month, read only. `lib/overview.ts` (pure) replaces a card
+where it was spent, by year or month, read only. `lib/overview.ts` (pure) replaces a card
 payment by the purchases of the invoice it paid, so nothing counts twice and "Gasto" always
 equals "Saídas" on Conta. That needs a payment of exactly the invoice's total; any other stays
 as one "Cartão" line. The card therefore counts in the month its invoice is paid.
@@ -330,7 +344,7 @@ transaction. The previous invoice's payment ("Pagamento...", negative) is skippe
 other negative is a refund and reduces the totals. "Ainda a vencer" and "Parcelas já
 contratadas" project the remaining installments of the selected invoice only; "Parcelas em aberto",
 beside the chart, lists the purchases behind it with what is left and the last month.
-The "Fatura | Ano" switch swaps the page for a year (by invoice month): totals, one
+It opens on the latest invoice. With no month selected it shows the year (by invoice month): totals, one
 column per invoice, the categories of the year and "Projeção das próximas faturas" (6
 months). The projection always starts from the latest invoice: its installments still to
 come plus the average cash purchases of the last 3 invoices, refunds excluded.
@@ -349,8 +363,8 @@ improving the inference reaches old invoices. That correction follows the purcha
 (`samePurchase`) to its other installments and survives a reimport.
 
 **Conta** (`/pf/conta`) shows the bank statement (`Data;Hora;Descricao;Valor;Saldo`), with the
-same month/year layout as Cartão (shared pieces in `components/spending.tsx`), except that, like
-Geral, it lists the year first and opens on it. `lib/account.ts` (pure) parses it and refuses a file whose
+same layout as Cartão (shared pieces in `components/spending.tsx`), except that, like
+Geral, it opens on the latest year. `lib/account.ts` (pure) parses it and refuses a file whose
 balances do not follow from one row to the next. `POST /api/account/import` replaces everything stored between the file's
 first and last transactions: the bank exports the last 90 days, so files overlap, and a
 transaction that comes back keeps its own category. A jump in the stored balances shows
@@ -365,7 +379,7 @@ a payment of its exact amount wins over the mark, which changes nothing on Geral
 broker's statement (XLSX, read by `lib/xlsx.ts` with browser APIs, no library)
 goes through the same endpoint with `account: "broker"` and feeds
 **Conta investimento** (`components/BrokerMovements.tsx`): idle balance, what was applied by kind and what
-was earned. Its period selector affects only "Movimentação" and opens on the year, listed first. Each page imports only its own file (shared pieces in `components/statements.tsx`); both show the
+was earned. Its period picker affects only "Movimentação" and opens on the latest year. Each page imports only its own file (shared pieces in `components/statements.tsx`); both show the
 transfers paired between the two statements. "Não bate com o extrato" (`lib/assets.ts`, pure, read only; hidden when all matches)
 closes the chain Distribuição de lucros -> Conta -> Conta investimento -> assets: purchases
 against Renda Fixa and Tesouro (exact amount, days apart, or one title bought in parts) and FIIs (cost
@@ -526,7 +540,8 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   the quarterly DARF, the R$50k invoice meter above monthly revenue, ...), most urgent
   first. Every card shares one height and every chart another, and the chart is pinned
   to the bottom of its cell, so the rows line up and no list has to scroll. No section
-  headers or collapse: the subtitle names the period and every month card repeats it.
+  headers or collapse: the subtitle names the year and the cards' month, and every month card
+  repeats it.
   The cards live in `components/OverviewSections.tsx`, one component each so the page
   can interleave them. Creating records is not a button row on the page: each sidebar
   entry that owns a collection carries a "+" that only shows while the pointer is on
@@ -535,7 +550,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   IRRF quota, the quarterly assessment) is a hint here and gets the full explanation on
   its own page.
 - **Conta (`/conta`)** is the company's bank statement (CSV
-  `Data,Lançamento,Descrição,Entrada,Saída,Saldo do dia`), driven by the sidebar month.
+  `Data,Lançamento,Descrição,Entrada,Saída,Saldo do dia`), for the selected year or month.
   "Saldo do dia" is really what moved in the day: every day has to add up to it or the file is
   refused, and no account balance is known. "[Não contabilizado]" rows are skipped. It is
   stored through `/api/account/import` with `account: "company"`. `lib/companyAccount.ts`
@@ -549,7 +564,8 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   transaction's own mark is an exception to its name's).
   Personal expenses add to the registered distributions in "Distribuição de lucros em ANO",
   on this page only: they create no record and do not touch the IRRF. Several transactions may share a
-  record. "Não bate" and "Fora do extrato" list the year's differences. In "Não bate"
+  record. "Não bate" and "Fora do extrato" list the year's differences in
+  both views. In "Não bate"
   several payments without a record can be selected and marked at once. "Relacionar"
   asks whether to correct an invoice or expense to what the statement shows
   (`correctionFor`); nothing else there changes a record.

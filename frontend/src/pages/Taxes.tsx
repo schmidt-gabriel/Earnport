@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { pb, brl, fmtDate } from "../lib/pb";
+import { localDay } from "../lib/coverage";
 import { MONTHS, useYear } from "../lib/year";
 import { useCollection } from "../lib/useCollection";
 import { IRRF_START_YEAR, irrfDueDate, type ProfitDistribution } from "../lib/types";
+import CompanyHeader from "../components/CompanyHeader";
 import { Button, Card } from "../components/ui";
 
 type Quarter = {
@@ -24,7 +26,6 @@ type TaxResponse = {
 };
 
 const QUARTER_MONTHS = ["jan-mar", "abr-jun", "jul-set", "out-dez"];
-const today = () => new Date().toISOString().slice(0, 10);
 
 async function authFetch(path: string, init?: RequestInit) {
   const res = await fetch(path, {
@@ -119,7 +120,7 @@ function IrrfSection({ rows }: { rows: IrrfMonth[] }) {
 }
 
 export default function Taxes() {
-  const { year } = useYear(); // global, selected in the sidebar
+  const { year } = useYear();
   const qc = useQueryClient();
 
   const { data, isLoading, error } = useQuery<TaxResponse>({
@@ -158,14 +159,12 @@ export default function Taxes() {
           amount: r.irrf,
         })),
     ].sort((a, b) => a.due.localeCompare(b.due));
-    return obligations.find((o) => o.due >= today()) ?? obligations[0];
+    return obligations.find((o) => o.due >= localDay(new Date())) ?? obligations[0];
   })();
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Impostos · {year}</h1>
-      </div>
+      <CompanyHeader annual title="Impostos" />
 
       {isLoading && <p className="text-neutral-500 dark:text-neutral-400">Calculando…</p>}
       {error && <p className="text-red-600">{(error as Error).message}</p>}
