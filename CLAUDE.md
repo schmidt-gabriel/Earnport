@@ -543,8 +543,8 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
 - Tax parameters and limits are configurable/constants, never guessed from memory; the
   real DARFs are the source of truth.
 - After changing collections, add a Go migration under `backend/migrations/` (applied on
-  startup). To change a field type, remove + re-add (data in that column is dropped;
-  reimport `backup.json`).
+  startup) and update the diagrams in `docs/database.md`. To change a field type, remove +
+  re-add (data in that column is dropped; reimport `backup.json`).
 - Dates are stored as PocketBase datetimes; the UI works with calendar dates and uses
   **local** time for "current month" logic (not UTC).
 - **Dashboard (`/`)** is the single landing page (the old "Visão geral" was merged into

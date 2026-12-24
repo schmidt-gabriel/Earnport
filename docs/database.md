@@ -1,0 +1,414 @@
+# Database
+
+The schema after every migration in `backend/migrations`: 23 collections of the app, in PocketBase
+(SQLite). PocketBase adds its own system collections (`_superusers` for the login, `_mfas`, `_otps`,
+`_externalAuths`, `_authOrigins`), which are not drawn here.
+
+The two sides of the app share the database. Collections of Pessoa Física end in `_invest`.
+
+**How to read the diagrams**
+
+- **Solid line:** a relation field, marked `FK`. PocketBase enforces it on every save and delete; the
+  SQLite tables themselves have no `FOREIGN KEY`.
+- **Dashed line:** a link only the code makes, by name, value, date or a key kept as text. The database
+  knows nothing about it, so nothing is blocked or deleted along with it.
+- `PK` is the primary key and `UK` a field with a unique index. A `select` lists its values.
+
+## CNPJ
+
+Two diagrams, joined by the invoices and the taxes. A box without fields is described in the other one.
+
+### Revenue and taxes
+
+```mermaid
+erDiagram
+    platforms |o--o{ clients : "default_platform"
+    clients ||--o{ remittances : "client"
+    platforms ||--o{ remittances : "platform"
+    platforms ||--o{ imports : "platform"
+
+    imports }o..o| tax_periods : "revenue of the quarter"
+    settings ||..o{ tax_periods : "tax rates"
+
+    platforms {
+        text id PK
+        text name
+        bool active
+        autodate created
+        autodate updated
+    }
+    clients {
+        text id PK
+        text name
+        number monthly_amount
+        select billing_type "monthly, hourly"
+        select pay_frequency "monthly, weekly"
+        bool active
+        autodate created
+        autodate updated
+        relation default_platform FK
+    }
+    remittances {
+        text id PK
+        relation client FK
+        number amount_usd
+        date pay_day
+        text notes
+        autodate created
+        autodate updated
+        relation platform FK
+    }
+    imports {
+        text id PK
+        number amount_usd
+        date convert_day
+        number rate
+        number amount_brl
+        text notes
+        autodate created
+        autodate updated
+        relation platform FK
+    }
+    settings {
+        text id PK
+        text company_name
+        text cnpj
+        number irpj_presumption_reduced
+        number irpj_presumption_standard
+        number irpj_reduced_annual_limit
+        number irpj_rate
+        number irpj_adicional_rate
+        number irpj_adicional_threshold
+        number csll_presumption
+        number csll_rate
+        number inss_monthly
+        number dollar_rate
+        date dollar_rate_at
+        autodate updated
+    }
+    tax_periods {
+        text id PK
+        number year
+        number quarter
+        number revenue
+        number base_irpj
+        number irpj
+        number irpj_adicional
+        number base_csll
+        number csll
+        number total
+        bool locked
+        autodate created
+        autodate updated
+    }
+```
+
+| Collection | What it holds | Unique | On delete |
+|---|---|---|---|
+| `platforms` | Platforms that receive the USD | | Blocked while a remittance or import uses it; clears the `default_platform` of clients |
+| `clients` | Clients and what each one pays | | Blocked while a remittance uses it |
+| `remittances` | USD received from a client | | |
+| `imports` | USD converted to BRL (Notas Fiscais), the revenue the taxes are computed on | | |
+| `tax_periods` | Snapshot of a quarter's IRPJ and CSLL, frozen while `locked` | None: the code keeps one per `year` and `quarter` | |
+| `settings` | Tax rates and company data, in a single record | None: the code reads the first record | |
+
+Links made only in code:
+
+- **Imports to taxes:** `revenueByQuarter` (`backend/internal/api/tax.go`) sums `imports.amount_brl` by
+  the quarter of `convert_day`. With the rates in `settings` it gives the taxes, which `enrichYear`
+  (`tax_periods.go`) saves once the quarter is due. A locked quarter no longer follows its imports.
+
+### Expenses, profits and bank statement
+
+```mermaid
+erDiagram
+    recurring_services |o..o{ expenses : "same name"
+    imports |o..o{ account_transactions : "link or amount"
+    tax_periods |o..o{ account_transactions : "link or amount"
+    expenses |o..o{ account_transactions : "link or amount"
+    profit_distributions |o..o{ account_transactions : "link or amount"
+    account_rules |o..o{ account_transactions : "same name"
+
+    recurring_services {
+        text id PK
+        text name
+        number exp_day
+        number default_amount
+        autodate created
+        autodate updated
+        select payment_type "auto, manual"
+        text category
+    }
+    expenses {
+        text id PK
+        date date
+        number amount
+        text notes
+        autodate created
+        autodate updated
+        bool scheduled
+        bool paid
+        select payment_type "auto, manual"
+        text category
+        text payee
+        select currency "BRL, USD"
+    }
+    profit_distributions {
+        text id PK
+        date month
+        number amount
+        text notes
+        autodate created
+        autodate updated
+        number irrf
+        bool other_account
+    }
+    account_rules {
+        text id PK
+        text party UK
+        select mark "none, personal"
+        autodate created
+        autodate updated
+    }
+    account_transactions {
+        text id PK
+        date date
+        number position
+        text description
+        number amount
+        text link
+        autodate created
+        autodate updated
+    }
+```
+
+| Collection | What it holds | Unique | On delete |
+|---|---|---|---|
+| `expenses` | Expenses, paid or still to pay | | |
+| `recurring_services` | Services expected every month | | |
+| `profit_distributions` | Profit distributed. `irrf` is the record's share of the tax on its whole month. `other_account` is no longer used | | |
+| `account_transactions` | The company's bank statement. `position` is the order in the imported file | | |
+| `account_rules` | Mark given to everything with a name | `party` | |
+
+Links made only in code:
+
+- **Statement to records:** `account_transactions.link` is empty, `none`, `personal` or a key such as
+  `expenses:<id>` (`tax_periods:<id>:irpj` or `:csll` for a tax). It is text, not a relation: once the
+  record is deleted the key finds nothing and the transaction is matched automatically again. With no
+  `link`, `matchCompany` (`frontend/src/lib/companyAccount.ts`) looks for the exact amount within 10 days
+  (in the same month for an expense or a record dated on the 1st), then an expense with a similar name
+  within 5%, then several payments of the month that add up to a distribution, or two to an expense. This
+  is worked out on display and never stored. USD expenses are left out.
+- **Name to mark:** `account_rules.party` is `in:NAME` or `out:NAME`, compared with the statement by
+  `companyKey` in the same file. It only applies to what no record explains.
+- **Service to expense:** an expense whose `payee` or `category` is the service's `name` pays it
+  (`expenseMatchesService` in `frontend/src/lib/types.ts`). `autoRegisterAutoServices`
+  (`backend/internal/api/autoregister.go`) creates that expense for the automatic ones.
+
+## Pessoa Física
+
+Two diagrams, joined by the statements. A box without fields is described in the other one.
+
+### Account and card
+
+```mermaid
+erDiagram
+    card_invoices_invest ||--o{ card_transactions_invest : "invoice"
+
+    card_rules_invest |o..o{ card_transactions_invest : "same merchant"
+    recurring_rules_invest |o..o{ card_transactions_invest : "same name or category"
+    recurring_rules_invest |o..o{ account_transactions_invest : "same name or category"
+    account_transactions_invest }o..o| card_invoices_invest : "bill payment"
+    account_rules_invest |o..o{ account_transactions_invest : "same name"
+    profit_distributions |o..o| account_transactions_invest : "amount and date"
+
+    card_rules_invest {
+        text id PK
+        text merchant UK
+        text category
+        autodate created
+        autodate updated
+    }
+    card_invoices_invest {
+        text id PK
+        text month UK
+        autodate created
+        autodate updated
+        bool paid_elsewhere
+    }
+    card_transactions_invest {
+        text id PK
+        relation invoice FK
+        date date
+        text merchant
+        text holder
+        number amount
+        number installment
+        number installments
+        text category
+        autodate created
+        autodate updated
+    }
+    recurring_rules_invest {
+        text id PK
+        text key UK
+        select mark "repeat, once"
+        autodate created
+        autodate updated
+    }
+    account_rules_invest {
+        text id PK
+        text party UK
+        text category
+        autodate created
+        autodate updated
+    }
+    account_transactions_invest {
+        text id PK
+        date date
+        number position
+        text description
+        number amount
+        number balance
+        text category
+        autodate created
+        autodate updated
+    }
+```
+
+`profit_distributions` is on the CNPJ side.
+
+| Collection | What it holds | Unique | On delete |
+|---|---|---|---|
+| `card_invoices_invest` | One card invoice per month (`YYYY-MM`) | `month` | Deletes its transactions (cascade) |
+| `card_transactions_invest` | The purchases and refunds of an invoice. `category` is only filled when chosen by hand | | |
+| `card_rules_invest` | Category of a merchant | `merchant` | |
+| `account_transactions_invest` | The bank statement. `category` is only filled when chosen by hand | | |
+| `account_rules_invest` | Category of a name | `party` | |
+| `recurring_rules_invest` | Whether a name or category repeats in the forecast | `key` | |
+
+Links made only in code, all worked out on display and never stored:
+
+- **Invoice to its payment:** `matchCardBills` (`frontend/src/lib/account.ts`) ties each "PAGAMENTO DE
+  FATURA" to the invoice with the same total, else to the one of the next month or of the same month. An
+  invoice with `paid_elsewhere` only takes a payment of its exact total.
+- **Rules to transactions:** `card_rules_invest.merchant` is compared by `merchantKey` (`card.ts`) and
+  `account_rules_invest.party`, `in:NAME` or `out:NAME`, by `partyKey` (`account.ts`). The transaction's
+  own `category` comes first. `recurring_rules_invest.key` is `name:KEY` or `category:NAME`, compared in
+  `forecast.ts`; the name comes first.
+- **Profit distributions to the account:** `matchProfits` (`account.ts`) looks for a transfer of the same
+  amount, net of `irrf`, within 5 days. It is the only link between the two sides of the app.
+
+### Investments
+
+```mermaid
+erDiagram
+    fiis_invest ||--o{ fii_dividends_invest : "fii"
+
+    fii_dividends_invest |o..o| broker_transactions_invest : "ticker, amount and date"
+    fiis_invest |o..o{ broker_transactions_invest : "purchase"
+    account_transactions_invest |o..o| broker_transactions_invest : "transfer"
+    investments_invest |o..o{ broker_transactions_invest : "purchase"
+    investments_invest ||..o{ notifications_invest : "id inside key"
+    settings_invest ||..o{ investments_invest : "reference rates"
+
+    fiis_invest {
+        text id PK
+        text ticker UK
+        text name
+        text broker
+        number quantity
+        number average_price
+        number current_price
+        date quoted_at
+        text notes
+        autodate created
+        autodate updated
+    }
+    fii_dividends_invest {
+        text id PK
+        relation fii FK
+        date payment_date
+        number amount
+        text notes
+        autodate created
+        autodate updated
+    }
+    broker_transactions_invest {
+        text id PK
+        date date
+        number position
+        text description
+        number amount
+        number balance
+        autodate created
+        autodate updated
+    }
+    settings_invest {
+        text id PK
+        number cdi_rate
+        autodate updated
+        number ipca_rate
+        bool ipca_rate_set
+        number cash_balance
+        url notification_webhook_url
+        number selic_rate
+        bool selic_rate_set
+        number account_balance
+        date account_balance_at
+        number card_closing_day
+        number card_due_day
+    }
+    investments_invest {
+        text id PK
+        text name
+        select kind "cdb, lci_lca, tesouro"
+        number cdi_pct
+        select liquidity "daily, maturity, market"
+        date maturity
+        text notes
+        autodate created
+        autodate updated
+        number amount
+        date applied_at
+        text broker
+        select indexer "cdi, ipca, fixed, selic"
+        number rate_pct
+        number current_value
+    }
+    notifications_invest {
+        text id PK
+        text key UK
+        text event
+        autodate sent_at
+    }
+```
+
+| Collection | What it holds | Unique | On delete |
+|---|---|---|---|
+| `investments_invest` | Fixed income and Tesouro Direto positions. `cdi_pct` is only kept for old backups | | |
+| `fiis_invest` | Real estate funds (FIIs) held | `ticker` | Deletes its dividends (cascade) |
+| `fii_dividends_invest` | Distributions received from a fund | | |
+| `broker_transactions_invest` | The broker's statement | | |
+| `notifications_invest` | Maturity notices already sent. Left out of exports and backups | `key` | |
+| `settings_invest` | Reference rates, account balance typed by hand, card days and webhook address, in a single record. `cash_balance` is no longer used | None: the code reads one record | |
+
+Links made only in code:
+
+- **Account to broker:** `matchTransfers` (`frontend/src/lib/account.ts`) pairs what left one statement
+  with the same amount in the other, within 3 days. Worked out on display, never stored.
+- **Broker to assets:** `matchAssets` (`assets.ts`) pairs purchases with `investments_invest.amount`
+  (`applied_at` within 5 days) and with the cost of each fund (within 0.1%), one to one or one asset
+  bought in parts. Dividends are paired by ticker and amount, within 5 days. Worked out on display, never
+  stored.
+- **Position to notice:** `notifyUpcomingMaturities` (`backend/internal/api/notify.go`) stores the key
+  `maturity:<investment id>:<maturity>:<days>`, so each notice goes out once. Deleting the position leaves
+  its notices behind.
+- **Rates to positions:** the estimates use the CDI, IPCA and Selic of `settings_invest`, read by
+  `ratesOf` (`frontend/src/lib/invest.ts`). They are never stored.
+
+## Keeping it up to date
+
+A migration that adds, changes or drops a collection, field, relation or index updates this file in the
+same pull request: the entity in the diagram, its line in the table and, if the code ties it to
+something, the dashed line and its sentence.
