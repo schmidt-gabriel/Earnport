@@ -842,7 +842,7 @@ export function LineChart({
           </svg>
           <Tooltip
             tip={
-              hover === null
+              hover === null || !hovered.length // no line reaches this month
                 ? null
                 : {
                     x: x(hover),
