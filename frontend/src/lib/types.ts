@@ -183,6 +183,7 @@ export const EXPENSE_CATEGORIES = [
   "Outros",
 ];
 
-// Categories that are taxes. Free text, so the case does not count.
-const TAX_CATEGORIES = ["DARF INSS", "DARF CSLL", "DARF IRPJ", "IMPOSTOS"];
+// Categories that are taxes. Free text, so the case does not count;
+// "IMPOSTO" is what older records carry.
+const TAX_CATEGORIES = ["DARF INSS", "DARF CSLL", "DARF IRPJ", "IMPOSTOS", "IMPOSTO"];
 export const isTaxExpense = (e: Expense) => TAX_CATEGORIES.includes(e.category.trim().toUpperCase());

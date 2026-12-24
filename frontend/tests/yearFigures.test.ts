@@ -4,6 +4,7 @@ import {
   averageRate,
   categoryChanges,
   categoryTotals,
+  changePct,
   cumulativeInvoiced,
   invoicedToDate,
   receivedByClient,
@@ -124,6 +125,15 @@ test("the top clients are those of the whole range, the same in every bucket", (
   assert.deepEqual(receivedByClient([], ["2025"], 3), { top: [], hasOthers: false, values: [[]] });
 });
 
+test("only what was received in the periods ranks the clients", () => {
+  const rows = [
+    received("old", "2022-12-31", 9000), received("next", "2026-01-01", 9000),
+    received("a", "2024-01-01", 30), received("b", "2025-01-01", 20),
+  ];
+  assert.deepEqual(receivedByClient(rows, ["2024", "2025"], 2), { top: ["a", "b"], hasOthers: false, values: [[30, 0], [0, 20]] });
+  assert.deepEqual(receivedByClient(rows, ["2024", "2025"], 1), { top: ["a"], hasOthers: true, values: [[30, 0], [0, 20]] });
+});
+
 test("a past year compares its categories with the whole year before", () => {
   const expenses = [
     expense("2024-01-10", 100, { category: "Internet" }),
@@ -194,4 +204,41 @@ test("category totals show Outros once, even when the real one is among the bigg
   // With nothing to fold it is a category like the others, in its own place.
   assert.deepEqual(categoryTotals(expenses, 3).map((c) => c.category), ["A", "Outros", "B", "C"]);
   assert.deepEqual(categoryTotals([]), []);
+});
+
+test("a category typed in another case or with spaces is the same one, under its latest spelling", () => {
+  const expenses = [
+    expense("2025-02-01", 60, { category: "Internet " }),
+    expense("2025-01-01", 40, { category: "internet" }),
+    expense("2024-06-01", 50, { category: "INTERNET" }),
+    expense("2024-07-01", 10, { category: "CURSO" }),
+  ];
+  assert.deepEqual(categoryChanges(2025, expenses, on(2026, 3, 1)), [
+    { category: "Internet", amount: 100, previous: 50, change: 100, isNew: false },
+    { category: "CURSO", amount: 0, previous: 10, change: -100, isNew: false },
+  ]);
+  // The order of the rows given does not matter.
+  assert.deepEqual(categoryTotals([...expenses].reverse()), [
+    { category: "Internet", amount: 150 },
+    { category: "CURSO", amount: 10 },
+  ]);
+});
+
+test("Outros in any spelling is the one the small categories fold into", () => {
+  const expenses = [
+    expense("2025-01-01", 90, { category: "OUTROS" }),
+    expense("2025-02-01", 5, { category: " outros" }),
+    expense("2025-03-01", 5, { category: "Outros" }),
+    expense("2025-01-02", 50, { category: "A" }),
+    expense("2025-01-03", 30, { category: "B" }),
+    expense("2024-01-03", 55, { category: "outros" }),
+  ];
+  assert.deepEqual(categoryTotals(expenses.slice(0, 5), 1), [
+    { category: "A", amount: 50 },
+    { category: "Outros", amount: 130 },
+  ]);
+  assert.deepEqual(categoryChanges(2025, expenses, on(2026, 3, 1), 2)[0],
+    { category: "Outros", amount: 100, previous: 55, change: changePct(100, 55), isNew: false });
+  // None filed there: the name is ours.
+  assert.deepEqual(categoryTotals(expenses.slice(3, 5), 1).map((c) => c.category), ["A", "Outros"]);
 });

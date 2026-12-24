@@ -65,18 +65,19 @@ export function averageRate(year: number, imports: ImportRecord[] = []) {
 }
 
 // USD received per client in each period ("2026" or "2026-03"). The top clients
-// are those of all the rows given, so they are the same in every period; the
+// are those of all these periods together, so they are the same in each one; the
 // others, if any, are added up in one last value.
 export function receivedByClient(rows: Remittance[], periods: string[], limit: number) {
   const totals = new Map<string, number>();
-  rows.forEach((r) => totals.set(r.client, (totals.get(r.client) ?? 0) + r.amount_usd));
+  const charted = rows.filter((r) => periods.some((p) => r.pay_day.startsWith(p)));
+  charted.forEach((r) => totals.set(r.client, (totals.get(r.client) ?? 0) + r.amount_usd));
   const top = [...totals.entries()]
     .sort((a, b) => b[1] - a[1])
     .slice(0, limit)
     .map(([id]) => id);
   const hasOthers = totals.size > top.length;
   const values = periods.map((period) => {
-    const received = inPeriod(rows, (r) => r.pay_day, period);
+    const received = inPeriod(charted, (r) => r.pay_day, period);
     const of = (match: (r: Remittance) => boolean) => sumOf(received.filter(match), (r) => r.amount_usd);
     return [
       ...top.map((id) => of((r) => r.client === id)),
@@ -89,30 +90,41 @@ export function receivedByClient(rows: Remittance[], periods: string[], limit: n
 const OTHERS = "Outros";
 const TOP_CATEGORIES = 8;
 
-// The rows of a list of categories already in order, each with the categories
-// it adds up. Those beyond `limit` fold into "Outros", with the ones filed there,
+// Free text, so neither the case nor the spaces around make another category.
+const keyOf = (category: string) => category.trim().toLowerCase();
+
+// Each category by its key, under the spelling of its latest expense.
+function spellings(rows: Expense[]) {
+  const latest = new Map<string, Expense>();
+  rows.forEach((e) => {
+    const known = latest.get(keyOf(e.category));
+    if (!known || e.date > known.date) latest.set(keyOf(e.category), e);
+  });
+  return new Map([...latest].map(([key, e]) => [key, e.category.trim()]));
+}
+
+// The rows of a list of category keys already in order, each with the ones it
+// adds up. Those beyond `limit` fold into "Outros", with the ones filed there,
 // so it never shows twice.
-function foldCategories(sorted: string[], limit: number): { category: string; of: string[] }[] {
-  const named = sorted.filter((c) => c !== OTHERS);
-  if (named.length <= limit) return sorted.map((category) => ({ category, of: [category] }));
+function foldCategories(sorted: string[], limit: number): { key: string; of: string[] }[] {
+  const others = keyOf(OTHERS);
+  const named = sorted.filter((key) => key !== others);
+  if (named.length <= limit) return sorted.map((key) => ({ key, of: [key] }));
   return [
-    ...named.slice(0, limit).map((category) => ({ category, of: [category] })),
-    { category: OTHERS, of: [OTHERS, ...named.slice(limit)] },
+    ...named.slice(0, limit).map((key) => ({ key, of: [key] })),
+    { key: others, of: [others, ...named.slice(limit)] },
   ];
 }
 
-const totalOf = (rows: Expense[], categories: string[]) =>
-  sumOf(rows.filter((e) => categories.includes(e.category)), (e) => e.amount);
+const totalOf = (rows: Expense[], keys: string[]) =>
+  sumOf(rows.filter((e) => keys.includes(keyOf(e.category))), (e) => e.amount);
 
 // The expenses given by category, biggest first.
 export function categoryTotals(rows: Expense[], limit = TOP_CATEGORIES) {
-  const sorted = [...new Set(rows.map((e) => e.category))]
-    .map((category) => ({ category, amount: totalOf(rows, [category]) }))
-    .sort((a, b) => b.amount - a.amount);
-  return foldCategories(sorted.map((c) => c.category), limit).map(({ category, of }) => ({
-    category,
-    amount: totalOf(rows, of),
-  }));
+  const names = spellings(rows);
+  const row = (key: string, of = [key]) => ({ category: names.get(key) ?? OTHERS, amount: totalOf(rows, of) });
+  const sorted = [...names.keys()].sort((a, b) => row(b).amount - row(a).amount);
+  return foldCategories(sorted, limit).map(({ key, of }) => row(key, of));
 }
 
 // Expenses of a year by category, biggest first, against the year before. The
@@ -124,20 +136,22 @@ export function categoryChanges(year: number, expenses: Expense[] = [], today = 
   const current = rowsOf(year);
   const before = rowsOf(year - 1);
   const wholeBefore = inPeriod(paid, (e) => e.date, year - 1);
-  const row = (category: string, categories = [category]) => {
-    const amount = totalOf(current, categories);
-    const previous = totalOf(before, categories);
+  const names = spellings([...current, ...before]);
+  const row = (key: string, of = [key]) => {
+    const amount = totalOf(current, of);
+    const previous = totalOf(before, of);
     return {
-      category,
+      category: names.get(key) ?? OTHERS,
       amount,
       previous,
       change: changePct(amount, previous),
       // Not in the year before at all, rather than only later in it.
-      isNew: wholeBefore.length > 0 && !wholeBefore.some((e) => categories.includes(e.category)),
+      isNew: wholeBefore.length > 0 && !wholeBefore.some((e) => of.includes(keyOf(e.category))),
     };
   };
-  const rows = [...new Set([...current, ...before].map((e) => e.category))]
-    .map((c) => row(c))
-    .sort((a, b) => b.amount - a.amount || b.previous - a.previous);
-  return foldCategories(rows.map((r) => r.category), limit).map(({ category, of }) => row(category, of));
+  const sorted = [...names.keys()]
+    .map((key) => ({ key, ...row(key) }))
+    .sort((a, b) => b.amount - a.amount || b.previous - a.previous)
+    .map((r) => r.key);
+  return foldCategories(sorted, limit).map(({ key, of }) => row(key, of));
 }
