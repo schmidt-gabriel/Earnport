@@ -37,6 +37,58 @@ export function Button({
   );
 }
 
+// Header of every page: the title on the left, the actions on the right and, in
+// `center`, the period lists (PeriodHeader). They are centred on the page whatever
+// the width of the other two, on the title's line from 61rem of its own width
+// (the same on every page), and on a line right below it when narrower. The
+// height does not depend on the subtitle, so nothing moves between pages.
+export function PageHeader({
+  title,
+  subtitle,
+  center,
+  section = false,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  center?: ReactNode;
+  section?: boolean; // heads a part of a page instead of the page
+  children?: ReactNode;
+}) {
+  const heading = (
+    <div className="sm:min-h-14">
+      {section ? (
+        <h2 className="text-lg font-semibold">{title}</h2>
+      ) : (
+        <h1 className="text-2xl font-semibold">{title}</h1>
+      )}
+      {subtitle && (
+        <p className={`mt-1 text-sm tabular-nums text-neutral-500 dark:text-neutral-400 ${center ? "whitespace-nowrap" : ""}`}>
+          {subtitle}
+        </p>
+      )}
+    </div>
+  );
+  if (!center)
+    return (
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        {heading}
+        {children}
+      </div>
+    );
+  return (
+    <div className="@container">
+      <div className="grid grid-cols-[1fr_auto] items-start gap-x-4 gap-y-3 @min-[61rem]:grid-cols-[1fr_auto_1fr]">
+        {heading}
+        <div className="col-span-full row-start-2 min-w-0 @min-[61rem]:col-span-1 @min-[61rem]:col-start-2 @min-[61rem]:row-start-1">
+          {center}
+        </div>
+        <div className="col-start-2 row-start-1 flex justify-end @min-[61rem]:col-start-3">{children}</div>
+      </div>
+    </div>
+  );
+}
+
 // Outcome of a form's last action, beside its buttons.
 export function SaveStatus({ status }: { status: { ok: boolean; text: string } | null }) {
   if (!status) return null;

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ColumnChart } from "../components/charts";
 import { CategoryBreakdown, StatCards, monthLabel } from "../components/spending";
-import { Button, Card } from "../components/ui";
+import { Button, Card, PageHeader } from "../components/ui";
 import { accountRuleMap, type AccountRule, type AccountTransaction } from "../lib/account";
 import type { CardInvoice, CardRule, CardTransaction } from "../lib/card";
 import { wholeMonths } from "../lib/coverage";
@@ -146,12 +146,7 @@ export default function Forecast() {
 
   return (
     <div className="viz space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Previsão</h1>
-        <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
-          {ready && history ? `Média de ${history}` : "Próximos meses"}
-        </p>
-      </div>
+      <PageHeader title="Previsão" subtitle={ready && history ? `Média de ${history}` : "Próximos meses"} />
 
       {!ready || !history ? (
         <Card className="p-10 text-center text-sm text-neutral-500 dark:text-neutral-400">

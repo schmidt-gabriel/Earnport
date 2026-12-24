@@ -202,9 +202,11 @@ the sidebar lists **Geral** first and groups the other pages
 under **Investimentos** (Conta investimento, Renda Fixa, Tesouro Direto, Fundos Imobiliários) and **Conta** (Conta, Cartão, Previsão).
 
 The period is picked at the top of each page with `PeriodHeader` (`components/spending.tsx`),
-never in the sidebar: two lists, the years and the months of the selected one, on the same line. The
-header's own width decides the layout, with one threshold for every page: between the title and the
-button, on a line of their own below them, or, where one line does not fit, one line each. A period is
+never in the sidebar: two lists, the years and the months of the selected one, on the same line, centred
+on the page. Every page heads with `PageHeader` (`components/ui.tsx`), the only place that lays this out:
+title on the left, lists in the middle, actions on the right. The header's own width decides, with one
+threshold for every page: the lists sit on the title's line or, where that does not fit, on a line right
+below it. On a phone each list has its own line, so the year stays in sight while the months scroll. A period is
 one string, "2026" or "2026-03" (`isMonth` in `lib/period.ts`, pure), which the dates in it start with.
 No month selected is the whole year, clicking the selected month clears it, and choosing a year shows
 all of it. The 12 months are always listed, so switching never moves anything; one without data

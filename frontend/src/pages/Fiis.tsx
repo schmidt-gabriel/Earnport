@@ -15,7 +15,7 @@ import {
   type FiiDividend,
   type FiiHolding,
 } from "../lib/fiis";
-import { Button, Card, Field, Input, Modal, MoneyInput, Select, SortSelect, TableCard } from "../components/ui";
+import { Button, Card, Field, Input, Modal, MoneyInput, PageHeader, Select, SortSelect, TableCard } from "../components/ui";
 import { useSortPref } from "../lib/useSortPref";
 
 const emptyFii = {
@@ -174,13 +174,7 @@ export default function Fiis() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">Fundos Imobiliários</h1>
-          <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
-            Renda variável · cotações e proventos manuais
-          </p>
-        </div>
+      <PageHeader title="Fundos Imobiliários" subtitle="Renda variável · cotações e proventos manuais">
         <div className="flex items-center gap-2 max-sm:flex-wrap max-sm:[&>label]:w-full">
           <SortSelect value={sort} onChange={setSort} dateLabel="Data de cadastro" />
           <Button variant="ghost" disabled={fiis.length === 0} onClick={() => openNewDividend()}>
@@ -188,7 +182,7 @@ export default function Fiis() {
           </Button>
           <Button onClick={openNewFii}>+ FII</Button>
         </div>
-      </div>
+      </PageHeader>
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {[
