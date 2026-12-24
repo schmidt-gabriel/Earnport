@@ -147,7 +147,7 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
             {brl(total.amount)} aplicados
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 max-sm:flex-wrap">
           <SortSelect value={sort} onChange={setSort} dateLabel="Data de aplicação" />
           <Button onClick={openNew}>+ Adicionar</Button>
         </div>

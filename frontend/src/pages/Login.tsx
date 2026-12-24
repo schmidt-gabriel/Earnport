@@ -21,7 +21,7 @@ export default function Login({ onAuth }: { onAuth: () => void }) {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-neutral-100 p-4 dark:bg-neutral-950">
+    <div className="flex min-h-dvh items-center justify-center bg-neutral-100 p-4 dark:bg-neutral-950">
       <Card className="w-full max-w-sm">
         <form onSubmit={submit} className="space-y-5 p-8">
           <div className="space-y-1">

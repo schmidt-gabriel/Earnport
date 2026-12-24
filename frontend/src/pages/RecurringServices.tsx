@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useCollection } from "../lib/useCollection";
 import type { RecurringService } from "../lib/types";
 import { brl } from "../lib/pb";
-import { Button, Card, Field, Input, Modal, MoneyInput, Select } from "../components/ui";
+import { Button, Field, Input, Modal, MoneyInput, Select, TableCard } from "../components/ui";
 
 const empty = { name: "", category: "", exp_day: "", default_amount: "", payment_type: "manual" };
 
@@ -47,60 +47,58 @@ export default function RecurringServices() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between max-lg:gap-4">
         <p className="text-sm text-neutral-500 dark:text-neutral-400">
           Vencimentos mensais acompanhados no Overview (marcados como pagos via
           despesa com o mesmo recebedor no mês).
         </p>
-        <Button onClick={openNew}>+ Adicionar</Button>
+        <Button className="max-lg:shrink-0" onClick={openNew}>+ Adicionar</Button>
       </div>
 
-      <Card className="overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="bg-neutral-50 text-neutral-500 dark:bg-neutral-800/50 dark:text-neutral-400">
-            <tr>
-              <th className="px-4 py-3 text-left">Nome</th>
-              <th className="px-4 py-3 text-left">Categoria</th>
-              <th className="px-4 py-3 text-left">Dia do vencimento</th>
-              <th className="px-4 py-3 text-left">Pagamento</th>
-              <th className="px-4 py-3 text-right">Valor padrão</th>
-              <th className="px-4 py-3" />
+      <TableCard>
+        <thead className="bg-neutral-50 text-neutral-500 dark:bg-neutral-800/50 dark:text-neutral-400">
+          <tr>
+            <th className="px-4 py-3 text-left">Nome</th>
+            <th className="px-4 py-3 text-left">Categoria</th>
+            <th className="px-4 py-3 text-left">Dia do vencimento</th>
+            <th className="px-4 py-3 text-left">Pagamento</th>
+            <th className="px-4 py-3 text-right">Valor padrão</th>
+            <th className="px-4 py-3" />
+          </tr>
+        </thead>
+        <tbody>
+          {list.data?.map((s) => (
+            <tr key={s.id} className="border-t border-neutral-100 dark:border-neutral-800">
+              <td data-cell="main" className="px-4 py-3 font-medium">{s.name}</td>
+              <td className="px-4 py-3 text-neutral-500 dark:text-neutral-400">
+                {s.category || s.name}
+              </td>
+              <td className="px-4 py-3">dia {s.exp_day}</td>
+              <td className="px-4 py-3 text-neutral-600 dark:text-neutral-400">
+                {s.payment_type === "auto" ? "Automático" : "Manual"}
+              </td>
+              <td data-cell="value" className="px-4 py-3 text-right">
+                {s.default_amount ? brl(s.default_amount) : "—"}
+              </td>
+              <td data-cell="actions" className="px-4 py-3 text-right whitespace-nowrap">
+                <Button variant="ghost" onClick={() => openEdit(s)}>
+                  Editar
+                </Button>
+                <Button variant="danger" onClick={() => remove.mutate(s.id)}>
+                  Excluir
+                </Button>
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {list.data?.map((s) => (
-              <tr key={s.id} className="border-t border-neutral-100 dark:border-neutral-800">
-                <td className="px-4 py-3 font-medium">{s.name}</td>
-                <td className="px-4 py-3 text-neutral-500 dark:text-neutral-400">
-                  {s.category || s.name}
-                </td>
-                <td className="px-4 py-3">dia {s.exp_day}</td>
-                <td className="px-4 py-3 text-neutral-600 dark:text-neutral-400">
-                  {s.payment_type === "auto" ? "Automático" : "Manual"}
-                </td>
-                <td className="px-4 py-3 text-right">
-                  {s.default_amount ? brl(s.default_amount) : "—"}
-                </td>
-                <td className="px-4 py-3 text-right whitespace-nowrap">
-                  <Button variant="ghost" onClick={() => openEdit(s)}>
-                    Editar
-                  </Button>
-                  <Button variant="danger" onClick={() => remove.mutate(s.id)}>
-                    Excluir
-                  </Button>
-                </td>
-              </tr>
-            ))}
-            {list.data?.length === 0 && (
-              <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-neutral-400 dark:text-neutral-500">
-                  Nenhum vencimento recorrente cadastrado.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </Card>
+          ))}
+          {list.data?.length === 0 && (
+            <tr>
+              <td colSpan={6} className="px-4 py-8 text-center text-neutral-400 dark:text-neutral-500">
+                Nenhum vencimento recorrente cadastrado.
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </TableCard>
 
       {open && (
         <Modal

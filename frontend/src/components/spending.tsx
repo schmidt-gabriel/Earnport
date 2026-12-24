@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { merchantKey } from "../lib/card";
 import { brl, fmtDate, num, pct } from "../lib/pb";
-import { MONTHS, isMonth } from "../lib/year";
+import { MONTHS, isMonth } from "../lib/period";
 import { CardIcon, categoryIcon, type IconName } from "./cardIcons";
 import { Button, Card, Field, Input, Modal, Select } from "./ui";
 
@@ -30,10 +30,6 @@ export interface SpendingGroup {
 // "2027-01" -> "Jan/27"
 export const monthLabel = (month: string) =>
   `${MONTHS[Number(month.slice(5, 7)) - 1].slice(0, 3)}/${month.slice(2, 4)}`;
-
-// The period picked while there is data in it, else the latest year.
-export const periodOf = (picked: string, months: string[]) =>
-  picked && months.some((m) => m.startsWith(picked)) ? picked : (months.at(-1) ?? "").slice(0, 4);
 
 // Row of options in a pill. One too long for its place scrolls sideways, with
 // the selected option kept in sight.
@@ -80,7 +76,7 @@ function Segmented({
           disabled={o.disabled}
           aria-pressed={value === o.key}
           onClick={() => onChange(o.key)}
-          className={`shrink-0 rounded-md py-1.5 text-sm font-medium tabular-nums transition-colors ${optionClass} ${
+          className={`shrink-0 rounded-md py-1.5 text-sm font-medium tabular-nums max-lg:py-2.5 transition-colors ${optionClass} ${
             o.disabled
               ? "text-neutral-300 dark:text-neutral-600"
               : value === o.key
@@ -95,9 +91,14 @@ function Segmented({
   );
 }
 
-// Page header with the period picker: the years and, below them, the months of
+// Page header with the period picker: the years and, after them, the months of
 // the selected one. No month selected is the whole year; the selected month,
-// clicked again, clears. Without `months`, only the years.
+// clicked again, clears, unless `monthRequired`. Without `months`, only the years.
+//
+// The layout follows the header's own width, the same on every page. From
+// 86.5rem the lists sit between the title and the button, and from 57rem they
+// take one line below them; both fit five years (56.2rem) beside the longest
+// title. Narrower than that, each list has its own line.
 export function PeriodHeader({
   title,
   subtitle,
@@ -105,6 +106,7 @@ export function PeriodHeader({
   months,
   period,
   onPeriod,
+  monthRequired = false,
   section = false,
   children,
 }: {
@@ -114,68 +116,76 @@ export function PeriodHeader({
   months?: string[]; // "YYYY-MM", of every year
   period: string; // "YYYY" or "YYYY-MM"
   onPeriod: (period: string) => void;
+  monthRequired?: boolean;
   section?: boolean; // heads a part of a page instead of the page
   children?: ReactNode;
 }) {
   const year = period.slice(0, 4);
   return (
-    <div className="grid items-start gap-4 xl:grid-cols-[1fr_auto_1fr]">
-      <div>
-        {section ? (
-          <h2 className="text-lg font-semibold">{title}</h2>
-        ) : (
-          <h1 className="text-2xl font-semibold">{title}</h1>
-        )}
-        {subtitle && (
-          <p className="mt-1 whitespace-nowrap text-sm text-neutral-500 dark:text-neutral-400">{subtitle}</p>
-        )}
+    <div className="@container">
+      <div className="grid grid-cols-[1fr_auto] items-start gap-4 @min-[86.5rem]:grid-cols-[1fr_auto_1fr]">
+        {/* Room for a subtitle, so the lists below start at the same height on every page. */}
+        <div className="sm:min-h-14 @min-[86.5rem]:min-h-0">
+          {section ? (
+            <h2 className="text-lg font-semibold">{title}</h2>
+          ) : (
+            <h1 className="text-2xl font-semibold">{title}</h1>
+          )}
+          {subtitle && (
+            <p className="mt-1 whitespace-nowrap text-sm text-neutral-500 dark:text-neutral-400">{subtitle}</p>
+          )}
+        </div>
+        {/* The height is kept while the data loads. */}
+        <div
+          className={`col-span-full row-start-2 flex min-w-0 flex-col items-start gap-2 @min-[57rem]:flex-row @min-[86.5rem]:col-start-2 @min-[86.5rem]:col-end-3 @min-[86.5rem]:row-start-1 ${
+            months ? "min-h-26 lg:min-h-22 @min-[57rem]:min-h-10" : ""
+          }`}
+        >
+          {years.length > 0 && (
+            <Segmented
+              label="Ano"
+              options={years.map((y) => ({ key: y, label: y }))}
+              value={year}
+              onChange={onPeriod}
+              optionClass="px-3"
+            />
+          )}
+          {/* Always the 12 months, so another year never moves the list. */}
+          {years.length > 0 && months && (
+            <Segmented
+              key={year}
+              label="Mês"
+              options={MONTHS.map((name, i) => {
+                const key = `${year}-${String(i + 1).padStart(2, "0")}`;
+                return { key, label: name.slice(0, 3), disabled: !months.includes(key) };
+              })}
+              value={isMonth(period) ? period : ""}
+              onChange={(m) => {
+                if (m !== period) onPeriod(m);
+                else if (!monthRequired) onPeriod(year);
+              }}
+              optionClass="w-11"
+            />
+          )}
+          {/* The room of the months, so the years start where they do on the other pages. */}
+          {!months && <div className="hidden w-145 @min-[86.5rem]:block" />}
+        </div>
+        <div className="col-start-2 row-start-1 flex justify-end @min-[86.5rem]:col-start-3">{children}</div>
       </div>
-      {/* The height of both rows is kept while the data loads. On a small screen
-          a table may be wider than the window, so the lists stay at its start. */}
-      <div
-        className={`flex min-w-0 flex-col items-center gap-2 max-lg:max-w-[calc(100vw-18rem)] max-lg:items-start max-sm:max-w-[calc(100vw-13.5rem)] ${
-          months ? "min-h-22" : ""
-        }`}
-      >
-        {years.length > 0 && (
-          <Segmented
-            label="Ano"
-            options={years.map((y) => ({ key: y, label: y }))}
-            value={year}
-            onChange={onPeriod}
-            optionClass="px-3"
-          />
-        )}
-        {/* Always the 12 months, so another year never moves the list. */}
-        {years.length > 0 && months && (
-          <Segmented
-            key={year}
-            label="Mês"
-            options={MONTHS.map((name, i) => {
-              const key = `${year}-${String(i + 1).padStart(2, "0")}`;
-              return { key, label: name.slice(0, 3), disabled: !months.includes(key) };
-            })}
-            value={isMonth(period) ? period : ""}
-            onChange={(m) => onPeriod(m === period ? year : m)}
-            optionClass="w-11"
-          />
-        )}
-      </div>
-      <div className="flex xl:justify-end">{children}</div>
     </div>
   );
 }
 
 export function StatCards({ items }: { items: { label: string; value: number; icon: IconName }[] }) {
   return (
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
       {items.map((item) => (
-        <Card key={item.label} className="p-4">
+        <Card key={item.label} className="p-3 sm:p-4">
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs text-neutral-500 dark:text-neutral-400">{item.label}</p>
             <CardIcon name={item.icon} size={16} />
           </div>
-          <p className="mt-1 text-lg font-semibold tabular-nums">{brl(item.value)}</p>
+          <p className="mt-1 font-semibold tabular-nums sm:text-lg">{brl(item.value)}</p>
         </Card>
       ))}
     </div>
@@ -206,13 +216,13 @@ function CategoryRow({
           type="button"
           aria-expanded={open}
           onClick={onToggle}
-          className="flex min-w-0 flex-1 basis-80 items-center gap-4 px-4 py-3 text-left hover:bg-neutral-50 dark:hover:bg-neutral-800/50"
+          className="flex min-w-0 flex-1 basis-80 items-center gap-4 px-4 py-3 text-left max-sm:flex-wrap max-sm:gap-y-2 hover:bg-neutral-50 dark:hover:bg-neutral-800/50"
         >
-          <span className="flex w-44 shrink-0 items-center gap-3 text-sm font-medium">
+          <span className="flex min-w-0 flex-1 items-center gap-3 text-sm font-medium sm:w-44 sm:flex-none">
             <CardIcon name={categoryIcon(group.category)} />
-            <span className="min-w-0 truncate">{group.category}</span>
+            <span className="min-w-0 sm:truncate">{group.category}</span>
           </span>
-          <span className="flex h-4 min-w-0 flex-1 gap-0.5" aria-hidden="true">
+          <span className="flex h-4 min-w-0 flex-1 gap-0.5 max-sm:order-last max-sm:h-2 max-sm:basis-full" aria-hidden="true">
             {parts.map((p, i) => (
               <span
                 key={p.color}
@@ -221,7 +231,7 @@ function CategoryRow({
               />
             ))}
           </span>
-          <span className="w-28 shrink-0 text-right tabular-nums">
+          <span className="shrink-0 text-right sm:w-28 tabular-nums">
             <span className="block text-sm font-medium">{brl(group.total)}</span>
             {total !== undefined && (
               <span className="block text-xs text-neutral-500 dark:text-neutral-400">
@@ -237,23 +247,23 @@ function CategoryRow({
             <path d="m6 9 6 6 6-6" />
           </svg>
         </button>
-        {group.action && <div className="ml-auto w-48 shrink-0 pr-4 text-right">{group.action}</div>}
+        {group.action && <div className="ml-auto w-48 shrink-0 pr-4 text-right max-sm:-mt-2 max-sm:w-auto max-sm:pb-1">{group.action}</div>}
       </div>
       {open && (
         <div className="overflow-x-auto border-t border-neutral-100 dark:border-neutral-800">
-          <table className="w-full min-w-[550px] text-sm">
+          <table className="stack w-full text-sm lg:min-w-[550px]">
             <tbody>
               {group.rows.map((t) => (
                 <tr key={t.id} className="border-t border-neutral-100 first:border-t-0 dark:border-neutral-800">
                   {t.date && (
                     <td className="w-28 px-4 py-2 tabular-nums text-neutral-500 dark:text-neutral-400">{fmtDate(t.date)}</td>
                   )}
-                  <td className="px-4 py-2">{t.name}</td>
+                  <td data-cell="main" className="px-4 py-2">{t.name}</td>
                   <td className="px-4 py-2 tabular-nums text-neutral-500 dark:text-neutral-400">
                     {t.detail}
                   </td>
-                  <td className="px-4 py-2 text-right tabular-nums">{brl(t.amount)}</td>
-                  <td className={`${t.action ? "w-48" : "w-24"} px-4 py-1 text-right`}>
+                  <td data-cell="value" className="px-4 py-2 text-right tabular-nums">{brl(t.amount)}</td>
+                  <td data-cell="actions" className={`${t.action ? "w-48" : "w-24"} px-4 py-1 text-right`}>
                     {t.action}
                     {onEdit && (
                       <Button
@@ -345,7 +355,7 @@ export function TopSpending({
       <h2 className="text-sm font-semibold text-neutral-700 dark:text-neutral-300">Top 10 gastos</h2>
       <p className="mt-0.5 text-[11px] text-neutral-400 dark:text-neutral-500">{subtitle}</p>
       {/* Two columns read top to bottom: 1 to 5, then 6 to 10. */}
-      <ol className="mt-3 grid gap-x-10 lg:grid-flow-col lg:grid-cols-2 lg:grid-rows-5">
+      <ol className="mt-3 grid grid-cols-1 gap-x-10 lg:grid-flow-col lg:grid-cols-2 lg:grid-rows-5">
         {items.map((m, i) => (
           <li key={m.key}>
             <button
@@ -473,7 +483,7 @@ export function CategoryModal({
           {ownLabel}
         </label>
         {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-        <div className="flex justify-end gap-2 pt-2">
+        <div className="flex flex-wrap justify-end gap-2 pt-2">
           {corrected && (
             <Button type="button" variant="ghost" className="mr-auto" disabled={saving} onClick={() => run(onReset)}>
               Desfazer correção

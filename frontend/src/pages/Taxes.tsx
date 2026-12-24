@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { pb, brl, fmtDate } from "../lib/pb";
 import { localDay } from "../lib/coverage";
-import { MONTHS, useYear } from "../lib/year";
+import { MONTHS } from "../lib/period";
+import { useYear } from "../lib/year";
 import { useCollection } from "../lib/useCollection";
 import { IRRF_START_YEAR, irrfDueDate, type ProfitDistribution } from "../lib/types";
 import CompanyHeader from "../components/CompanyHeader";
-import { Button, Card } from "../components/ui";
+import { Button, Card, TableCard } from "../components/ui";
 
 type Quarter = {
   quarter: number;
@@ -68,48 +69,50 @@ function IrrfSection({ rows }: { rows: IrrfMonth[] }) {
   return (
     <>
       <h2 className="pt-2 text-lg font-semibold">IRRF sobre lucros</h2>
-      <Card className="overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="bg-neutral-50 text-neutral-500 dark:bg-neutral-800/50 dark:text-neutral-400">
-            <tr>
-              <th className="px-4 py-3 text-left">Mês</th>
-              <th className="px-4 py-3 text-left">Vencimento</th>
-              <th className="px-4 py-3 text-right">Distribuído</th>
-              <th className="px-4 py-3 text-right">IRRF (cód. 1841)</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.ym} className="border-t border-neutral-100 dark:border-neutral-800">
-                <td className="px-4 py-3 font-medium">
-                  {MONTHS[Number(r.ym.slice(5, 7)) - 1]}
-                </td>
-                <td className="px-4 py-3 text-neutral-600 dark:text-neutral-400">
-                  {r.irrf > 0 ? fmtDate(r.due) : "—"}
-                </td>
-                <td className="px-4 py-3 text-right">{brl(r.amount)}</td>
-                <td
-                  className={`px-4 py-3 text-right ${
-                    r.irrf > 0
-                      ? "font-medium text-amber-600 dark:text-amber-400"
-                      : "text-neutral-500 dark:text-neutral-400"
-                  }`}
-                >
-                  {brl(r.irrf)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-          <tfoot className="bg-neutral-50 font-semibold dark:bg-neutral-800/50">
-            <tr className="border-t border-neutral-200 dark:border-neutral-700">
-              <td className="px-4 py-3" colSpan={3}>
-                Total do ano
+      <TableCard>
+        <thead className="bg-neutral-50 text-neutral-500 dark:bg-neutral-800/50 dark:text-neutral-400">
+          <tr>
+            <th className="px-4 py-3 text-left">Mês</th>
+            <th className="px-4 py-3 text-left">Vencimento</th>
+            <th className="px-4 py-3 text-right">Distribuído</th>
+            <th className="px-4 py-3 text-right">IRRF (cód. 1841)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.ym} className="border-t border-neutral-100 dark:border-neutral-800">
+              <td data-cell="main" className="px-4 py-3 font-medium">
+                {MONTHS[Number(r.ym.slice(5, 7)) - 1]}
               </td>
-              <td className="px-4 py-3 text-right">{brl(total)}</td>
+              <td
+                data-label="Vence"
+                className={`px-4 py-3 text-neutral-600 dark:text-neutral-400 ${r.irrf > 0 ? "" : "max-lg:hidden"}`}
+              >
+                {r.irrf > 0 ? fmtDate(r.due) : "—"}
+              </td>
+              <td data-label="Distribuído" className="px-4 py-3 text-right">{brl(r.amount)}</td>
+              <td
+                data-cell="value"
+                className={`px-4 py-3 text-right ${
+                  r.irrf > 0
+                    ? "font-medium text-amber-600 dark:text-amber-400"
+                    : "text-neutral-500 dark:text-neutral-400"
+                }`}
+              >
+                {brl(r.irrf)}
+              </td>
             </tr>
-          </tfoot>
-        </table>
-      </Card>
+          ))}
+        </tbody>
+        <tfoot className="bg-neutral-50 font-semibold dark:bg-neutral-800/50">
+          <tr className="border-t border-neutral-200 dark:border-neutral-700">
+            <td data-cell="main" className="px-4 py-3" colSpan={3}>
+              Total do ano
+            </td>
+            <td data-cell="value" className="px-4 py-3 text-right">{brl(total)}</td>
+          </tr>
+        </tfoot>
+      </TableCard>
       <p className="text-xs text-neutral-400 dark:text-neutral-500">
         Retido na distribuição, 10% sobre o mês que passa de R$50k, recolhido até o
         último dia útil do mês seguinte. O valor é o guardado em Distribuição de
@@ -182,75 +185,73 @@ export default function Taxes() {
       )}
 
       {data && (
-        <Card className="overflow-hidden">
-          <table className="w-full text-sm">
-            <thead className="bg-neutral-50 text-neutral-500 dark:bg-neutral-800/50 dark:text-neutral-400">
-              <tr>
-                <th className="px-4 py-3 text-left">Trimestre</th>
-                <th className="px-4 py-3 text-left">Status</th>
-                <th className="px-4 py-3 text-left">Vencimento</th>
-                <th className="px-4 py-3 text-right">Receita</th>
-                <th className="px-4 py-3 text-right">IRPJ</th>
-                <th className="px-4 py-3 text-right">CSLL</th>
-                <th className="px-4 py-3 text-right">Total</th>
-                <th className="px-4 py-3" />
-              </tr>
-            </thead>
-            <tbody>
-              {data.quarters.map((q) => {
-                const locked = q.status === "locked";
-                return (
-                  <tr key={q.quarter} className="border-t border-neutral-100 dark:border-neutral-800">
-                    <td className="px-4 py-3 font-medium">
-                      T{q.quarter}{" "}
-                      <span className="font-normal text-neutral-400 dark:text-neutral-500">
-                        ({QUARTER_MONTHS[q.quarter - 1]})
-                      </span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                          locked
-                            ? "bg-neutral-200 text-neutral-700 dark:bg-neutral-700 dark:text-neutral-200"
-                            : "bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400"
-                        }`}
+        <TableCard>
+          <thead className="bg-neutral-50 text-neutral-500 dark:bg-neutral-800/50 dark:text-neutral-400">
+            <tr>
+              <th className="px-4 py-3 text-left">Trimestre</th>
+              <th className="px-4 py-3 text-left">Status</th>
+              <th className="px-4 py-3 text-left">Vencimento</th>
+              <th className="px-4 py-3 text-right">Receita</th>
+              <th className="px-4 py-3 text-right">IRPJ</th>
+              <th className="px-4 py-3 text-right">CSLL</th>
+              <th className="px-4 py-3 text-right">Total</th>
+              <th className="px-4 py-3" />
+            </tr>
+          </thead>
+          <tbody>
+            {data.quarters.map((q) => {
+              const locked = q.status === "locked";
+              return (
+                <tr key={q.quarter} className="border-t border-neutral-100 dark:border-neutral-800">
+                  <td data-cell="main" className="px-4 py-3 font-medium">
+                    T{q.quarter}{" "}
+                    <span className="font-normal text-neutral-400 dark:text-neutral-500">
+                      ({QUARTER_MONTHS[q.quarter - 1]})
+                    </span>
+                  </td>
+                  <td className="px-4 py-3">
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                        locked
+                          ? "bg-neutral-200 text-neutral-700 dark:bg-neutral-700 dark:text-neutral-200"
+                          : "bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400"
+                      }`}
+                    >
+                      {locked ? "Travado" : "Previsão"}
+                    </span>
+                  </td>
+                  <td data-label="Vence" className="px-4 py-3 text-neutral-600 dark:text-neutral-400">
+                    {fmtDate(q.due_date)}
+                  </td>
+                  <td data-label="Receita" className="px-4 py-3 text-right">{brl(q.revenue)}</td>
+                  <td data-label="IRPJ" className="px-4 py-3 text-right">{brl(q.irpj + q.irpj_adicional)}</td>
+                  <td data-label="CSLL" className="px-4 py-3 text-right">{brl(q.csll)}</td>
+                  <td data-cell="value" className="px-4 py-3 text-right font-semibold">{brl(q.total)}</td>
+                  <td data-cell="actions" className="px-4 py-3 text-right whitespace-nowrap">
+                    {locked && (
+                      <Button
+                        variant="ghost"
+                        disabled={lock.isPending}
+                        onClick={() => lock.mutate({ quarter: q.quarter, locked: false })}
                       >
-                        {locked ? "Travado" : "Previsão"}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-neutral-600 dark:text-neutral-400">
-                      {fmtDate(q.due_date)}
-                    </td>
-                    <td className="px-4 py-3 text-right">{brl(q.revenue)}</td>
-                    <td className="px-4 py-3 text-right">{brl(q.irpj + q.irpj_adicional)}</td>
-                    <td className="px-4 py-3 text-right">{brl(q.csll)}</td>
-                    <td className="px-4 py-3 text-right font-semibold">{brl(q.total)}</td>
-                    <td className="px-4 py-3 text-right whitespace-nowrap">
-                      {locked && (
-                        <Button
-                          variant="ghost"
-                          disabled={lock.isPending}
-                          onClick={() => lock.mutate({ quarter: q.quarter, locked: false })}
-                        >
-                          Destravar
-                        </Button>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-            <tfoot className="bg-neutral-50 font-semibold dark:bg-neutral-800/50">
-              <tr className="border-t border-neutral-200 dark:border-neutral-700">
-                <td className="px-4 py-3" colSpan={6}>
-                  Total do ano
-                </td>
-                <td className="px-4 py-3 text-right">{brl(data.year_total)}</td>
-                <td />
-              </tr>
-            </tfoot>
-          </table>
-        </Card>
+                        Destravar
+                      </Button>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+          <tfoot className="bg-neutral-50 font-semibold dark:bg-neutral-800/50">
+            <tr className="border-t border-neutral-200 dark:border-neutral-700">
+              <td data-cell="main" className="px-4 py-3" colSpan={6}>
+                Total do ano
+              </td>
+              <td data-cell="value" className="px-4 py-3 text-right">{brl(data.year_total)}</td>
+              <td />
+            </tr>
+          </tfoot>
+        </TableCard>
       )}
 
       <p className="text-xs text-neutral-400 dark:text-neutral-500">

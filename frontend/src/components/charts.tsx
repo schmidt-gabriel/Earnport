@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { Card } from "./ui";
 
 // Small SVG chart kit used by the Dashboard. No chart library: every chart is a
@@ -14,7 +14,20 @@ import { Card } from "./ui";
 export type Series = { key: string; label: string; color: string };
 export type Datum = { label: string; values: number[] };
 
-const W = 720; // viewBox width; the svg itself is width:100%
+// viewBox width; the svg itself is width:100%. A phone gets half of it, so the
+// text keeps a readable size.
+const WIDE = 720;
+const NARROW = 360;
+const NARROW_MAX_H = 220;
+const phone = window.matchMedia("(width < 40rem)");
+const useWidth = () =>
+  useSyncExternalStore(
+    (onChange) => {
+      phone.addEventListener("change", onChange);
+      return () => phone.removeEventListener("change", onChange);
+    },
+    () => (phone.matches ? NARROW : WIDE),
+  );
 const PAD = { top: 16, right: 16, bottom: 30, left: 62 };
 const BAR_MAX = 24; // never let a bar fill its band
 const GAP = 2; // the surface gap between touching fills
@@ -27,18 +40,20 @@ type Tip = {
 };
 
 function Tooltip({ tip, height }: { tip: Tip | null; height: number }) {
+  const W = useWidth();
   if (!tip) return null;
-  // Percent of the box, so it tracks the svg as it scales with the card.
+  // Percent of the box, so it tracks the svg as it scales with the card. Below lg
+  // the box also shifts by that percent, so it never leaves the card.
   const left = Math.min(92, Math.max(8, (tip.x / W) * 100));
   return (
     <div
-      className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-[calc(100%+8px)] rounded-lg bg-neutral-900 px-2.5 py-1.5 shadow-lg ring-1 ring-black/10 dark:bg-neutral-800 dark:ring-white/10"
-      style={{ left: `${left}%`, top: `${(tip.y / height) * 100}%` }}
+      className="pointer-events-none absolute z-10 w-max max-w-full -translate-y-[calc(100%+8px)] max-lg:translate-x-(--at) lg:-translate-x-1/2 rounded-lg bg-neutral-900 px-2.5 py-1.5 shadow-lg ring-1 ring-black/10 dark:bg-neutral-800 dark:ring-white/10"
+      style={{ left: `${left}%`, top: `${(tip.y / height) * 100}%`, "--at": `-${left}%` } as CSSProperties}
     >
       <p className="mb-0.5 text-[11px] text-neutral-400">{tip.title}</p>
       {tip.rows.map((r) => (
-        <p key={r.label} className="flex items-center gap-1.5 whitespace-nowrap text-xs">
-          <span className="h-0.5 w-3 rounded-full" style={{ background: r.color }} />
+        <p key={r.label} className="flex items-center gap-1.5 text-xs lg:whitespace-nowrap">
+          <span className="h-0.5 w-3 shrink-0 rounded-full" style={{ background: r.color }} />
           <span className="font-semibold text-white">{r.value}</span>
           <span className="text-neutral-400">{r.label}</span>
         </p>
@@ -70,6 +85,26 @@ const axisText = "fill-[var(--viz-muted)] text-[11px]";
 // A half-width card shrinks the viewBox, so its axis text starts larger.
 const PAD_HALF = { ...PAD, right: 32, left: 76 };
 const axisTextHalf = "fill-[var(--viz-muted)] text-[16px]";
+
+// Box of the svg and its tooltip. A mouse hides the tooltip by leaving; a finger
+// always leaves when lifted, so there it stays until something else is touched.
+function Plot({ onLeave, children }: { onLeave: () => void; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const leave = useRef(onLeave);
+  leave.current = onLeave;
+  useEffect(() => {
+    const outside = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) leave.current();
+    };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, []);
+  return (
+    <div ref={box} className="relative h-full" onPointerLeave={(e) => e.pointerType === "mouse" && onLeave()}>
+      {children}
+    </div>
+  );
+}
 
 function Empty() {
   return (
@@ -103,6 +138,7 @@ function ChartFrame({
   children: ReactNode;
 }) {
   const [table, setTable] = useState(false);
+  const W = useWidth();
   return (
     <Card className={`viz ${grow ? "flex h-full flex-col " : ""}p-4 ${className}`}>
       <div className="flex items-start justify-between gap-3">
@@ -115,7 +151,7 @@ function ChartFrame({
         </div>
         <button
           onClick={() => setTable((v) => !v)}
-          className="shrink-0 rounded-lg px-2 py-0.5 text-[11px] font-medium text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800"
+          className="shrink-0 rounded-lg px-2 py-0.5 text-[11px] font-medium text-neutral-500 max-lg:-my-2 max-lg:-mr-2 max-lg:min-h-10 max-lg:px-3 max-lg:text-xs hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800"
         >
           {table ? "Gráfico" : "Tabela"}
         </button>
@@ -194,8 +230,8 @@ export function ColumnChart({
   stacked = false,
   threshold,
   directLabels = false,
-  halfWidth = false,
-  height = 210,
+  halfWidth: half = false,
+  height: fullHeight = 210,
   grow = false,
   className,
 }: {
@@ -215,12 +251,17 @@ export function ColumnChart({
   className?: string;
 }) {
   const [tip, setTip] = useState<Tip | null>(null);
+  const W = useWidth();
+  const narrow = W === NARROW;
+  const halfWidth = half && !narrow;
+  const height = narrow ? Math.min(fullHeight, NARROW_MAX_H) : fullHeight;
   // Without an axis there is no gutter to reserve, and the labels grow so they
   // stay readable in a half-width card.
   const axis = halfWidth ? axisTextHalf : axisText;
   const padLeft = directLabels ? PAD.right : (halfWidth ? PAD_HALF : PAD).left;
   const plotW = W - padLeft - PAD.right;
   const padTop = directLabels ? 34 : PAD.top;
+  const directText = narrow ? "text-[11px]" : "text-[18px]";
   const plotH = height - padTop - PAD.bottom;
 
   const totals = data.map((d) =>
@@ -232,10 +273,12 @@ export function ColumnChart({
   const y = (v: number) => padTop + plotH - (v / top) * plotH;
 
   const band = plotW / Math.max(data.length, 1);
-  // Skip labels when the widest one (about 10 units per character) would touch
-  // its neighbour.
-  const widest = Math.max(0, ...data.map((d, i) => Math.max(d.label.length, tick(totals[i]).length))) * 10;
-  const labelEvery = directLabels ? Math.ceil(widest / band) || 1 : 1;
+  // Skip labels when the widest one (about 10 units per character, 7 in the
+  // smaller text of a phone) would touch its neighbour.
+  const widest =
+    Math.max(0, ...data.map((d, i) => Math.max(d.label.length, directLabels ? tick(totals[i]).length : 0))) *
+    (narrow ? 7 : 10);
+  const labelEvery = directLabels || narrow ? Math.ceil(widest / band) || 1 : 1;
   const barW = Math.min(directLabels ? 36 : BAR_MAX, (band * 0.62) / (stacked ? 1 : series.length));
   const groupW = stacked ? barW : barW * series.length + GAP * (series.length - 1);
 
@@ -256,7 +299,7 @@ export function ColumnChart({
       {!data.length ? (
         <Empty />
       ) : (
-        <div className="relative h-full" onPointerLeave={() => setTip(null)}>
+        <Plot onLeave={() => setTip(null)}>
           <svg viewBox={`0 0 ${W} ${height}`} className="block h-full w-full" role="img">
             {ticks.map((t) => (
               <g key={t}>
@@ -284,9 +327,10 @@ export function ColumnChart({
                   stroke="var(--viz-axis)"
                   strokeWidth="1.5"
                 />
+                {/* On a phone the columns would cover it, so it sits on the axis. */}
                 <text
-                  x={W - PAD.right}
-                  y={y(threshold.value) - 5}
+                  x={narrow ? padLeft - 8 : W - PAD.right}
+                  y={y(threshold.value) + (narrow ? 4 : -5)}
                   textAnchor="end"
                   className={axis}
                 >
@@ -363,7 +407,7 @@ export function ColumnChart({
                       x={padLeft + band * di + band / 2}
                       y={y(totals[di]) - 6}
                       textAnchor="middle"
-                      className="pointer-events-none fill-[var(--viz-ink)] text-[18px] tabular-nums"
+                      className={`pointer-events-none fill-[var(--viz-ink)] ${directText} tabular-nums`}
                     >
                       {tick(totals[di])}
                     </text>
@@ -373,7 +417,7 @@ export function ColumnChart({
                       x={padLeft + band * di + band / 2}
                       y={height - 10}
                       textAnchor="middle"
-                      className={directLabels ? "fill-[var(--viz-muted)] text-[18px]" : axis}
+                      className={directLabels ? `fill-[var(--viz-muted)] ${directText}` : axis}
                     >
                       {d.label}
                     </text>
@@ -392,7 +436,7 @@ export function ColumnChart({
             />
           </svg>
           <Tooltip tip={tip} height={height} />
-        </div>
+        </Plot>
       )}
     </ChartFrame>
   );
@@ -419,6 +463,7 @@ export function BarChart({
   grow?: boolean;
   className?: string;
 }) {
+  const W = useWidth();
   const series: Series[] = [{ key: "v", label: "Valor", color }];
   // Rows share the same box as every other chart, so a short list spreads out
   // instead of making its card shorter than the one beside it.
@@ -484,10 +529,10 @@ export function LineChart({
   label,
   format,
   tick,
-  height = 210,
+  height: fullHeight = 210,
   grow = false,
   reference,
-  halfWidth = false,
+  halfWidth: half = false,
   className,
 }: {
   title: string;
@@ -506,6 +551,10 @@ export function LineChart({
   halfWidth?: boolean;
   className?: string;
 }) {
+  const W = useWidth();
+  const narrow = W === NARROW;
+  const halfWidth = half && !narrow;
+  const height = narrow ? Math.min(fullHeight, NARROW_MAX_H) : fullHeight;
   const pad = halfWidth ? PAD_HALF : PAD;
   const axis = halfWidth ? axisTextHalf : axisText;
   const [hover, setHover] = useState<number | null>(null);
@@ -529,7 +578,7 @@ export function LineChart({
   const area = `${line} L${x(data.length - 1)},${pad.top + plotH} L${x(0)},${pad.top + plotH} Z`;
   const ticks = [lo, (lo + hi) / 2, hi];
   // Thin the x labels so they never collide.
-  const every = Math.ceil(data.length / 8);
+  const every = Math.ceil(data.length / (narrow ? 5 : 8));
 
   return (
     <ChartFrame
@@ -545,7 +594,7 @@ export function LineChart({
       {!data.length ? (
         <Empty />
       ) : (
-        <div className="relative h-full" onPointerLeave={() => setHover(null)}>
+        <Plot onLeave={() => setHover(null)}>
           <svg viewBox={`0 0 ${W} ${height}`} className="block h-full w-full" role="img">
             {ticks.map((t) => (
               <g key={t}>
@@ -636,6 +685,7 @@ export function LineChart({
                   width={w}
                   height={plotH}
                   fill="transparent"
+                  className="max-lg:outline-none"
                   tabIndex={0}
                   onFocus={() => setHover(i)}
                   onBlur={() => setHover(null)}
@@ -666,7 +716,7 @@ export function LineChart({
             }
             height={height}
           />
-        </div>
+        </Plot>
       )}
     </ChartFrame>
   );

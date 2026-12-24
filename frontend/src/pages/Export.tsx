@@ -151,7 +151,7 @@ function ImportModal({ onClose }: { onClose: () => void }) {
               {msg}
             </p>
           ))}
-        <div className="flex justify-end gap-2 pt-2">
+        <div className="flex flex-wrap justify-end gap-2 pt-2">
           <Button variant="ghost" onClick={() => runImport("append")} disabled={importing}>
             {importing ? "Importando…" : "Adicionar (append)"}
           </Button>
@@ -237,7 +237,7 @@ export default function Export() {
             href="/_/"
             target="_blank"
             rel="noreferrer"
-            className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-700 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-300"
+            className="rounded-lg bg-neutral-900 px-4 py-2 text-sm max-lg:py-2.5 font-medium text-white hover:bg-neutral-700 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-300"
           >
             Abrir PocketBase Admin ↗
           </a>

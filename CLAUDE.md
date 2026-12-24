@@ -47,6 +47,7 @@ frontend/
   src/lib/                      # pb (client + formatters), numberFormat (separator
                                 # preference), money (MoneyInput helpers), useCollection,
                                 # types, theme, useSortPref, mode (PJ/PF/Config),
+                                # period (years and months, pure), year (period of the CNPJ side),
                                 # invest (renda fixa calculator), useInvestSettings, fiis,
                                 # card (invoice CSV, category inference),
                                 # coverage (months not imported in full), forecast
@@ -200,17 +201,25 @@ the sidebar lists **Geral** first and groups the other pages
 under **Investimentos** (Conta investimento, Renda Fixa, Tesouro Direto, Fundos Imobiliários) and **Conta** (Conta, Cartão, Previsão).
 
 The period is picked at the top of each page with `PeriodHeader` (`components/spending.tsx`),
-never in the sidebar: two lists, the years and the months of the selected one. A period is one
-string, "2026" or "2026-03" (`isMonth` in `lib/year.tsx`), which the dates in it start with. No month
-selected is the whole year, clicking the selected month clears it, and choosing a year shows all of
-it. The 12 months are always listed, so switching never moves anything; one without data
+never in the sidebar: two lists, the years and the months of the selected one, on the same line. The
+header's own width decides the layout, with one threshold for every page: between the title and the
+button, on a line of their own below them, or, where one line does not fit, one line each. A period is
+one string, "2026" or "2026-03" (`isMonth` in `lib/period.ts`, pure), which the dates in it start with.
+No month selected is the whole year, clicking the selected month clears it, and choosing a year shows
+all of it. The 12 months are always listed, so switching never moves anything; one without data
 (on PF) or still to come (on CNPJ) is disabled.
 
-The CNPJ pages use it through `components/CompanyHeader.tsx`, over one period they all share,
-of which a reload keeps only the year. Remessas, Notas Fiscais, Despesas and Conta
+Each page says what it opens on, as the last argument of `periodOf` (nothing picked is "", never a
+year): Geral on the current month, or the latest one with data (`currentOrLatestMonth`); Conta and
+"Movimentação" in Conta investimento on the whole latest year (`latestYear`); Cartão on the latest
+invoice (`latestMonth`).
+
+The CNPJ pages use it through `components/CompanyHeader.tsx`, over one period they all share;
+a load always starts on the current month. Remessas, Notas Fiscais, Despesas and Conta
 list the whole year or one month; Distribuição de Lucros and Impostos are `annual` and offer only
-the years. With no month selected the Dashboard cards show the current one (December in a past
-year), and Despesas offers only the current month's recurring services.
+the years. The Dashboard (`monthly`) always has a month selected, that of its cards: in a whole year,
+the current one (December in a past year), which is only shown and never written into the shared
+period, and clicking it does not clear it. With no month selected Despesas offers only the current month's recurring services.
 
 **Config** (everything under `/config`) is a third module that belongs to neither side: the
 switch shows with nothing selected, and visiting it never changes the remembered side. Each
@@ -363,8 +372,8 @@ improving the inference reaches old invoices. That correction follows the purcha
 (`samePurchase`) to its other installments and survives a reimport.
 
 **Conta** (`/pf/conta`) shows the bank statement (`Data;Hora;Descricao;Valor;Saldo`), with the
-same layout as Cartão (shared pieces in `components/spending.tsx`), except that, like
-Geral, it opens on the latest year. `lib/account.ts` (pure) parses it and refuses a file whose
+same layout as Cartão (shared pieces in `components/spending.tsx`), except that it opens on the
+latest year. `lib/account.ts` (pure) parses it and refuses a file whose
 balances do not follow from one row to the next. `POST /api/account/import` replaces everything stored between the file's
 first and last transactions: the bank exports the last 90 days, so files overlap, and a
 transaction that comes back keeps its own category. A jump in the stored balances shows
@@ -545,7 +554,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   The cards live in `components/OverviewSections.tsx`, one component each so the page
   can interleave them. Creating records is not a button row on the page: each sidebar
   entry that owns a collection carries a "+" that only shows while the pointer is on
-  that row (or the button has keyboard focus) and opens the page with `?new=1`.
+  that row (or the button has keyboard focus; always on a touch screen) and opens the page with `?new=1`.
   It is kept dense on purpose: a number that needs a paragraph of context (the R$600k
   IRRF quota, the quarterly assessment) is a hint here and gets the full explanation on
   its own page.
@@ -582,6 +591,13 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   effective-rate line as a reference rule instead of a card of its own. Hues are stepped per theme (not flipped)
   and were validated for colorblind separation and contrast against the card surfaces,
   so add a series by taking the next slot, never by inventing a hue.
+- **Small screens:** below Tailwind's `lg` the sidebar is a drawer (a native `<dialog>` in `Layout`)
+  opened from a top bar; from `lg` up nothing of this applies, so write phone styles as `max-lg:` or
+  `max-sm:`. The page never scrolls sideways. Tables of records use `TableCard` (`components/ui.tsx`):
+  the same markup becomes stacked items, with `data-cell="main|value|actions"` and `data-label` on
+  the cells (`.stack` in `index.css`). Controls are 40px tall and inputs 16px (iOS zooms into smaller
+  ones); nothing may depend on hover. Truncate with `lg:truncate` when the full text shows nowhere
+  else. Charts halve their viewBox on a phone so the text stays readable.
 - **Number format** is one app-wide preference (Config → Preferências → "Formato
   numérico"): "1.099,55" (default) or "1,099.55". It lives in `lib/numberFormat.ts`
   (localStorage `number_format`) and only changes separators; symbols stay per currency

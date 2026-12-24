@@ -24,6 +24,7 @@ import {
   type MonthInvoice,
   type ParsedTransaction,
 } from "../lib/card";
+import { latestMonth, periodOf } from "../lib/period";
 import { ColumnChart } from "../components/charts";
 import {
   CategoryBreakdown,
@@ -32,7 +33,6 @@ import {
   StatCards,
   TopSpending,
   monthLabel,
-  periodOf,
 } from "../components/spending";
 import { Button, Card, Field, Input, Modal } from "../components/ui";
 
@@ -54,7 +54,7 @@ function OpenInstallments({ items }: { items: ReturnType<typeof openInstallments
         {shown.map((item) => (
           <li key={item.id} className="flex items-center justify-between gap-4 py-1.5">
             <div className="min-w-0">
-              <p className="truncate text-sm">{item.merchant}</p>
+              <p className="text-sm lg:truncate">{item.merchant}</p>
               <p className="text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
                 {item.left === 1 ? "Falta 1" : `Faltam ${num(item.left)}`} · até {monthLabel(item.lastMonth)}
               </p>
@@ -251,7 +251,7 @@ function YearView({
           { label: `Parcelado (${shareOf(summary.installments, summary.total)}%)`, value: summary.installments, icon: "calendar" },
         ]}
       />
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <ColumnChart
           title={`Faturas de ${year}`}
           subtitle="Por mês de vencimento"
@@ -314,8 +314,7 @@ export default function CreditCard() {
   const allRules = ruleRecords.list.data ?? [];
   const rules = new Map(allRules.map((r) => [r.merchant, r.category]));
   const months = allInvoices.map((i) => i.month).reverse();
-  // The latest invoice until another period is picked.
-  const period = periodOf(picked || (months.at(-1) ?? ""), months);
+  const period = periodOf(picked, months, latestMonth(months));
   const invoice = allInvoices.find((i) => i.month === period); // none in a whole year
   const current = allTransactions.filter((t) => t.invoice === invoice?.id);
   const summary = invoiceSummary(current, rules);
@@ -389,7 +388,7 @@ export default function CreditCard() {
           <Spending transactions={current} rules={rules} onEdit={edit} />
 
           {forecast.length > 0 && (
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               <ColumnChart
                 title="Parcelas já contratadas"
                 subtitle="R$ por fatura"

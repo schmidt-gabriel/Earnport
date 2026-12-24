@@ -5,7 +5,7 @@ import { useYear } from "../lib/year";
 import type { Client, Remittance } from "../lib/types";
 import { usd, fmtDate, toDateInput, fromDateInput } from "../lib/pb";
 import CompanyHeader from "../components/CompanyHeader";
-import { Button, Card, Field, Input, Modal, MoneyInput, Select } from "../components/ui";
+import { Button, Field, Input, Modal, MoneyInput, Select, TableCard } from "../components/ui";
 
 const empty = { client: "", platform: "", amount_usd: "", pay_day: "", notes: "" };
 
@@ -102,53 +102,51 @@ export default function Remittances() {
         <Button onClick={openNew}>+ Adicionar</Button>
       </CompanyHeader>
 
-      <Card className="overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="bg-neutral-50 text-neutral-500 dark:bg-neutral-800/50 dark:text-neutral-400">
-            <tr>
-              <th className="px-4 py-3 text-left">Data</th>
-              <th className="px-4 py-3 text-left">Cliente</th>
-              <th className="px-4 py-3 text-left">Plataforma</th>
-              <th className="px-4 py-3 text-right">Valor (USD)</th>
-              <th className="px-4 py-3" />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.id} className="border-t border-neutral-100 dark:border-neutral-800">
-                <td className="px-4 py-3">{fmtDate(r.pay_day)}</td>
-                <td className="px-4 py-3 font-medium">{r.expand?.client?.name ?? "—"}</td>
-                <td className="px-4 py-3 text-neutral-600 dark:text-neutral-400">{platforms.name(r.platform)}</td>
-                <td className="px-4 py-3 text-right">{usd(r.amount_usd)}</td>
-                <td className="px-4 py-3 text-right whitespace-nowrap">
-                  <Button variant="ghost" onClick={() => openEdit(r)}>
-                    Editar
-                  </Button>
-                  <Button variant="danger" onClick={() => remove.mutate(r.id)}>
-                    Excluir
-                  </Button>
-                </td>
-              </tr>
-            ))}
-            {rows.length === 0 && (
-              <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-neutral-400 dark:text-neutral-500">
-                  Nenhuma remessa registrada em {periodName}.
-                </td>
-              </tr>
-            )}
-          </tbody>
-          <tfoot className="bg-neutral-50 font-semibold dark:bg-neutral-800/50">
-            <tr className="border-t border-neutral-200 dark:border-neutral-700">
-              <td className="px-4 py-3" colSpan={3}>
-                Total
+      <TableCard>
+        <thead className="bg-neutral-50 text-neutral-500 dark:bg-neutral-800/50 dark:text-neutral-400">
+          <tr>
+            <th className="px-4 py-3 text-left">Data</th>
+            <th className="px-4 py-3 text-left">Cliente</th>
+            <th className="px-4 py-3 text-left">Plataforma</th>
+            <th className="px-4 py-3 text-right">Valor (USD)</th>
+            <th className="px-4 py-3" />
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.id} className="border-t border-neutral-100 dark:border-neutral-800">
+              <td className="px-4 py-3">{fmtDate(r.pay_day)}</td>
+              <td data-cell="main" className="px-4 py-3 font-medium">{r.expand?.client?.name ?? "—"}</td>
+              <td className="px-4 py-3 text-neutral-600 dark:text-neutral-400">{platforms.name(r.platform)}</td>
+              <td data-cell="value" className="px-4 py-3 text-right">{usd(r.amount_usd)}</td>
+              <td data-cell="actions" className="px-4 py-3 text-right whitespace-nowrap">
+                <Button variant="ghost" onClick={() => openEdit(r)}>
+                  Editar
+                </Button>
+                <Button variant="danger" onClick={() => remove.mutate(r.id)}>
+                  Excluir
+                </Button>
               </td>
-              <td className="px-4 py-3 text-right">{usd(total)}</td>
-              <td />
             </tr>
-          </tfoot>
-        </table>
-      </Card>
+          ))}
+          {rows.length === 0 && (
+            <tr>
+              <td colSpan={5} className="px-4 py-8 text-center text-neutral-400 dark:text-neutral-500">
+                Nenhuma remessa registrada em {periodName}.
+              </td>
+            </tr>
+          )}
+        </tbody>
+        <tfoot className="bg-neutral-50 font-semibold dark:bg-neutral-800/50">
+          <tr className="border-t border-neutral-200 dark:border-neutral-700">
+            <td data-cell="main" className="px-4 py-3" colSpan={3}>
+              Total
+            </td>
+            <td data-cell="value" className="px-4 py-3 text-right">{usd(total)}</td>
+            <td />
+          </tr>
+        </tfoot>
+      </TableCard>
 
       {open && (
         <Modal

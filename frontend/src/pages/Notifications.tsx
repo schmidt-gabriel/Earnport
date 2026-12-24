@@ -83,7 +83,7 @@ export default function Notifications() {
               : "Nenhum webhook configurado."}
           </p>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <Button type="submit" disabled={busy}>
               {saving ? "Salvando…" : "Salvar"}
             </Button>

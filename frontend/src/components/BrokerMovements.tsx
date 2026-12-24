@@ -11,9 +11,9 @@ import {
   type BrokerTransaction,
 } from "../lib/account";
 import type { AssetMatch } from "../lib/assets";
-import { isMonth } from "../lib/year";
+import { isMonth, latestYear, periodOf } from "../lib/period";
 import { ColumnChart, LineChart } from "./charts";
-import { PeriodHeader, monthLabel, periodOf } from "./spending";
+import { PeriodHeader, monthLabel } from "./spending";
 import { InvestmentTransfers, WARN, dayMonth } from "./statements";
 import { Card } from "./ui";
 
@@ -48,7 +48,7 @@ export function AssetDifferences({ matches }: { matches: AssetMatch[] }) {
                 {m.date && ` · ${fmtDate(m.date)}`}
               </p>
             </div>
-            <div className="shrink-0 text-right">
+            <div className="text-right sm:shrink-0">
               <p className="font-medium">{brl(m.statement || m.registered)}</p>
               <p className={`text-xs ${WARN}`}>{noteOf(m)}</p>
             </div>
@@ -67,7 +67,7 @@ function Purchases({ kinds }: { kinds: ReturnType<typeof brokerSummary>["kinds"]
       <div className="mt-3 divide-y divide-neutral-100 text-sm tabular-nums dark:divide-neutral-800">
         {kinds.map((k) => (
           <details key={k.kind}>
-            <summary className="flex cursor-pointer items-center justify-between gap-4 py-2">
+            <summary className="flex cursor-pointer items-center justify-between gap-4 py-2 max-lg:py-2.5">
               <span>
                 {k.kind}{" "}
                 <span className="text-xs text-neutral-500 dark:text-neutral-400">({num(k.transactions.length)})</span>
@@ -103,7 +103,7 @@ export function BrokerMovements({
 
   const months = [...new Set(broker.map((t) => t.date.slice(0, 7)))];
   const years = [...new Set(months.map((m) => m.slice(0, 4)))];
-  const period = periodOf(picked, months);
+  const period = periodOf(picked, months, latestYear(months));
   const current = broker.filter((t) => t.date.startsWith(period));
 
   const chartMonths =
@@ -134,7 +134,7 @@ export function BrokerMovements({
         period={period}
         onPeriod={setPicked}
       />
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <ColumnChart
           title="Recebido e aplicado"
           subtitle="Por mês, líquido"
@@ -160,7 +160,7 @@ export function BrokerMovements({
           height={320}
         />
       </div>
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid items-start grid-cols-1 gap-4 lg:grid-cols-2">
         <InvestmentTransfers
           title="Transferências"
           totals={accountSummary(sentNow, rules).investments}

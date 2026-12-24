@@ -157,11 +157,11 @@ export default function InvestmentAccount() {
         <Button onClick={() => setImporting(true)}>Importar extrato</Button>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-5">
         {summary.map((item) => (
-          <Card key={item.label} className="p-4">
+          <Card key={item.label} className="p-3 sm:p-4">
             <p className="text-xs text-neutral-500 dark:text-neutral-400">{item.label}</p>
-            <p className="mt-1 text-lg font-semibold tabular-nums">{item.value}</p>
+            <p className="mt-1 font-semibold tabular-nums sm:text-lg">{item.value}</p>
             {item.detail && (
               <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">{item.detail}</p>
             )}
@@ -183,11 +183,11 @@ export default function InvestmentAccount() {
         })}
       />
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {groups.map((group) => (
           <Card key={group.label} className="p-4">
             <h2 className="font-semibold">
-              <Link to={group.to} className="flex items-center justify-between gap-4 hover:underline">
+              <Link to={group.to} className="flex items-center justify-between gap-4 hover:underline max-lg:-my-2 max-lg:py-2">
                 {group.label}
                 <span aria-hidden="true">→</span>
               </Link>
@@ -204,7 +204,7 @@ export default function InvestmentAccount() {
                 {group.rows.map((row) => (
                   <li key={row.id} className="flex justify-between gap-3 py-2 text-sm">
                     <span className="min-w-0">
-                      <span className="block truncate">{row.name}</span>
+                      <span className="block lg:truncate">{row.name}</span>
                       <span className="block text-xs text-neutral-500 dark:text-neutral-400">{row.detail}</span>
                     </span>
                     <span
@@ -235,7 +235,7 @@ export default function InvestmentAccount() {
             <ul className="mt-4 divide-y divide-neutral-100 dark:divide-neutral-800">
               {daily.map((p) => (
                 <li key={p.investment.id} className="flex justify-between gap-3 py-2 text-sm">
-                  <span className="min-w-0 truncate">{p.investment.name}</span>
+                  <span className="min-w-0 lg:truncate">{p.investment.name}</span>
                   <span className="shrink-0 tabular-nums">{brl(p.amount)}</span>
                 </li>
               ))}
@@ -253,7 +253,7 @@ export default function InvestmentAccount() {
               {upcoming.map((p) => (
                 <li key={p.investment.id} className="flex justify-between gap-3 py-2 text-sm">
                   <span className="min-w-0">
-                    <span className="block truncate">{p.investment.name}</span>
+                    <span className="block lg:truncate">{p.investment.name}</span>
                     <span className="block tabular-nums text-xs text-neutral-500 dark:text-neutral-400">
                       {fmtDate(p.investment.maturity!)}
                       {p.daysUntilMaturity === 0 && " · hoje"}

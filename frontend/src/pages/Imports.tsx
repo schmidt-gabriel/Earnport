@@ -5,7 +5,7 @@ import { useYear } from "../lib/year";
 import type { ImportRecord } from "../lib/types";
 import { pb, brl, usd, fmtDate, quote, toDateInput, fromDateInput } from "../lib/pb";
 import CompanyHeader from "../components/CompanyHeader";
-import { Button, Card, Field, Input, Modal, MoneyInput, Select } from "../components/ui";
+import { Button, Field, Input, Modal, MoneyInput, Select, TableCard } from "../components/ui";
 
 const empty = { platform: "", amount_usd: "", convert_day: "", amount_brl: "", notes: "" };
 
@@ -104,57 +104,55 @@ export default function Imports() {
         <Button onClick={openNew}>+ Adicionar</Button>
       </CompanyHeader>
 
-      <Card className="overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="bg-neutral-50 text-neutral-500 dark:bg-neutral-800/50 dark:text-neutral-400">
-            <tr>
-              <th className="px-4 py-3 text-left">Data</th>
-              <th className="px-4 py-3 text-left">Plataforma</th>
-              <th className="px-4 py-3 text-right">USD</th>
-              <th className="px-4 py-3 text-right">Cotação</th>
-              <th className="px-4 py-3 text-right">BRL</th>
-              <th className="px-4 py-3" />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((i) => (
-              <tr key={i.id} className="border-t border-neutral-100 dark:border-neutral-800">
-                <td className="px-4 py-3">{fmtDate(i.convert_day)}</td>
-                <td className="px-4 py-3 text-neutral-600 dark:text-neutral-400">{platforms.name(i.platform)}</td>
-                <td className="px-4 py-3 text-right">{usd(i.amount_usd)}</td>
-                <td className="px-4 py-3 text-right">{quote(i.rate)}</td>
-                <td className="px-4 py-3 text-right font-medium">{brl(i.amount_brl)}</td>
-                <td className="px-4 py-3 text-right whitespace-nowrap">
-                  <Button variant="ghost" onClick={() => openEdit(i)}>
-                    Editar
-                  </Button>
-                  <Button variant="danger" onClick={() => remove.mutate(i.id)}>
-                    Excluir
-                  </Button>
-                </td>
-              </tr>
-            ))}
-            {rows.length === 0 && (
-              <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-neutral-400 dark:text-neutral-500">
-                  Nenhuma importação registrada em {periodName}.
-                </td>
-              </tr>
-            )}
-          </tbody>
-          <tfoot className="bg-neutral-50 font-semibold dark:bg-neutral-800/50">
-            <tr className="border-t border-neutral-200 dark:border-neutral-700">
-              <td className="px-4 py-3" colSpan={2}>
-                Total
+      <TableCard>
+        <thead className="bg-neutral-50 text-neutral-500 dark:bg-neutral-800/50 dark:text-neutral-400">
+          <tr>
+            <th className="px-4 py-3 text-left">Data</th>
+            <th className="px-4 py-3 text-left">Plataforma</th>
+            <th className="px-4 py-3 text-right">USD</th>
+            <th className="px-4 py-3 text-right">Cotação</th>
+            <th className="px-4 py-3 text-right">BRL</th>
+            <th className="px-4 py-3" />
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((i) => (
+            <tr key={i.id} className="border-t border-neutral-100 dark:border-neutral-800">
+              <td className="px-4 py-3">{fmtDate(i.convert_day)}</td>
+              <td data-cell="main" className="px-4 py-3 text-neutral-600 dark:text-neutral-400">{platforms.name(i.platform)}</td>
+              <td className="px-4 py-3 text-right">{usd(i.amount_usd)}</td>
+              <td data-label="a" className="px-4 py-3 text-right">{quote(i.rate)}</td>
+              <td data-cell="value" className="px-4 py-3 text-right font-medium">{brl(i.amount_brl)}</td>
+              <td data-cell="actions" className="px-4 py-3 text-right whitespace-nowrap">
+                <Button variant="ghost" onClick={() => openEdit(i)}>
+                  Editar
+                </Button>
+                <Button variant="danger" onClick={() => remove.mutate(i.id)}>
+                  Excluir
+                </Button>
               </td>
-              <td className="px-4 py-3 text-right">{usd(totalUsd)}</td>
-              <td />
-              <td className="px-4 py-3 text-right">{brl(totalBrl)}</td>
-              <td />
             </tr>
-          </tfoot>
-        </table>
-      </Card>
+          ))}
+          {rows.length === 0 && (
+            <tr>
+              <td colSpan={6} className="px-4 py-8 text-center text-neutral-400 dark:text-neutral-500">
+                Nenhuma importação registrada em {periodName}.
+              </td>
+            </tr>
+          )}
+        </tbody>
+        <tfoot className="bg-neutral-50 font-semibold dark:bg-neutral-800/50">
+          <tr className="border-t border-neutral-200 dark:border-neutral-700">
+            <td data-cell="main" className="px-4 py-3" colSpan={2}>
+              Total
+            </td>
+            <td className="px-4 py-3 text-right">{usd(totalUsd)}</td>
+            <td />
+            <td data-cell="value" className="px-4 py-3 text-right">{brl(totalBrl)}</td>
+            <td />
+          </tr>
+        </tfoot>
+      </TableCard>
 
       {open && (
         <Modal
@@ -191,8 +189,8 @@ export default function Imports() {
                 onChange={(e) => setForm({ ...form, convert_day: e.target.value })}
               />
             </Field>
-            <div className="flex items-end gap-2">
-              <div className="flex-1">
+            <div className="flex flex-wrap items-end justify-end gap-2 lg:flex-nowrap">
+              <div className="min-w-40 flex-1">
                 <Field label="Valor recebido (BRL)">
                   <MoneyInput
                     required

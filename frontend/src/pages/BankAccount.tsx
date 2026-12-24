@@ -4,7 +4,7 @@ import { useCollection } from "../lib/useCollection";
 import { brl, fmtDate, num } from "../lib/pb";
 import type { ProfitDistribution } from "../lib/types";
 import { useInvestSettings, type InvestSettings } from "../lib/useInvestSettings";
-import { isMonth } from "../lib/year";
+import { isMonth, latestYear, periodOf } from "../lib/period";
 import { type CardInvoice, type CardTransaction } from "../lib/card";
 import {
   INVESTMENTS,
@@ -37,7 +37,6 @@ import {
   StatCards,
   TopSpending,
   monthLabel,
-  periodOf,
 } from "../components/spending";
 import {
   Figure,
@@ -157,7 +156,7 @@ function CardBills({
 }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const row = "flex items-center justify-between gap-4 py-2";
+  const row = "flex flex-wrap items-center justify-between gap-x-4 py-2 sm:flex-nowrap";
 
   async function mark(bill: BillMatch) {
     setSaving(true);
@@ -192,7 +191,7 @@ function CardBills({
               {!b.paidAt && (
                 <Button
                   variant="ghost"
-                  className="ml-auto"
+                  className="ml-auto max-sm:order-last"
                   disabled={saving}
                   aria-label={`${monthLabel(b.month)}: ${action}`}
                   onClick={() => mark(b)}
@@ -239,7 +238,7 @@ function Profits({ items }: { items: ProfitMatch[] }) {
         <p className="mt-3 text-sm text-neutral-500 dark:text-neutral-400">Nenhuma distribuição no período.</p>
       ) : (
         <>
-          <div className="mt-3 grid grid-cols-3 gap-4">
+          <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3">
             <Figure label="CNPJ" value={brl(registered)} />
             <Figure label="Conta" value={brl(received)} />
             {elsewhere > 0 && <Figure label="Outra conta" value={brl(elsewhere)} />}
@@ -309,7 +308,7 @@ export default function BankAccount() {
   const rules = accountRuleMap(all, allRules, distributions);
   const months = [...new Set(all.map((t) => t.date.slice(0, 7)))];
   const years = [...new Set(months.map((m) => m.slice(0, 4)))];
-  const period = periodOf(picked, months);
+  const period = periodOf(picked, months, latestYear(months));
 
   const current = all.filter((t) => t.date.startsWith(period));
   const last = current.at(-1);
@@ -420,7 +419,7 @@ export default function BankAccount() {
               { label: "Investido", value: summary.investments.net, icon: "trend" },
             ]}
           />
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <ColumnChart
               title="Entradas e saídas"
               subtitle="Por mês"
@@ -457,7 +456,7 @@ export default function BankAccount() {
             items={topRecipients(current, rules).map((p) => ({ ...p, rows: p.transactions.map(rowOf) }))}
             total={summary.spending}
           />
-          <div className="grid items-start gap-4 lg:grid-cols-2">
+          <div className="grid items-start grid-cols-1 gap-4 lg:grid-cols-2">
             <div className="space-y-4">
               <Profits items={profitMatches.filter((i) => i.date.startsWith(period))} />
               <CardBills

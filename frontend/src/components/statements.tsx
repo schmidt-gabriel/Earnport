@@ -149,18 +149,18 @@ export function InvestmentTransfers({
     <Card className="p-4">
       <h2 className="text-sm font-semibold text-neutral-700 dark:text-neutral-300">{title}</h2>
       <p className="mt-0.5 text-[11px] text-neutral-400 dark:text-neutral-500">Conta x corretora</p>
-      <div className="mt-3 grid grid-cols-3 gap-4">
+      <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3">
         <Figure label="Enviado" value={brl(totals.sent)} />
         <Figure label="Resgatado" value={brl(totals.redeemed)} />
         <Figure label="Líquido" value={brl(totals.net)} />
       </div>
       <ul className="mt-3 divide-y divide-neutral-100 dark:divide-neutral-800">
         {transfers.map((t, i) => (
-          <li key={`${t.date}-${i}`} className="flex items-center justify-between gap-4 py-2 text-sm tabular-nums">
+          <li key={`${t.date}-${i}`} className="flex items-center justify-between gap-4 py-2 text-sm tabular-nums max-sm:flex-wrap max-sm:gap-y-0">
             <span className="text-neutral-500 dark:text-neutral-400">{fmtDate(t.date)}</span>
             <span className="w-20">{t.amount < 0 ? "Enviado" : "Resgatado"}</span>
             <span
-              className={`flex-1 ${
+              className={`flex-1 max-sm:order-last max-sm:basis-full ${
                 t.status === "unknown" ? "text-neutral-500 dark:text-neutral-400" : WARN
               }`}
             >

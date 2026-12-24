@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useCollection, usePlatforms } from "../lib/useCollection";
 import type { Client } from "../lib/types";
 import { usd } from "../lib/pb";
-import { Button, Card, Field, Input, Modal, MoneyInput, Select } from "../components/ui";
+import { Button, Field, Input, Modal, MoneyInput, Select, TableCard } from "../components/ui";
 
 const empty = {
   name: "",
@@ -68,50 +68,48 @@ export default function Clients() {
         <Button onClick={openNew}>+ Adicionar</Button>
       </div>
 
-      <Card className="overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="bg-neutral-50 text-neutral-500 dark:bg-neutral-800/50 dark:text-neutral-400">
-            <tr>
-              <th className="px-4 py-3 text-left">Nome</th>
-              <th className="px-4 py-3 text-left">Plataforma padrão</th>
-              <th className="px-4 py-3 text-left">Cobrança</th>
-              <th className="px-4 py-3 text-left">Pagamento</th>
-              <th className="px-4 py-3 text-right">Valor de referência mensal</th>
-              <th className="px-4 py-3 text-left">Ativo</th>
-              <th className="px-4 py-3" />
+      <TableCard>
+        <thead className="bg-neutral-50 text-neutral-500 dark:bg-neutral-800/50 dark:text-neutral-400">
+          <tr>
+            <th className="px-4 py-3 text-left">Nome</th>
+            <th className="px-4 py-3 text-left">Plataforma padrão</th>
+            <th className="px-4 py-3 text-left">Cobrança</th>
+            <th className="px-4 py-3 text-left">Pagamento</th>
+            <th className="px-4 py-3 text-right">Valor de referência mensal</th>
+            <th className="px-4 py-3 text-left">Ativo</th>
+            <th className="px-4 py-3" />
+          </tr>
+        </thead>
+        <tbody>
+          {list.data?.map((c) => (
+            <tr key={c.id} className="border-t border-neutral-100 dark:border-neutral-800">
+              <td data-cell="main" className="px-4 py-3 font-medium">{c.name}</td>
+              <td className="px-4 py-3 text-neutral-600 dark:text-neutral-400">{platforms.name(c.default_platform) || "—"}</td>
+              <td data-label="Cobrança:" className="px-4 py-3 text-neutral-600 dark:text-neutral-400">{BILLING_LABEL[c.billing_type ?? ""] ?? "—"}</td>
+              <td data-label="Pagamento:" className="px-4 py-3 text-neutral-600 dark:text-neutral-400">{FREQ_LABEL[c.pay_frequency ?? ""] ?? "—"}</td>
+              <td data-cell="value" className="px-4 py-3 text-right">
+                {c.monthly_amount ? usd(monthlyReference(c)) : "—"}
+              </td>
+              <td data-label="Ativo:" className="px-4 py-3">{c.active ? "Sim" : "Não"}</td>
+              <td data-cell="actions" className="px-4 py-3 text-right whitespace-nowrap">
+                <Button variant="ghost" onClick={() => openEdit(c)}>
+                  Editar
+                </Button>
+                <Button variant="danger" onClick={() => remove.mutate(c.id)}>
+                  Excluir
+                </Button>
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {list.data?.map((c) => (
-              <tr key={c.id} className="border-t border-neutral-100 dark:border-neutral-800">
-                <td className="px-4 py-3 font-medium">{c.name}</td>
-                <td className="px-4 py-3 text-neutral-600 dark:text-neutral-400">{platforms.name(c.default_platform) || "—"}</td>
-                <td className="px-4 py-3 text-neutral-600 dark:text-neutral-400">{BILLING_LABEL[c.billing_type ?? ""] ?? "—"}</td>
-                <td className="px-4 py-3 text-neutral-600 dark:text-neutral-400">{FREQ_LABEL[c.pay_frequency ?? ""] ?? "—"}</td>
-                <td className="px-4 py-3 text-right">
-                  {c.monthly_amount ? usd(monthlyReference(c)) : "—"}
-                </td>
-                <td className="px-4 py-3">{c.active ? "Sim" : "Não"}</td>
-                <td className="px-4 py-3 text-right whitespace-nowrap">
-                  <Button variant="ghost" onClick={() => openEdit(c)}>
-                    Editar
-                  </Button>
-                  <Button variant="danger" onClick={() => remove.mutate(c.id)}>
-                    Excluir
-                  </Button>
-                </td>
-              </tr>
-            ))}
-            {list.data?.length === 0 && (
-              <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-neutral-400 dark:text-neutral-500">
-                  Nenhum cliente cadastrado.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </Card>
+          ))}
+          {list.data?.length === 0 && (
+            <tr>
+              <td colSpan={7} className="px-4 py-8 text-center text-neutral-400 dark:text-neutral-500">
+                Nenhum cliente cadastrado.
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </TableCard>
 
       {open && (
         <Modal title={editing ? "Editar cliente" : "Novo cliente"} onClose={() => setOpen(false)}>
