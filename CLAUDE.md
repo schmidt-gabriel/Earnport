@@ -42,7 +42,7 @@ backend/
       account.go                # /api/account/import (replaces the period a statement covers)
 frontend/
   src/pages/                    # Dashboard, Remittances, Imports, Expenses,
-                                # ProfitDistributions, CompanyAccount, Taxes, Config, Export, Login,
+                                # ProfitDistributions, CompanyAccount, Taxes, YearComparison, Config, Export, Login,
                                 # PersonalOverview, InvestmentAccount, BankAccount, Investments, Fiis, CreditCard, Forecast (Pessoa Física)
   src/lib/                      # pb (client + formatters), numberFormat (separator
                                 # preference), money (MoneyInput helpers), useCollection,
@@ -51,7 +51,8 @@ frontend/
                                 # invest (renda fixa calculator), useInvestSettings, fiis,
                                 # card (invoice CSV, category inference),
                                 # coverage (months not imported in full), forecast,
-                                # yearFigures (CNPJ totals of a year), confirm (before deleting)
+                                # yearFigures (CNPJ totals of a year and what Comparativo charts),
+                                # labels (names at the end of the lines of a chart), confirm (before deleting)
   src/components/               # ui primitives, Layout,
                                 # OverviewSections (year strip + month cards of
                                 # the landing page), CompanyHeader (period of
@@ -220,7 +221,7 @@ invoice (`latestMonth`).
 The CNPJ pages use it through `components/CompanyHeader.tsx`, over one period they all share;
 a load always starts on the current month. Remessas, Notas Fiscais, Despesas and Conta
 list the whole year or one month; Distribuição de Lucros and Impostos are `annual` and offer only
-the years. The Dashboard (`monthly`) always has a month selected, that of its cards: in a whole year,
+the years. Comparativo has no picker and ignores the period. The Dashboard (`monthly`) always has a month selected, that of its cards: in a whole year,
 the current one (December in a past year), which is only shown and never written into the shared
 period, and clicking it does not clear it. With no month selected Despesas offers only the current month's recurring services.
 
@@ -548,8 +549,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
 - Dates are stored as PocketBase datetimes; the UI works with calendar dates and uses
   **local** time for "current month" logic (not UTC).
 - **Dashboard (`/`)** is the single landing page (the old "Visão geral" was merged into
-  it): a KPI strip for the year and, at the bottom, "Comparativo anual" (the only full-width
-  blocks; both read `yearFigures`, so they always agree), and between them one cell per subject
+  it): a KPI strip for the year (the only full-width block) and, below it, one cell per subject
   pairing the month's card with the chart that tells the same story (what is due above
   the quarterly DARF, the R$50k invoice meter above monthly revenue, ...), most urgent
   first. Every card shares one height and every chart another, and the chart is pinned
@@ -563,6 +563,15 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   It is kept dense on purpose: a number that needs a paragraph of context (the R$600k
   IRRF quota, the quarterly assessment) is a hint here and gets the full explanation on
   its own page.
+- **Comparativo (`/comparativo`)** puts every year side by side: the yearly totals, the cumulative
+  revenue, where the revenue went, the average rate, what each client paid and the expenses by
+  category. All of it comes from `lib/yearFigures.ts`, like the Dashboard's strip, so they always
+  agree. "2026*" marks the year in progress, and what is measured against the year before stops at the
+  same day in both. Taxes are the expenses paid under `TAX_CATEGORIES` (`lib/types.ts`), not the
+  assessment: **never call `/api/tax/compute` there**, since it writes the locked snapshot of a past
+  quarter that has none. Expenses above the revenue take the column past 100%, with a negative "Sobra"
+  in the tooltip and the table. Distributed profit stays only in the first table, as it may exceed the net.
+  It has no period in the header; the year list (`Segmented`) in "Despesas por categoria" filters only that card.
 - **Conta (`/conta`)** is the company's bank statement (CSV
   `Data,Lançamento,Descrição,Entrada,Saída,Saldo do dia`), for the selected year or month.
   "Saldo do dia" is really what moved in the day: every day has to add up to it or the file is
@@ -600,7 +609,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
 - **Config → Dados** holds everything about the data itself: backup JSON, CSV per
   collection and the link to the PocketBase Admin (`/_/`).
 - **Charts** are hand-rolled SVG in `components/charts.tsx` (columns grouped/stacked,
-  horizontal bars, line), no chart library. Each one ships a hover/focus tooltip and a
+  horizontal bars, one or more lines), no chart library. Each one ships a hover/focus tooltip and a
   "Tabela" view, so no value is reachable only by hovering. Series colors come from the
   `--viz-*` custom properties in `index.css`; the current USD/BRL quote rides the
   effective-rate line as a reference rule instead of a card of its own. Hues are stepped per theme (not flipped)

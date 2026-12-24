@@ -8,6 +8,8 @@ export const MONTHS = [
   "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
 ];
 
+export const MONTH_SHORT = MONTHS.map((m) => m.slice(0, 3).toLowerCase());
+
 export const isMonth = (period: string) => period.length > 4;
 
 const ymOf = (year: number, index: number) => `${year}-${String(index + 1).padStart(2, "0")}`;
