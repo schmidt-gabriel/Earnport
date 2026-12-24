@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   averageRate,
   categoryChanges,
+  categoryTotals,
   cumulativeInvoiced,
   invoicedToDate,
   receivedByClient,
@@ -175,4 +176,22 @@ test("the smallest categories fold into one Outros, along with the real one", ()
     { category: "B", amount: 30, previous: 0, change: null, isNew: true },
     { category: "Outros", amount: 60, previous: 30, change: 100, isNew: false },
   ]);
+});
+
+test("category totals show Outros once, even when the real one is among the biggest", () => {
+  const expenses = [
+    expense("2025-01-01", 40, { category: "Outros" }),
+    expense("2025-01-02", 30, { category: "A" }),
+    expense("2025-02-02", 25, { category: "A" }),
+    expense("2025-01-03", 30, { category: "B" }),
+    expense("2025-01-04", 20, { category: "C" }),
+  ];
+  assert.deepEqual(categoryTotals(expenses, 2), [
+    { category: "A", amount: 55 },
+    { category: "B", amount: 30 },
+    { category: "Outros", amount: 60 },
+  ]);
+  // With nothing to fold it is a category like the others, in its own place.
+  assert.deepEqual(categoryTotals(expenses, 3).map((c) => c.category), ["A", "Outros", "B", "C"]);
+  assert.deepEqual(categoryTotals([]), []);
 });

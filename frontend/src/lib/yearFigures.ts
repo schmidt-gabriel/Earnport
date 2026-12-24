@@ -87,20 +87,43 @@ export function receivedByClient(rows: Remittance[], periods: string[], limit: n
 }
 
 const OTHERS = "Outros";
+const TOP_CATEGORIES = 8;
+
+// The rows of a list of categories already in order, each with the categories
+// it adds up. Those beyond `limit` fold into "Outros", with the ones filed there,
+// so it never shows twice.
+function foldCategories(sorted: string[], limit: number): { category: string; of: string[] }[] {
+  const named = sorted.filter((c) => c !== OTHERS);
+  if (named.length <= limit) return sorted.map((category) => ({ category, of: [category] }));
+  return [
+    ...named.slice(0, limit).map((category) => ({ category, of: [category] })),
+    { category: OTHERS, of: [OTHERS, ...named.slice(limit)] },
+  ];
+}
+
+const totalOf = (rows: Expense[], categories: string[]) =>
+  sumOf(rows.filter((e) => categories.includes(e.category)), (e) => e.amount);
+
+// The expenses given by category, biggest first.
+export function categoryTotals(rows: Expense[], limit = TOP_CATEGORIES) {
+  const sorted = [...new Set(rows.map((e) => e.category))]
+    .map((category) => ({ category, amount: totalOf(rows, [category]) }))
+    .sort((a, b) => b.amount - a.amount);
+  return foldCategories(sorted.map((c) => c.category), limit).map(({ category, of }) => ({
+    category,
+    amount: totalOf(rows, of),
+  }));
+}
 
 // Expenses of a year by category, biggest first, against the year before. The
-// current year stops at today and so does the one it is compared with. The
-// categories beyond `limit` fold into "Outros", with the ones filed there.
-export function categoryChanges(year: number, expenses: Expense[] = [], today = new Date(), limit = 8) {
+// current year stops at today and so does the one it is compared with.
+export function categoryChanges(year: number, expenses: Expense[] = [], today = new Date(), limit = TOP_CATEGORIES) {
   const paid = expenses.filter(expenseCountsInBrl);
   const rowsOf = (y: number) =>
     year === today.getFullYear() ? toSameDay(paid, (e) => e.date, y, today) : inPeriod(paid, (e) => e.date, y);
   const current = rowsOf(year);
   const before = rowsOf(year - 1);
   const wholeBefore = inPeriod(paid, (e) => e.date, year - 1);
-
-  const totalOf = (rows: Expense[], categories: string[]) =>
-    sumOf(rows.filter((e) => categories.includes(e.category)), (e) => e.amount);
   const row = (category: string, categories = [category]) => {
     const amount = totalOf(current, categories);
     const previous = totalOf(before, categories);
@@ -116,7 +139,5 @@ export function categoryChanges(year: number, expenses: Expense[] = [], today = 
   const rows = [...new Set([...current, ...before].map((e) => e.category))]
     .map((c) => row(c))
     .sort((a, b) => b.amount - a.amount || b.previous - a.previous);
-  const named = rows.filter((r) => r.category !== OTHERS);
-  if (named.length <= limit) return rows;
-  return [...named.slice(0, limit), row(OTHERS, [OTHERS, ...named.slice(limit).map((r) => r.category)])];
+  return foldCategories(rows.map((r) => r.category), limit).map(({ category, of }) => row(category, of));
 }

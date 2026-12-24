@@ -18,7 +18,7 @@ import {
   YearSummary,
 } from "../components/OverviewSections";
 import { BarChart, brlTick, clientSeries, ColumnChart, LineChart, TOP_CLIENTS, usdTick, type Datum } from "../components/charts";
-import { receivedByClient } from "../lib/yearFigures";
+import { categoryTotals, receivedByClient } from "../lib/yearFigures";
 
 // Single landing page: the year strip on top (the only full-width block) and,
 // below it, one cell per subject, each pairing the month's card with the chart that tells
@@ -28,7 +28,6 @@ import { receivedByClient } from "../lib/yearFigures";
 // names the period and each card repeats it.
 
 const INVOICE_LIMIT = 50000; // where the accounting fee tier jumps (same as the month card)
-const TOP_CATEGORIES = 8;
 
 const yearOf = (d?: string) => (d ? Number(d.slice(0, 4)) : 0);
 const monthIdx = (d: string) => Number(d.slice(5, 7)) - 1;
@@ -112,15 +111,7 @@ export default function Dashboard() {
   );
   const received: Datum[] = months.map((m, i) => ({ label: m, values: byClient.values[i] }));
 
-  // Expenses by category, biggest first, tail folded into "Outros".
-  const byCategory = new Map<string, number>();
-  yearExpenses.forEach((e) => byCategory.set(e.category, (byCategory.get(e.category) ?? 0) + e.amount));
-  const sortedCategories = [...byCategory.entries()].sort((a, b) => b[1] - a[1]);
-  const tail = sortedCategories.slice(TOP_CATEGORIES).reduce((s, [, v]) => s + v, 0);
-  const categories: Datum[] = [
-    ...sortedCategories.slice(0, TOP_CATEGORIES).map(([label, v]) => ({ label, values: [v] })),
-    ...(tail > 0 ? [{ label: "Outros", values: [tail] }] : []),
-  ];
+  const categories: Datum[] = categoryTotals(yearExpenses).map((c) => ({ label: c.category, values: [c.amount] }));
 
   // Quarterly assessment: IRPJ (with the surtax) and CSLL stacked into the DARF.
   const quarters: Datum[] = (tax.data?.quarters ?? []).map((q) => ({
