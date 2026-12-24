@@ -13,9 +13,9 @@ const unique = (values: (string | undefined)[]) =>
   );
 
 // The record missing for a bank transaction: an expense for money going out, an
-// invoice for money coming in. Date and BRL amount are the statement's, which is
-// what relates the two afterwards. With `proLabore`, the expense is that part of a
-// transfer that went beyond the distribution.
+// invoice for money coming in, with the statement's date and BRL amount, and the
+// transaction linked to it. With `proLabore`, the expense is that part of a transfer
+// that went beyond the distribution, which the transaction stays tied to.
 export default function NewCompanyRecord({
   transaction: t,
   proLabore,
@@ -28,6 +28,7 @@ export default function NewCompanyRecord({
   const expenses = useCollection<Expense>("expenses", { sort: "date" });
   const services = useCollection<RecurringService>("recurring_services", { sort: "exp_day" });
   const imports = useCollection("imports", { sort: "convert_day" });
+  const transactions = useCollection<CompanyTransaction>("account_transactions", { sort: "date,position" });
   // Inactive ones too: the statement goes back to platforms no longer in use.
   const platforms = useCollection<PlatformRecord>("platforms", { sort: "name" }).list.data ?? [];
   const isExpense = t.amount < 0;
@@ -52,6 +53,7 @@ export default function NewCompanyRecord({
     platforms.find((p) => words(party).includes(words(p.name)))?.id ?? "",
   );
   const [usd, setUsd] = useState("");
+  const [created, setCreated] = useState(""); // record key: from then on only the link is tried again
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const rate = Number(usd) > 0 ? amount / Number(usd) : 0;
@@ -62,19 +64,26 @@ export default function NewCompanyRecord({
     setSaving(true);
     setError("");
     const date = fromDateInput(t.date.slice(0, 10));
+    let key = created;
     try {
-      if (isExpense) {
-        await expenses.create.mutateAsync({
+      if (key) {
+        // Already there.
+      } else if (isExpense) {
+        const record = await expenses.create.mutateAsync({
           date, payee, category, amount, currency: "BRL", notes: "", payment_type: "manual", scheduled: false, paid: true,
         });
+        key = `expenses:${record.id}`;
       } else {
-        await imports.create.mutateAsync({
+        const record = await imports.create.mutateAsync({
           platform, amount_usd: Number(usd), convert_day: date, rate, amount_brl: amount, notes: "",
         });
+        key = `imports:${record.id}`;
       }
+      setCreated(key);
+      if (!proLabore) await transactions.update.mutateAsync({ id: t.id, data: { link: key } });
       onClose();
     } catch {
-      setError("Não foi possível salvar.");
+      setError(key ? "Registro criado, mas não relacionado." : "Não foi possível salvar.");
       setSaving(false);
     }
   }
@@ -89,56 +98,60 @@ export default function NewCompanyRecord({
           </div>
           <p className="shrink-0 font-medium">{brl(amount)}</p>
         </div>
-        {proLabore ? null : isExpense ? (
-          <>
-            <Field label="Recebedor">
-              <Input required list="record-payees" value={payee} onChange={(e) => setPayee(e.target.value)} />
-              <datalist id="record-payees">
-                {payees.map((p) => <option key={p} value={p} />)}
-              </datalist>
-            </Field>
-            <Field label="Categoria">
-              <Input
-                required
-                list="record-categories"
-                placeholder="Selecione ou digite…"
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-              />
-              <datalist id="record-categories">
-                {unique([
-                  ...EXPENSE_CATEGORIES,
-                  ...recurring.map((s) => s.category),
-                  ...past.map((x) => x.category),
-                ]).map((c) => <option key={c} value={c} />)}
-              </datalist>
-            </Field>
-          </>
-        ) : (
-          <>
-            <Field label="Plataforma">
-              <Select required value={platform} onChange={(e) => setPlatform(e.target.value)}>
-                <option value="">Selecione…</option>
-                {platforms.map((p) => (
-                  <option key={p.id} value={p.id}>{p.name}</option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Valor (USD)">
-              <MoneyInput required value={usd} onChange={(n) => setUsd(n === null ? "" : String(n))} />
-            </Field>
-            {rate > 0 && (
-              <p className="flex justify-between gap-4 text-sm tabular-nums">
-                <span className="text-neutral-500 dark:text-neutral-400">Cotação efetiva</span>
-                {quote(rate)}
-              </p>
+        {!proLabore && (
+          <fieldset disabled={!!created} className="space-y-4">
+            {isExpense ? (
+              <>
+                <Field label="Recebedor">
+                  <Input required list="record-payees" value={payee} onChange={(e) => setPayee(e.target.value)} />
+                  <datalist id="record-payees">
+                    {payees.map((p) => <option key={p} value={p} />)}
+                  </datalist>
+                </Field>
+                <Field label="Categoria">
+                  <Input
+                    required
+                    list="record-categories"
+                    placeholder="Selecione ou digite…"
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value)}
+                  />
+                  <datalist id="record-categories">
+                    {unique([
+                      ...EXPENSE_CATEGORIES,
+                      ...recurring.map((s) => s.category),
+                      ...past.map((x) => x.category),
+                    ]).map((c) => <option key={c} value={c} />)}
+                  </datalist>
+                </Field>
+              </>
+            ) : (
+              <>
+                <Field label="Plataforma">
+                  <Select required value={platform} onChange={(e) => setPlatform(e.target.value)}>
+                    <option value="">Selecione…</option>
+                    {platforms.map((p) => (
+                      <option key={p.id} value={p.id}>{p.name}</option>
+                    ))}
+                  </Select>
+                </Field>
+                <Field label="Valor (USD)">
+                  <MoneyInput required value={usd} onChange={(n) => setUsd(n === null ? "" : String(n))} />
+                </Field>
+                {rate > 0 && (
+                  <p className="flex justify-between gap-4 text-sm tabular-nums">
+                    <span className="text-neutral-500 dark:text-neutral-400">Cotação efetiva</span>
+                    {quote(rate)}
+                  </p>
+                )}
+              </>
             )}
-          </>
+          </fieldset>
         )}
         {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
-          <Button type="submit" disabled={saving}>{saving ? "Salvando..." : "Adicionar"}</Button>
+          <Button type="submit" disabled={saving}>{saving ? "Salvando..." : created ? "Relacionar" : "Adicionar"}</Button>
         </div>
       </form>
     </Modal>

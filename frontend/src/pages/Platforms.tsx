@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useCollection } from "../lib/useCollection";
+import { confirmDelete, deleteError } from "../lib/confirm";
 import type { PlatformRecord } from "../lib/types";
 import { Button, Field, Input, Modal, TableCard } from "../components/ui";
 
@@ -36,8 +37,8 @@ export default function Platforms() {
     setError("");
     try {
       await remove.mutateAsync(id);
-    } catch {
-      setError("Plataforma em uso. Desative em vez de excluir.");
+    } catch (e) {
+      setError(deleteError(e));
     }
   }
 
@@ -46,7 +47,7 @@ export default function Platforms() {
       <div className="flex justify-end">
         <Button onClick={openNew}>+ Adicionar</Button>
       </div>
-      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
       <TableCard>
         <thead className="bg-neutral-50 text-neutral-500 dark:bg-neutral-800/50 dark:text-neutral-400">
@@ -65,7 +66,7 @@ export default function Platforms() {
                 <Button variant="ghost" onClick={() => openEdit(p)}>
                   Editar
                 </Button>
-                <Button variant="danger" onClick={() => removePlatform(p.id)}>
+                <Button variant="danger" onClick={() => confirmDelete(p.name) && removePlatform(p.id)}>
                   Excluir
                 </Button>
               </td>

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useCollection } from "../lib/useCollection";
+import { confirmDelete } from "../lib/confirm";
 import type { RecurringService } from "../lib/types";
 import { brl } from "../lib/pb";
 import { Button, Field, Input, Modal, MoneyInput, Select, TableCard } from "../components/ui";
@@ -84,7 +85,7 @@ export default function RecurringServices() {
                 <Button variant="ghost" onClick={() => openEdit(s)}>
                   Editar
                 </Button>
-                <Button variant="danger" onClick={() => remove.mutate(s.id)}>
+                <Button variant="danger" onClick={() => confirmDelete(s.name) && remove.mutate(s.id)}>
                   Excluir
                 </Button>
               </td>

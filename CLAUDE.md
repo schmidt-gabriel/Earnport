@@ -50,7 +50,8 @@ frontend/
                                 # period (years and months, pure), year (period of the CNPJ side),
                                 # invest (renda fixa calculator), useInvestSettings, fiis,
                                 # card (invoice CSV, category inference),
-                                # coverage (months not imported in full), forecast
+                                # coverage (months not imported in full), forecast,
+                                # yearFigures (CNPJ totals of a year), confirm (before deleting)
   src/components/               # ui primitives, Layout,
                                 # OverviewSections (year strip + month cards of
                                 # the landing page), CompanyHeader (period of
@@ -468,6 +469,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   retried. The undated "latest" lookup falls back to the last quote the process saw,
   flagged `"stale": true`, so the Dashboard card never blanks out; a **dated** lookup has
   no safe fallback (it feeds a stored `amount_brl`) and still returns 502.
+  The Dashboard shows the R$50k mark of the distributions only from 2026 on.
 - **Notas fiscais R$50k:** it is the accounting fee tier threshold, not a legal cap.
   Contador's table: ≤R$50k → R$295/mês; R$50k–100k → R$444; R$100k–1M → R$622; >R$1M → R$918.
 - **Recurring services** (`recurring_services`) have a due day; on the Dashboard a
@@ -544,7 +546,8 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
 - Dates are stored as PocketBase datetimes; the UI works with calendar dates and uses
   **local** time for "current month" logic (not UTC).
 - **Dashboard (`/`)** is the single landing page (the old "Visão geral" was merged into
-  it): a KPI strip for the year (the only full-width block), then one cell per subject
+  it): a KPI strip for the year and, at the bottom, "Comparativo anual" (the only full-width
+  blocks; both read `yearFigures`, so they always agree), and between them one cell per subject
   pairing the month's card with the chart that tells the same story (what is due above
   the quarterly DARF, the R$50k invoice meter above monthly revenue, ...), most urgent
   first. Every card shares one height and every chart another, and the chart is pinned
@@ -571,17 +574,26 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   record a payment can be marked "Não relacionar" or "Gasto pessoal (PF)", itself or
   everything with that name (`account_rules`, which never overrides a relation found; a
   transaction's own mark is an exception to its name's).
-  Personal expenses add to the registered distributions in "Distribuição de lucros em ANO",
-  on this page only: they create no record and do not touch the IRRF. Several transactions may share a
-  record. "Não bate" and "Fora do extrato" list the year's differences in
+  Personal expenses add to the registered distributions in "Distribuição de lucros em ANO".
+  Before 2026 (`IRRF_START_YEAR`: later they would move the IRRF) the same card offers to register
+  them, one distribution per month: a `profit_distributions` record dated on the 1st whose notes are
+  `PERSONAL_NOTES`. Nothing is written on the transactions: `matchCompany` ties to it, on display,
+  the personal expenses of the month that no other record explains, and it is never matched by
+  amount. `personalMonths` lists the months whose sum differs from what is registered ("Adicionar",
+  or "Atualizar" when marks changed later), and the card's total is the same before and after.
+  Deleting the record on Distribuição de Lucros undoes it. Pessoa Física ignores these records, as
+  that money never arrived there. Several transactions may share a record. "Não bate" and "Fora do extrato" list the year's differences in
   both views. In "Não bate"
   several payments without a record can be selected and marked at once. "Relacionar"
   asks whether to correct an invoice or expense to what the statement shows
   (`correctionFor`); nothing else there changes a record.
-  What has no record can get one from there (`NewCompanyRecord`): an expense, or an invoice
-  for money coming in, with the statement's date and amount. A distribution is only created
+  What has no record can get one (`NewCompanyRecord`), from its row in "Não bate" or from
+  "Relacionar", marked or not: an expense, or an invoice for money coming in, with the statement's
+  date and amount, and the transaction is linked to it. Any other distribution is only created
   on its own page, since it moves the month's IRRF. What was transferred beyond a distribution
   can be registered as "Pró-labore", an expense that settles exactly that difference.
+  "Movimentação" has its own filters (`filterMovements`): text, side and relation. They change
+  nothing else on the page and survive a change of period.
 - **Config → Dados** holds everything about the data itself: backup JSON, CSV per
   collection and the link to the PocketBase Admin (`/_/`).
 - **Charts** are hand-rolled SVG in `components/charts.tsx` (columns grouped/stacked,
@@ -616,4 +628,5 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   next to a separator removes the neighbouring digit. The placeholder defaults to the
   formatted zero. Config → Taxas uses it for its rates too; the other rates, quantities and
   days stay native `type="number"` inputs.
+- Every delete asks first, naming the item: `confirmDelete` in `lib/confirm.ts`.
 - No em dashes in written output.

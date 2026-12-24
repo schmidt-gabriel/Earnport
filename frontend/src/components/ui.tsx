@@ -227,9 +227,10 @@ export function Card({ children, className = "" }: { children: ReactNode; classN
 // index.css): a cell with data-cell="main" and one with "value" lead, the others
 // follow in small print and "actions" close it. A cell that says nothing without
 // its header carries it in data-label.
-export function TableCard({ children }: { children: ReactNode }) {
+export function TableCard({ title, children }: { title?: string; children: ReactNode }) {
   return (
     <Card className="overflow-hidden lg:overflow-x-auto">
+      {title && <h2 className="px-4 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">{title}</h2>}
       <table className="stack w-full text-sm">{children}</table>
     </Card>
   );

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useCollection } from "../lib/useCollection";
+import { confirmDelete } from "../lib/confirm";
 import { brl, fromDateInput, toDateInput } from "../lib/pb";
 import {
   contractedRateOf,
@@ -166,7 +167,10 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
                   <Button variant="ghost" onClick={() => openEdit(p.investment)}>
                     Editar
                   </Button>
-                  <Button variant="danger" onClick={() => remove.mutate(p.investment.id)}>
+                  <Button
+                    variant="danger"
+                    onClick={() => confirmDelete(p.investment.name) && remove.mutate(p.investment.id)}
+                  >
                     Excluir
                   </Button>
                 </>

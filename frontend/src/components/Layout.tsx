@@ -246,6 +246,8 @@ function Drawer({ onClose, children }: { onClose: () => void; children: ReactNod
   useEffect(() => {
     const dialog = ref.current!;
     if (!dialog.open) dialog.showModal();
+    // Not the first button, which Safari outlines even after a tap.
+    dialog.focus();
     // The fixed sidebar takes over once there is room for it.
     const wide = window.matchMedia("(width >= 64rem)");
     const close = () => dialog.close();
@@ -258,13 +260,14 @@ function Drawer({ onClose, children }: { onClose: () => void; children: ReactNod
   return (
     <dialog
       ref={ref}
+      tabIndex={-1}
       aria-label="Menu"
       onClose={onClose}
       onClick={(e) => {
         // The backdrop belongs to the dialog itself.
         if (e.target === e.currentTarget) ref.current!.close();
       }}
-      className="m-0 h-dvh max-h-none w-72 max-w-[85vw] overflow-y-auto overscroll-contain bg-white text-inherit backdrop:bg-black/40 dark:bg-neutral-900"
+      className="m-0 h-dvh max-h-none w-72 max-w-[85vw] overflow-y-auto overscroll-contain bg-white text-inherit outline-none backdrop:bg-black/40 dark:bg-neutral-900"
     >
       <div className="flex min-h-full flex-col p-4">{children}</div>
     </dialog>
@@ -286,17 +289,26 @@ export default function Layout() {
   }, [mode]);
 
   const [menu, setMenu] = useState(false);
+  // Closing the drawer gives the focus back to the button, which Safari then
+  // outlines even when it was tapped. Only the keyboard should see that.
+  const [tapped, setTapped] = useState(false);
   const page = navAll.find((item) => item.to === pathname)?.label ?? TITLES[mode];
   return (
     <div className="min-h-screen bg-neutral-50 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
       <header className="sticky top-0 z-30 flex h-14 items-center gap-1 border-b border-neutral-200 bg-white px-2 lg:hidden dark:border-neutral-800 dark:bg-neutral-900">
         <button
           type="button"
-          onClick={() => setMenu(true)}
+          onClick={(e) => {
+            setTapped(e.detail > 0); // 0 from the keyboard
+            setMenu(true);
+          }}
+          onBlur={() => !menu && setTapped(false)}
           aria-label="Abrir menu"
           aria-haspopup="dialog"
           aria-expanded={menu}
-          className="rounded-lg p-2.5 text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800"
+          className={`rounded-lg p-2.5 text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800 ${
+            tapped ? "outline-none" : ""
+          }`}
         >
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             <path d="M4 7h16M4 12h16M4 17h16" />

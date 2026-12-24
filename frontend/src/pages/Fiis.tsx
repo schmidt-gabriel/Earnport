@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { useCollection } from "../lib/useCollection";
+import { confirmDelete } from "../lib/confirm";
 import { brl, fmtDate, fromDateInput, num, pct, toDateInput } from "../lib/pb";
 import type { Investment } from "../lib/invest";
 import {
@@ -161,13 +162,13 @@ export default function Fiis() {
   }
 
   async function deleteFii(fii: FiiHolding) {
-    if (!window.confirm(`Excluir ${fii.ticker} e seus proventos associados?`)) return;
+    if (!confirmDelete(`${fii.ticker} e seus proventos associados`)) return;
     await holdings.remove.mutateAsync(fii.id);
     qc.invalidateQueries({ queryKey: ["fii_dividends_invest"] });
   }
 
   async function deleteDividend(dividend: FiiDividend) {
-    if (!window.confirm("Excluir este provento?")) return;
+    if (!confirmDelete("este provento")) return;
     await payments.remove.mutateAsync(dividend.id);
   }
 

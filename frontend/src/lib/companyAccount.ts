@@ -2,7 +2,17 @@
 // to among the records of the CNPJ side. Pure, no React/IO.
 import { cents, type StatementRow } from "./account";
 import { merchantKey } from "./card";
-import { expenseIsUsd, expenseLabel, expensePaid, type Expense, type ImportRecord, type ProfitDistribution, type TaxPeriod } from "./types";
+import {
+  IRRF_START_YEAR,
+  expenseIsUsd,
+  expenseLabel,
+  expensePaid,
+  isPersonalDistribution,
+  type Expense,
+  type ImportRecord,
+  type ProfitDistribution,
+  type TaxPeriod,
+} from "./types";
 
 export interface CompanyTransaction {
   id: string;
@@ -120,6 +130,7 @@ export interface CompanyRecord {
   wholeMonth: boolean; // dated on the 1st: registered for the month, not the day
   label: string;
   amounts: number[]; // signed as in the statement; any of them settles it
+  personal?: boolean; // the distribution of its month's personal expenses
 }
 
 export function companyRecords(
@@ -139,7 +150,9 @@ export function companyRecords(
       .filter((e) => !expenseIsUsd(e))
       .map((e) => make("expenses", e.id, e.date, expenseLabel(e), -e.amount)),
     ...profits.map((p) =>
-      make("profit_distributions", p.id, p.month, "Distribuição de lucros", -p.amount, -(p.amount - (p.irrf ?? 0))),
+      isPersonalDistribution(p)
+        ? { ...make("profit_distributions", p.id, p.month, "Distribuição · gastos pessoais", -p.amount), personal: true }
+        : make("profit_distributions", p.id, p.month, "Distribuição de lucros", -p.amount, -(p.amount - (p.irrf ?? 0))),
     ),
     // Due by the end of the month after the quarter.
     ...taxes.flatMap((t) => {
@@ -151,6 +164,8 @@ export function companyRecords(
     }),
   ];
 }
+
+const monthOf = (r: CompanyRecord) => r.date.slice(0, 7);
 
 const DAY = 86_400_000;
 const MAX_DAYS = 10;
@@ -206,7 +221,8 @@ export interface CompanyMatch {
 // a few days (an expense, in the month: a DARF may be registered on its due date
 // and paid well before); then a bill of the same name that changed a little; then
 // a distribution or expense paid in parts within the month. What is left and came
-// back is a refund. The marks by name only apply to what nothing explains.
+// back is a refund. The marks by name only apply to what nothing explains, and the
+// personal expenses left go to the personal distribution of their month, if any.
 // `missing` are the records the statement should show and does not.
 export function matchCompany(
   transactions: CompanyTransaction[],
@@ -228,7 +244,7 @@ export function matchCompany(
 
   // Best pairs first, each side used once.
   const pair = (score: (t: CompanyTransaction, r: CompanyRecord) => number | null) => {
-    const free = records.filter((r) => !used.has(r.key));
+    const free = records.filter((r) => !used.has(r.key) && !r.personal);
     open()
       .flatMap((t) =>
         free.flatMap((r) => {
@@ -257,7 +273,7 @@ export function matchCompany(
   });
   for (const r of records) {
     const distribution = r.kind === "profit_distributions" && r.wholeMonth;
-    if (used.has(r.key) || !(distribution || r.kind === "expenses")) continue;
+    if (used.has(r.key) || r.personal || !(distribution || r.kind === "expenses")) continue;
     const month = open().filter((t) => t.amount < 0 && t.date.startsWith(r.date.slice(0, 7)));
     if (distribution && month.length > MAX_PARTS) continue;
     // Two at most for an expense: more would match by chance.
@@ -273,12 +289,25 @@ export function matchCompany(
     if (out) refunded.add(out.id).add(back.id);
   }
 
+  const markOf = (t: CompanyTransaction) => {
+    if (tied.has(t.id) || refunded.has(t.id)) return undefined;
+    return isMark(t.link) ? t.link : marks.get(companyKey(t));
+  };
+  for (const t of transactions) {
+    if (t.amount >= 0 || markOf(t) !== "personal") continue;
+    const [own, ...rest] = records.filter((r) => r.personal && monthOf(r) === t.date.slice(0, 7));
+    if (!own) continue;
+    tie(t, own);
+    rest.forEach((r) => used.add(r.key));
+  }
+
   const paid = new Map<string, number>();
   for (const t of transactions) {
     const r = tied.get(t.id);
     if (r) paid.set(r.key, (paid.get(r.key) ?? 0) + cents(t.amount));
   }
   const differenceOf = (r: CompanyRecord) => {
+    if (r.personal) return 0; // told by personalMonths, for the month as a whole
     const all = r.amounts.map((a) => paid.get(r.key)! - cents(a)).sort((a, b) => Math.abs(a) - Math.abs(b));
     return r.kind === "tax_periods" && Math.abs(all[0]) <= 1 ? 0 : all[0] / 100;
   };
@@ -286,7 +315,7 @@ export function matchCompany(
   // that name, in the same month, for exactly what was paid beyond it.
   const withProLabore = new Set<string>();
   for (const r of records) {
-    if (r.kind !== "profit_distributions" || !paid.has(r.key)) continue;
+    if (r.kind !== "profit_distributions" || r.personal || !paid.has(r.key)) continue;
     const extra = cents(differenceOf(r));
     const salary = records.find(
       (e) =>
@@ -307,12 +336,7 @@ export function matchCompany(
     return {
       transaction,
       record,
-      mark:
-        record || refunded.has(transaction.id)
-          ? undefined
-          : isMark(transaction.link)
-            ? transaction.link
-            : marks.get(companyKey(transaction)),
+      mark: markOf(transaction),
       refunded: refunded.has(transaction.id),
       difference: record && !settled ? differenceOf(record) : 0,
     };
@@ -325,6 +349,94 @@ export function matchCompany(
   // Assessments are left out: their payment is usually registered as an expense.
   const missing = records.filter((r) => r.kind !== "tax_periods" && !used.has(r.key) && !!first && covered(r));
   return { matches, missing };
+}
+
+export interface PersonalMonth {
+  month: string; // "YYYY-MM"
+  count: number;
+  amount: number; // what its personal expenses add up to
+  registered: number; // 0 when there is no personal distribution yet
+}
+
+// The months, oldest first, whose personal expenses do not add up to their
+// personal distribution. Only before the IRRF, which a distribution would move.
+export function personalMonths(
+  { matches, missing }: ReturnType<typeof matchCompany>,
+  records: CompanyRecord[],
+): PersonalMonth[] {
+  const months = new Map<string, { count: number; amount: number; registered: number }>();
+  const entry = (month: string) => {
+    const found = months.get(month) ?? { count: 0, amount: 0, registered: 0 };
+    months.set(month, found);
+    return found;
+  };
+  for (const { transaction: t, record, mark } of matches) {
+    if (!record?.personal && !(mark === "personal" && t.amount < 0)) continue;
+    const month = entry(record ? monthOf(record) : t.date.slice(0, 7));
+    month.count += 1;
+    month.amount -= cents(t.amount);
+  }
+  for (const r of records) {
+    // With no expenses left it only counts where the statement covers it.
+    if (r.personal && (months.has(monthOf(r)) || missing.includes(r))) entry(monthOf(r)).registered -= cents(r.amounts[0]);
+  }
+  return [...months]
+    .filter(([month, m]) => Number(month.slice(0, 4)) < IRRF_START_YEAR && m.amount !== m.registered)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([month, m]) => ({ month, count: m.count, amount: m.amount / 100, registered: m.registered / 100 }));
+}
+
+// Personal expenses of a year that no distribution covers. With a stale one, only
+// what it is off by, so registering a month never changes the year's total.
+export function personalUncovered(matches: CompanyMatch[], months: PersonalMonth[], year: number) {
+  const inYear = (date: string) => date.startsWith(String(year));
+  const marked = matches.reduce(
+    (s, m) => s - (m.mark === "personal" && inYear(m.transaction.date) ? cents(m.transaction.amount) : 0),
+    0,
+  );
+  const stale = months.filter((m) => m.registered && inYear(m.month));
+  return stale.reduce((s, m) => s + cents(m.amount) - cents(m.registered), marked) / 100;
+}
+
+export type Relation = RecordKind | Mark | "refunded" | "unregistered" | "difference";
+
+export const RELATION_LABEL: Record<Relation, string> = {
+  ...KIND_LABEL,
+  personal: MARK_LABEL.personal,
+  none: MARK_LABEL.none,
+  refunded: "Estornado",
+  unregistered: "Sem registro",
+  difference: "Com diferença",
+};
+
+// A personal expense stays one once a distribution covers it.
+export function relationsOf(m: CompanyMatch): Relation[] {
+  if (m.refunded) return ["refunded"];
+  if (!m.record) return [m.mark ?? "unregistered"];
+  return [
+    m.record.kind,
+    ...(m.record.personal ? (["personal"] as const) : []),
+    ...(m.difference ? (["difference"] as const) : []),
+  ];
+}
+
+export interface MovementFilter {
+  text: string;
+  side: "" | "in" | "out";
+  relation: "" | Relation;
+}
+
+export const NO_FILTER: MovementFilter = { text: "", side: "", relation: "" };
+
+// By name, description or record label, ignoring case and accents.
+export function filterMovements(matches: CompanyMatch[], { text, side, relation }: MovementFilter) {
+  const wanted = merchantKey(text);
+  return matches.filter(
+    (m) =>
+      (!side || m.transaction.amount > 0 === (side === "in")) &&
+      (!relation || relationsOf(m).includes(relation)) &&
+      [m.transaction.description, m.record?.label ?? ""].some((s) => merchantKey(s).includes(wanted)),
+  );
 }
 
 // What the statement shows for a record once `t` is tied to it, when that differs

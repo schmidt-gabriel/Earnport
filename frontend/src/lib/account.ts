@@ -1,6 +1,7 @@
 // Bank account statement (Pessoa Física): CSV parsing, category inference and
 // the figures of the Conta page. Pure, no React/IO.
 import { OTHER, UNKNOWN, byPayee, categoryOptions, inferCategory, merchantKey } from "./card";
+import { isPersonalDistribution } from "./types";
 import { serialToDate, type Cell } from "./xlsx";
 
 export interface StatementRow {
@@ -292,6 +293,7 @@ export interface ProfitRecord {
   month: string; // the day it was distributed, despite the name
   amount: number;
   irrf?: number;
+  notes?: string;
 }
 
 const netOf = (p: ProfitRecord) => p.amount - (p.irrf ?? 0);
@@ -306,7 +308,7 @@ export const profitPayers = (transactions: AccountTransaction[], profits: Profit
       .filter(
         (t) =>
           directionOf(t) === "in" &&
-          profits.some((p) => p.month.slice(0, 10) === t.date.slice(0, 10) && cents(netOf(p)) === cents(t.amount)),
+          profits.some((p) => !isPersonalDistribution(p) && p.month.slice(0, 10) === t.date.slice(0, 10) && cents(netOf(p)) === cents(t.amount)),
       )
       .map(partyKey),
   );
@@ -328,7 +330,8 @@ const PROFIT_DAYS = 5;
 
 // Pairs each distribution registered on the CNPJ side with a transfer of the same
 // net amount up to a few days apart, the closest first. `received` is what
-// was categorized as profit; distributions outside the statement are left out.
+// was categorized as profit; distributions outside the statement are left out, and
+// so are the personal ones, which the company paid to someone else.
 export function matchProfits(
   statement: AccountTransaction[],
   received: AccountTransaction[],
@@ -338,6 +341,7 @@ export function matchProfits(
   const last = statement.at(-1)?.date.slice(0, 10) ?? "";
   const left = [...received];
   const matches = profits.flatMap((p): ProfitMatch[] => {
+    if (isPersonalDistribution(p)) return [];
     const distance = (t: AccountTransaction) => Math.abs(dayOf(t.date) - dayOf(p.month));
     const [pair] = left
       .filter((t) => cents(t.amount) === cents(netOf(p)) && distance(t) <= PROFIT_DAYS)

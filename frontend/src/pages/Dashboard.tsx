@@ -3,7 +3,7 @@ import { useCollection } from "../lib/useCollection";
 import { useYear } from "../lib/year";
 import CompanyHeader from "../components/CompanyHeader";
 import type { Client, Expense, ImportRecord, ProfitDistribution, Remittance } from "../lib/types";
-import { expenseCountsInBrl, IRRF_MONTHLY_LIMIT } from "../lib/types";
+import { expenseCountsInBrl, IRRF_MONTHLY_LIMIT, IRRF_START_YEAR } from "../lib/types";
 import { pb, brl, usd, fmtDate, num, quote } from "../lib/pb";
 import {
   DistributionMeter,
@@ -13,11 +13,13 @@ import {
   Receivables,
   UpcomingPayments,
   useSelectedMonth,
+  YearComparison,
   YearSummary,
 } from "../components/OverviewSections";
 import { BarChart, ColumnChart, LineChart, type Datum } from "../components/charts";
 
-// Single landing page: the year strip on top (the only full-width block), then
+// Single landing page: the year strip on top and the comparison of the years at
+// the bottom (the only full-width blocks), and between them
 // one cell per subject, each pairing the month's card with the chart that tells
 // the same story (what is due with the quarterly DARF, invoices with monthly
 // revenue, ...). Cells are ordered by urgency, and every card and every chart
@@ -246,12 +248,18 @@ export default function Dashboard() {
           <ColumnChart
             className="mt-auto"
             title="Distribuição de lucros"
-            subtitle="Linha em R$50k: acima disso o IRRF de 10% incide sobre o mês inteiro"
+            subtitle={
+              year >= IRRF_START_YEAR
+                ? "Linha em R$50k: acima disso o IRRF de 10% incide sobre o mês inteiro"
+                : "Por mês"
+            }
             data={lucros}
             series={[{ key: "dist", label: "Distribuído", color: "var(--viz-s3)" }]}
             format={brl}
             tick={brlTick}
-            threshold={{ value: IRRF_MONTHLY_LIMIT, label: brlTick(IRRF_MONTHLY_LIMIT) }}
+            threshold={
+              year >= IRRF_START_YEAR ? { value: IRRF_MONTHLY_LIMIT, label: brlTick(IRRF_MONTHLY_LIMIT) } : undefined
+            }
           />
         </div>
 
@@ -290,6 +298,8 @@ export default function Dashboard() {
           />
         </div>
       </div>
+
+      <YearComparison />
     </div>
   );
 }
