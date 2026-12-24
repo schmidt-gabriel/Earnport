@@ -593,7 +593,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   date and amount, and the transaction is linked to it. Any other distribution is only created
   on its own page, since it moves the month's IRRF. What was transferred beyond a distribution
   can be registered as "Pró-labore", an expense that settles exactly that difference.
-  "Movimentação" has its own filters (`filterMovements`): text, side and relation. They change
+  "Movimentação" has its own filters (`filterMovements`): side and relation. They change
   nothing else on the page and survive a change of period.
 - **Config → Dados** holds everything about the data itself: backup JSON, CSV per
   collection and the link to the PocketBase Admin (`/_/`).

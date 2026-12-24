@@ -291,7 +291,7 @@ test("from 2026 on the note changes nothing", () => {
   assert.deepEqual([matches[0].record?.key, matches[0].record?.personal], ["profit_distributions:p", undefined]);
 });
 
-test("the movements are filtered by text, side and relation together", () => {
+test("the movements are filtered by side and relation together", () => {
   const { matches } = personal(
     [
       paid("1", "2025-03-04", "Pix enviado - Mercado", -30),
@@ -304,14 +304,11 @@ test("the movements are filtered by text, side and relation together", () => {
   );
   const ids = (filter: Partial<typeof NO_FILTER>) => filterMovements(matches, { ...NO_FILTER, ...filter }).map((m) => m.transaction.id);
   assert.deepEqual(ids({}), ["1", "2", "3", "4", "5"]);
-  assert.deepEqual(ids({ text: " agua " }), ["2"]);
-  assert.deepEqual(ids({ text: "conta de luz" }), ["2"]);
   assert.deepEqual(ids({ side: "in" }), ["3"]);
   assert.deepEqual(ids({ relation: "expenses" }), ["2", "4"]);
   assert.deepEqual(ids({ relation: "difference" }), ["4"]);
   assert.deepEqual(ids({ relation: "unregistered" }), ["3"]);
   assert.deepEqual(ids({ relation: "personal" }), ["1", "5"]);
-  assert.deepEqual(ids({ relation: "personal", text: "distribuicao" }), ["1"]);
   assert.deepEqual(ids({ side: "in", relation: "expenses" }), []);
   assert.deepEqual(relationsOf(matches[0]), ["profit_distributions", "personal"]);
 });
