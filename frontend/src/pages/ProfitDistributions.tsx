@@ -4,7 +4,7 @@ import { useCollection } from "../lib/useCollection";
 import { confirmDelete } from "../lib/confirm";
 import { useYear } from "../lib/year";
 import type { ProfitDistribution } from "../lib/types";
-import { IRRF_MONTHLY_LIMIT, IRRF_START_YEAR, PERSONAL_NOTES, isPersonalDistribution, suggestedIrrf } from "../lib/types";
+import { IRRF_MONTHLY_LIMIT, IRRF_START_YEAR, isPersonalDistribution, suggestedIrrf } from "../lib/types";
 import { brl, fmtDate, num, toDateInput, fromDateInput } from "../lib/pb";
 import CompanyHeader from "../components/CompanyHeader";
 import { Button, Card, Field, Input, Modal, MoneyInput, TableCard } from "../components/ui";
@@ -215,9 +215,6 @@ export default function ProfitDistributions() {
               <tr key={d.id} className="border-t border-neutral-100 dark:border-neutral-800">
                 <td data-cell="main" className="px-4 py-3 font-medium">
                   {fmtDate(d.month)}
-                  {isPersonalDistribution(d) && (
-                    <span className="block text-xs font-normal text-neutral-500 dark:text-neutral-400">{PERSONAL_NOTES}</span>
-                  )}
                 </td>
                 <td data-cell="value" className="px-4 py-3 text-right">{brl(d.amount)}</td>
                 <td
@@ -327,12 +324,15 @@ export default function ProfitDistributions() {
                   : "Mês isento: abaixo de R$50k ou anterior a 2026."}
               </p>
             </div>
-            <Field label="Observação">
-              <Input
-                value={form.notes}
-                onChange={(e) => setForm({ ...form, notes: e.target.value })}
-              />
-            </Field>
+            {/* The note of a personal distribution ties it to the Conta: saved as it is, never shown. */}
+            {!(editing && isPersonalDistribution(editing)) && (
+              <Field label="Observação">
+                <Input
+                  value={form.notes}
+                  onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                />
+              </Field>
+            )}
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
                 Cancelar

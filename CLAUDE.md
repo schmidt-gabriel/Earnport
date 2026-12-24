@@ -581,7 +581,8 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   the personal expenses of the month that no other record explains, and it is never matched by
   amount. `personalMonths` lists the months whose sum differs from what is registered ("Adicionar",
   or "Atualizar" when marks changed later), and the card's total is the same before and after.
-  Deleting the record on Distribuição de Lucros undoes it. Pessoa Física ignores these records, as
+  Deleting the record on Distribuição de Lucros undoes it; that page never shows the note, and
+  editing the record there keeps it. Pessoa Física ignores these records, as
   that money never arrived there. Several transactions may share a record. "Não bate" and "Fora do extrato" list the year's differences in
   both views. In "Não bate"
   several payments without a record can be selected and marked at once. "Relacionar"
