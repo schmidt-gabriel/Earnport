@@ -197,8 +197,13 @@ Links made only in code:
   record is deleted the key finds nothing and the transaction is matched automatically again. With no
   `link`, `matchCompany` (`frontend/src/lib/companyAccount.ts`) looks for the exact amount within 10 days
   (in the same month for an expense or a record dated on the 1st), then an expense with a similar name
-  within 5%, then several payments of the month that add up to a distribution, or two to an expense. This
-  is worked out on display and never stored. USD expenses are left out.
+  within 5%, then several payments of the month that add up to a distribution dated on the 1st, or two to
+  an expense. This is worked out on display and never stored. USD expenses are left out.
+- **Personal expenses to their distribution:** a `profit_distributions` record dated before 2026 whose
+  `notes` is "Gastos pessoais" (`isPersonalDistribution` in `frontend/src/lib/types.ts`) stands for the
+  personal expenses the company paid in that month. It is never matched by amount: `matchCompany` gives it
+  the payments of its month marked `personal`, by hand or by name, that no other record or refund explains.
+  Clearing or changing the note breaks the link.
 - **Name to mark:** `account_rules.party` is `in:NAME` or `out:NAME`, compared with the statement by
   `companyKey` in the same file. It only applies to what no record explains.
 - **Service to expense:** an expense whose `payee` or `category` is the service's `name` pays it
@@ -297,7 +302,8 @@ Links made only in code, all worked out on display and never stored:
   own `category` comes first. `recurring_rules_invest.key` is `name:KEY` or `category:NAME`, compared in
   `forecast.ts`; the name comes first.
 - **Profit distributions to the account:** `matchProfits` (`account.ts`) looks for a transfer of the same
-  amount, net of `irrf`, within 5 days. It is the only link between the two sides of the app.
+  amount, net of `irrf`, within 5 days. The distributions of personal expenses are left out, since the
+  company paid someone else. It is the only link between the two sides of the app.
 
 ### Investments
 
