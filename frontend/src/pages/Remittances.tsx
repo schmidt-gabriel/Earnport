@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useCollection, usePlatforms } from "../lib/useCollection";
+import { confirmDelete } from "../lib/confirm";
 import { useYear } from "../lib/year";
 import type { Client, Remittance } from "../lib/types";
 import { usd, fmtDate, toDateInput, fromDateInput } from "../lib/pb";
@@ -123,7 +124,12 @@ export default function Remittances() {
                 <Button variant="ghost" onClick={() => openEdit(r)}>
                   Editar
                 </Button>
-                <Button variant="danger" onClick={() => remove.mutate(r.id)}>
+                <Button
+                  variant="danger"
+                  onClick={() =>
+                    confirmDelete(`remessa de ${r.expand?.client?.name ?? ""}, ${fmtDate(r.pay_day)}`) && remove.mutate(r.id)
+                  }
+                >
                   Excluir
                 </Button>
               </td>

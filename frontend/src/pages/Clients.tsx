@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useCollection, usePlatforms } from "../lib/useCollection";
+import { confirmDelete, deleteError } from "../lib/confirm";
 import type { Client } from "../lib/types";
 import { usd } from "../lib/pb";
 import { Button, Field, Input, Modal, MoneyInput, Select, TableCard } from "../components/ui";
@@ -32,6 +33,7 @@ export default function Clients() {
   const platforms = usePlatforms();
   const [editing, setEditing] = useState<Client | null>(null);
   const [open, setOpen] = useState(false);
+  const [error, setError] = useState("");
   const [form, setForm] = useState<Record<string, unknown>>(empty);
 
   function openNew() {
@@ -61,12 +63,23 @@ export default function Clients() {
     else await create.mutateAsync(data);
     setOpen(false);
   }
+  // A client with remittances cannot be deleted.
+  async function removeClient(c: Client) {
+    if (!confirmDelete(c.name)) return;
+    setError("");
+    try {
+      await remove.mutateAsync(c.id);
+    } catch (e) {
+      setError(deleteError(e));
+    }
+  }
 
   return (
     <div className="space-y-6">
       <div className="flex justify-end">
         <Button onClick={openNew}>+ Adicionar</Button>
       </div>
+      {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
       <TableCard>
         <thead className="bg-neutral-50 text-neutral-500 dark:bg-neutral-800/50 dark:text-neutral-400">
@@ -95,7 +108,7 @@ export default function Clients() {
                 <Button variant="ghost" onClick={() => openEdit(c)}>
                   Editar
                 </Button>
-                <Button variant="danger" onClick={() => remove.mutate(c.id)}>
+                <Button variant="danger" onClick={() => removeClient(c)}>
                   Excluir
                 </Button>
               </td>

@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCollection, usePlatforms } from "../lib/useCollection";
-import { MONTHS } from "../lib/period";
+import { MONTHS, yearOptions } from "../lib/period";
 import { useYear } from "../lib/year";
+import { yearFigures } from "../lib/yearFigures";
 import type { Client, Expense, ImportRecord, ProfitDistribution, RecurringService, Remittance } from "../lib/types";
 import {
   expenseCountsInBrl,
@@ -14,7 +15,7 @@ import {
   suggestedIrrf,
 } from "../lib/types";
 import { pb, brl, usd, fmtDate, num, pct, quote } from "../lib/pb";
-import { Card } from "./ui";
+import { Card, TableCard } from "./ui";
 
 // The non-chart half of the Dashboard: one KPI strip for the year, then the
 // month cards (three meters + what is due and what is coming in). No section
@@ -82,7 +83,7 @@ function Meter({
   badge?: string;
   pct?: number;
   over?: boolean;
-  hint: string;
+  hint?: string;
   compact?: boolean;
 }) {
   return (
@@ -151,17 +152,14 @@ export function YearSummary() {
     staleTime: 5 * 60 * 1000,
   });
 
-  const bruto = sum(imports.list.data, (r) => r.amount_brl, year, (r) => r.convert_day);
+  const {
+    invoiced: bruto,
+    spent: despesas,
+    net: liquido,
+    distributed,
+  } = yearFigures(year, imports.list.data, expenses.list.data, dist.list.data);
   const importedUsd = sum(imports.list.data, (r) => r.amount_usd, year, (r) => r.convert_day);
   const receivedUsd = sum(remittances.list.data, (r) => r.amount_usd, year, (r) => r.pay_day);
-  // Scheduled expenses only count once paid; USD ones stay out of BRL totals.
-  const despesas = sum(
-    (expenses.list.data ?? []).filter(expenseCountsInBrl),
-    (r) => r.amount,
-    year,
-    (r) => r.date,
-  );
-
   // Paid USD expenses come straight out of the USD not yet converted.
   const spentUsd = sum(
     (expenses.list.data ?? []).filter((e) => expensePaid(e) && expenseIsUsd(e)),
@@ -170,7 +168,6 @@ export function YearSummary() {
     (r) => r.date,
   );
 
-  const liquido = bruto - despesas;
   const toBring = receivedUsd - importedUsd - spentUsd;
   const rate = fx.data?.rate ?? 0;
   // The market quote is preferred, but when AwesomeAPI is unreachable the
@@ -201,10 +198,10 @@ export function YearSummary() {
       />
       <Kpi
         label="Lucros distribuídos"
-        value={brl(annualDist.total)}
+        value={brl(distributed)}
         hint={
           annualDist.taxable
-            ? `IRRF ${brl(annualDist.irrf)} · ${num((annualDist.total / ANNUAL_REFUND_LIMIT) * 100)}% da cota de R$600k${
+            ? `IRRF ${brl(annualDist.irrf)} · ${num((distributed / ANNUAL_REFUND_LIMIT) * 100)}% da cota de R$600k${
                 Math.abs(annualDist.irrf - annualDist.expected) >= 0.01
                   ? ` · pela regra ${brl(annualDist.expected)}`
                   : ""
@@ -225,7 +222,46 @@ export function YearSummary() {
   );
 }
 
-// Sum the year's distributions. The withheld IRRF is the sum of what each
+// Every year side by side, the selected one in bold.
+export function YearComparison() {
+  const { year } = useYear();
+  const imports = useCollection<ImportRecord>("imports", { sort: "-convert_day" });
+  const expenses = useCollection<Expense>("expenses", { sort: "-date" });
+  const dist = useCollection<ProfitDistribution>("profit_distributions", { sort: "-month" });
+  return (
+    <TableCard title="Comparativo anual">
+      <thead className="bg-neutral-50 text-neutral-500 dark:bg-neutral-800/50 dark:text-neutral-400">
+        <tr>
+          <th className="px-4 py-3 text-left">Ano</th>
+          <th className="px-4 py-3 text-right">Faturamento</th>
+          <th className="px-4 py-3 text-right">Despesas</th>
+          <th className="px-4 py-3 text-right">Líquido</th>
+          <th className="px-4 py-3 text-right">Lucro dist.</th>
+        </tr>
+      </thead>
+      <tbody className="tabular-nums">
+        {yearOptions().map((y) => {
+          const f = yearFigures(y, imports.list.data, expenses.list.data, dist.list.data);
+          return (
+            <tr
+              key={y}
+              aria-current={y === year || undefined}
+              className="border-t border-neutral-100 aria-[current]:font-bold dark:border-neutral-800"
+            >
+              <td data-cell="main" className="px-4 py-3">{y}</td>
+              <td data-cell="value" data-label="Faturamento" className="px-4 py-3 text-right">{brl(f.invoiced)}</td>
+              <td data-label="Despesas" className="px-4 py-3 text-right">{brl(f.spent)}</td>
+              <td data-label="Líquido" className="px-4 py-3 text-right">{brl(f.net)}</td>
+              <td data-label="Lucro dist." className="px-4 py-3 text-right">{brl(f.distributed)}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </TableCard>
+  );
+}
+
+// Group the year's distributions by month. The withheld IRRF is the sum of what each
 // record recorded (profit_distributions.irrf is the source of truth, so a DARF
 // that came out different from the rule is reported as it really was);
 // `expected` is what the 10% rule would charge on every month above R$50k (the
@@ -238,10 +274,9 @@ function annualDistribution(rows: ProfitDistribution[] | undefined, year: number
     byMonth[m] = (byMonth[m] ?? 0) + r.amount;
   });
   const taxable = year >= IRRF_START_YEAR;
-  const total = Object.values(byMonth).reduce((s, v) => s + v, 0);
   const irrf = inYear.reduce((s, r) => s + (r.irrf ?? 0), 0);
   const expected = Object.values(byMonth).reduce((s, v) => s + suggestedIrrf(v, year), 0);
-  return { total, irrf, expected, taxable };
+  return { irrf, expected, taxable };
 }
 
 // The month cards are separate components so the page can pair each one with
@@ -282,19 +317,22 @@ export function DistributionMeter() {
   // Withheld IRRF as recorded on the distributions themselves, not recomputed.
   const irrf = sumMonth(dist.list.data, (r) => r.irrf ?? 0, ym, (r) => r.month);
   const expected = suggestedIrrf(distributed, year);
-  const taxed = year >= IRRF_START_YEAR && irrf > 0;
-  const diverges = year >= IRRF_START_YEAR && Math.abs(irrf - expected) >= 0.01;
+  const limited = year >= IRRF_START_YEAR; // the R$50k mark did not exist before
+  const taxed = limited && irrf > 0;
+  const diverges = limited && Math.abs(irrf - expected) >= 0.01;
   return (
     <Meter
       label={`Distribuição de lucros · ${monthName}`}
       value={brl(distributed)}
       badge={taxed ? "IRRF 10%" : "Isento"}
-      pct={(distributed / IRRF_MONTHLY_LIMIT) * 100}
+      pct={limited ? (distributed / IRRF_MONTHLY_LIMIT) * 100 : undefined}
       over={taxed}
       hint={
-        taxed
-          ? `IRRF retido ${brl(irrf)}${diverges ? ` · pela regra ${brl(expected)}` : ""}`
-          : `faltam ${brl(Math.max(0, IRRF_MONTHLY_LIMIT - distributed))} para R$50k`
+        !limited
+          ? undefined
+          : taxed
+            ? `IRRF retido ${brl(irrf)}${diverges ? ` · pela regra ${brl(expected)}` : ""}`
+            : `faltam ${brl(Math.max(0, IRRF_MONTHLY_LIMIT - distributed))} para R$50k`
       }
     />
   );

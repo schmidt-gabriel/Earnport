@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useCollection } from "../lib/useCollection";
+import { confirmDelete } from "../lib/confirm";
 import { currentMonth, isMonth } from "../lib/period";
 import { useYear } from "../lib/year";
 import type { Expense, RecurringService } from "../lib/types";
@@ -263,7 +264,10 @@ export default function Expenses() {
                 <Button variant="ghost" onClick={() => openEdit(x)}>
                   Editar
                 </Button>
-                <Button variant="danger" onClick={() => remove.mutate(x.id)}>
+                <Button
+                  variant="danger"
+                  onClick={() => confirmDelete(`${expenseLabel(x)}, ${fmtDate(x.date)}`) && remove.mutate(x.id)}
+                >
                   Excluir
                 </Button>
               </td>

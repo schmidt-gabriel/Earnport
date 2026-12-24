@@ -7,29 +7,48 @@ import StatementAlerts from "../components/StatementAlerts";
 import CompanyHeader from "../components/CompanyHeader";
 import { StatCards } from "../components/spending";
 import { Figure, ImportModal, WARN } from "../components/statements";
-import { Button, Card, Field, Modal, Select } from "../components/ui";
-import { pb, fmtDate, brl, num } from "../lib/pb";
+import { Button, Card, Field, Input, Modal, Select } from "../components/ui";
+import { cents } from "../lib/account";
+import { confirmDelete } from "../lib/confirm";
+import { pb, fmtDate, brl, fromDateInput, num } from "../lib/pb";
 import {
   KIND_LABEL,
   MARK_LABEL,
+  NO_FILTER,
+  RELATION_LABEL,
   companyKey,
   companyMeans,
   companyParty,
   companyRecords,
   correctionFor,
   daysApart,
+  filterMovements,
   isMark,
   matchCompany,
   paidExpenses,
+  personalMonths,
+  personalUncovered,
+  relationsOf,
   type CompanyMatch,
   type CompanyRecord,
   type CompanyRule,
   type CompanyTransaction,
   type Mark,
+  type MovementFilter,
+  type PersonalMonth,
   type RecordKind,
+  type Relation,
 } from "../lib/companyAccount";
 import { localDay, statementAlerts, statementPeriods } from "../lib/coverage";
-import type { Expense, ImportRecord, ProfitDistribution, TaxPeriod } from "../lib/types";
+import {
+  PERSONAL_NOTES,
+  isPersonalDistribution,
+  suggestedIrrf,
+  type Expense,
+  type ImportRecord,
+  type ProfitDistribution,
+  type TaxPeriod,
+} from "../lib/types";
 import { useCollection, usePlatforms } from "../lib/useCollection";
 import { MONTHS, isMonth } from "../lib/period";
 import { useYear } from "../lib/year";
@@ -38,10 +57,14 @@ const IN = "var(--viz-s1)";
 const OUT = "var(--viz-s2)";
 const LINK_DAYS = 62; // records offered around a transaction
 
-const UNREGISTERED = "Sem registro";
+const UNREGISTERED = RELATION_LABEL.unregistered;
 
-const recordDate = (r: CompanyRecord) =>
-  r.wholeMonth ? `${MONTHS[Number(r.date.slice(5, 7)) - 1]}/${r.date.slice(0, 4)}` : fmtDate(r.date);
+// "2026-03..." -> "Março/2026"
+const monthName = (date: string) => `${MONTHS[Number(date.slice(5, 7)) - 1]}/${date.slice(0, 4)}`;
+const recordDate = (r: CompanyRecord) => (r.wholeMonth ? monthName(r.date) : fmtDate(r.date));
+
+const sumSide = (list: CompanyMatch[], side: 1 | -1) =>
+  list.reduce((s, { transaction: t }) => s + (t.amount * side > 0 ? t.amount * side : 0), 0);
 
 const noteOf = (m: CompanyMatch) => {
   if (m.mark || m.refunded) return "";
@@ -52,20 +75,22 @@ const noteOf = (m: CompanyMatch) => {
 function Movements({
   matches,
   onPick,
+  onAdd,
   selected,
   onToggle,
 }: {
   matches: CompanyMatch[];
   onPick: (t: CompanyTransaction) => void;
+  onAdd?: (t: CompanyTransaction) => void; // with it, so does a button for the missing record
   selected?: Set<string>; // with it, what has no record gets a checkbox
   onToggle?: (id: string) => void;
 }) {
   return (
-    <ul className="mt-3 divide-y divide-neutral-100 dark:divide-neutral-800">
+    <ul className="@container mt-3 divide-y divide-neutral-100 dark:divide-neutral-800">
       {matches.map((m) => {
         const t = m.transaction;
         return (
-          <li key={t.id} className="flex items-center">
+          <li key={t.id} className="flex items-center @max-lg:flex-wrap">
             {selected && (
               <label className="w-6 shrink-0 max-lg:flex max-lg:w-10 max-lg:items-center">
                 {noteOf(m) === UNREGISTERED && (
@@ -96,6 +121,20 @@ function Movements({
                 {noteOf(m) && <span className={`block text-xs ${WARN}`}>{noteOf(m)}</span>}
               </span>
             </button>
+            {onAdd && (
+              // Empty on a wide screen, so the amounts stay lined up.
+              <span className="w-26 shrink-0 text-right @max-lg:-mt-1 @max-lg:w-full @max-lg:empty:hidden">
+                {noteOf(m) === UNREGISTERED && (
+                  <Button
+                    variant="ghost"
+                    aria-label={`Adicionar ${t.amount < 0 ? "despesa" : "nota"}: ${companyParty(t.description)}, ${fmtDate(t.date)}`}
+                    onClick={() => onAdd(t)}
+                  >
+                    {t.amount < 0 ? "+ Despesa" : "+ Nota"}
+                  </Button>
+                )}
+              </span>
+            )}
           </li>
         );
       })}
@@ -109,11 +148,13 @@ function PendingCard({
   year,
   matches,
   onPick,
+  onAdd,
   onMark,
 }: {
   year: number;
   matches: CompanyMatch[];
   onPick: (t: CompanyTransaction) => void;
+  onAdd: (t: CompanyTransaction) => void;
   onMark: (list: CompanyTransaction[], mark: Mark, wholeName: boolean) => Promise<unknown>;
 }) {
   const [ids, setIds] = useState<Set<string>>(new Set());
@@ -175,7 +216,137 @@ function PendingCard({
         </div>
       )}
       {error && <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p>}
-      <Movements matches={matches} onPick={onPick} selected={ids} onToggle={toggle} />
+      <Movements matches={matches} onPick={onPick} onAdd={onAdd} selected={ids} onToggle={toggle} />
+    </Card>
+  );
+}
+
+// The months whose personal expenses are not, or no longer, a distribution.
+function PersonalMonths({
+  months,
+  onSave,
+}: {
+  months: PersonalMonth[];
+  onSave: (months: PersonalMonth[]) => Promise<unknown>;
+}) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const filled = months.filter((m) => m.amount > 0); // the others would be deleted
+
+  async function save(list: PersonalMonth[]) {
+    setSaving(true);
+    setError("");
+    try {
+      await onSave(list);
+    } catch {
+      setError("Não foi possível salvar tudo.");
+    }
+    setSaving(false);
+  }
+
+  return (
+    <div className="mt-4 border-t border-neutral-100 pt-2 dark:border-neutral-800">
+      <ul className="divide-y divide-neutral-100 dark:divide-neutral-800">
+        {months.map((m) => {
+          const name = monthName(m.month);
+          const action = m.registered ? "Atualizar" : "Adicionar";
+          return (
+            <li key={m.month} className="flex items-center gap-2 py-1 text-sm tabular-nums sm:gap-4">
+              <span className="min-w-0 flex-1">
+                <span className="block">{name}</span>
+                <span className="block text-xs text-neutral-500 dark:text-neutral-400">
+                  {num(m.count, 0)} {m.count === 1 ? "lançamento" : "lançamentos"}
+                </span>
+                {m.registered > 0 && <span className={`block text-xs ${WARN}`}>Registrada {brl(m.registered)}</span>}
+              </span>
+              <span className="shrink-0 font-medium">{brl(m.amount)}</span>
+              <Button
+                variant="ghost"
+                className="w-24"
+                aria-label={`${action} ${name}`}
+                disabled={saving}
+                onClick={() => (m.amount > 0 || confirmDelete(`a distribuição de ${name}`)) && save([m])}
+              >
+                {action}
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+      {error && <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {filled.length > 1 && (
+        <div className="mt-2 flex justify-end">
+          <Button disabled={saving} onClick={() => save(filled)}>
+            {saving ? "Salvando..." : filled.some((m) => m.registered) ? "Atualizar todas" : "Adicionar todas"}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// The transactions of the period, last on the page: a whole year of rows would
+// push the checks out of sight. The filters are its own and survive the period.
+function MovementsCard({
+  matches,
+  empty,
+  onPick,
+}: {
+  matches: CompanyMatch[];
+  empty: string;
+  onPick: (t: CompanyTransaction) => void;
+}) {
+  const [filter, setFilter] = useState(NO_FILTER);
+  const change = (next: Partial<MovementFilter>) => setFilter({ ...filter, ...next });
+  const present = new Set(matches.flatMap(relationsOf));
+  const relations = (Object.keys(RELATION_LABEL) as Relation[]).filter((r) => present.has(r) || r === filter.relation);
+  const listed = filterMovements(matches, filter);
+  return (
+    <Card className="p-4">
+      <h2 className="font-semibold">Movimentação</h2>
+      {matches.length ? (
+        <>
+          <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="col-span-2">
+              <Field label="Buscar">
+                <Input type="search" value={filter.text} onChange={(e) => change({ text: e.target.value })} />
+              </Field>
+            </div>
+            <Field label="Tipo">
+              <Select value={filter.side} onChange={(e) => change({ side: e.target.value as MovementFilter["side"] })}>
+                <option value="">Todos</option>
+                <option value="in">Entradas</option>
+                <option value="out">Saídas</option>
+              </Select>
+            </Field>
+            <Field label="Relação">
+              <Select
+                value={filter.relation}
+                onChange={(e) => change({ relation: e.target.value as MovementFilter["relation"] })}
+              >
+                <option value="">Todas</option>
+                {relations.map((r) => <option key={r} value={r}>{RELATION_LABEL[r]}</option>)}
+              </Select>
+            </Field>
+          </div>
+          {listed.length ? (
+            <>
+              <p className="mt-3 text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
+                {num(listed.length, 0)} {listed.length === 1 ? "lançamento" : "lançamentos"} · Entradas{" "}
+                {brl(sumSide(listed, 1))} · Saídas {brl(sumSide(listed, -1))}
+              </p>
+              <Movements matches={listed} onPick={onPick} />
+            </>
+          ) : (
+            <div className="mt-3 flex items-center justify-between gap-4 text-sm text-neutral-500 dark:text-neutral-400">
+              Nada encontrado.
+              <Button variant="ghost" onClick={() => setFilter(NO_FILTER)}>Limpar</Button>
+            </div>
+          )}
+        </>
+      ) : (
+        <p className="mt-3 text-sm text-neutral-500 dark:text-neutral-400">{empty}</p>
+      )}
     </Card>
   );
 }
@@ -200,7 +371,9 @@ function LinkModal({
   onSave: (link: string, wholeName: boolean, correction: Correction | null) => Promise<unknown>;
 }) {
   const t = match.transaction;
-  const [link, setLink] = useState(t.link || (!match.record && byName) || "");
+  // Covered by a personal distribution, its mark is still what it goes by.
+  const unrelated = !match.record || !!match.record.personal;
+  const [link, setLink] = useState(t.link || (unrelated && byName) || "");
   const [wholeName, setWholeName] = useState(!t.link);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -242,7 +415,7 @@ function LinkModal({
         </div>
         <Field label="Registro">
           <Select value={link} onChange={(e) => setLink(e.target.value)}>
-            <option value="">Automático{!t.link && match.record ? `: ${match.record.label}` : ""}</option>
+            <option value="">Automático{!t.link && match.record && !unrelated ? `: ${match.record.label}` : ""}</option>
             <option value="none">{MARK_LABEL.none}</option>
             {t.amount < 0 && <option value="personal">{MARK_LABEL.personal}</option>}
             {(Object.keys(KIND_LABEL) as RecordKind[]).map((kind) => {
@@ -283,7 +456,7 @@ function LinkModal({
           </div>
         )}
         <div className="flex flex-wrap justify-end gap-2 pt-2">
-          {noteOf(match) === UNREGISTERED && (
+          {unrelated && !match.refunded && (
             <Button type="button" variant="ghost" className="mr-auto -ml-3" disabled={saving} onClick={() => onAdd()}>
               {t.amount < 0 ? "Adicionar despesa" : "Adicionar nota"}
             </Button>
@@ -317,7 +490,8 @@ function LinkModal({
 }
 
 // The company's bank statement against Notas Fiscais, Despesas, Distribuição de
-// Lucros and Impostos. It only changes those records when asked to correct an amount.
+// Lucros and Impostos. It only changes those records when asked to correct an amount,
+// and adds what is missing: an expense, an invoice or a month's personal distribution.
 export default function CompanyAccount() {
   const queryClient = useQueryClient();
   const { year, period, setPeriod } = useYear();
@@ -352,29 +526,29 @@ export default function CompanyAccount() {
     taxes.list.data ?? [],
     platforms.name,
   );
-  const { matches, missing } = matchCompany(
+  const matched = matchCompany(
     all,
     records,
     new Map((rules.list.data ?? []).map((r) => [r.party, r.mark])),
   );
+  const { matches, missing } = matched;
   const inYear = (date: string) => date.startsWith(String(year));
   const current = matches.filter((m) => m.transaction.date.startsWith(period));
   const pending = matches.filter((m) => inYear(m.transaction.date) && noteOf(m));
   const absent = missing.filter((r) => inYear(r.date));
-  const sum = (list: CompanyMatch[], side: 1 | -1) =>
-    list.reduce((s, { transaction: t }) => s + (t.amount * side > 0 ? t.amount * side : 0), 0);
-  const income = sum(current, 1);
-  const spending = sum(current, -1);
+  const income = sumSide(current, 1);
+  const spending = sumSide(current, -1);
 
   const flows = MONTHS.map((name, i) => {
     const list = matches.filter((m) => m.transaction.date.startsWith(`${year}-${String(i + 1).padStart(2, "0")}`));
-    return { label: name.slice(0, 3), values: [sum(list, 1), sum(list, -1)] };
+    return { label: name.slice(0, 3), values: [sumSide(list, 1), sumSide(list, -1)] };
   });
   // What the company paid for the owner counts along with what was distributed.
-  const personal = matches.reduce(
-    (s, m) => s - (m.mark === "personal" && inYear(m.transaction.date) ? m.transaction.amount : 0),
-    0,
-  );
+  const toRegister = personalMonths(matched, records);
+  const personal = personalUncovered(matches, toRegister, year);
+  const shownToRegister = toRegister.filter((m) => m.month.startsWith(period));
+  const hasPersonal =
+    personal !== 0 || matches.some((m) => m.record?.personal && inYear(m.record.date));
   const distributed = (profits.list.data ?? []).reduce((s, d) => s + (inYear(d.month) ? d.amount : 0), 0);
   const today = localDay(new Date());
   const picked = matches.find((m) => m.transaction.id === editing);
@@ -424,6 +598,38 @@ export default function CompanyAccount() {
     }
   }
 
+  // One personal distribution per month, one at a time. What is stored is read again
+  // first, so trying again after a failure never adds a second one.
+  async function savePersonal(list: PersonalMonth[]) {
+    const options = { requestKey: null };
+    const collection = pb.collection("profit_distributions");
+    try {
+      const stored = (await collection.getFullList<ProfitDistribution>(options)).filter(isPersonalDistribution);
+      for (const { month, amount } of list) {
+        const [own, ...repeated] = stored.filter((d) => d.month.startsWith(month));
+        if (!own) {
+          if (amount > 0) {
+            await collection.create(
+              {
+                month: fromDateInput(`${month}-01`),
+                amount,
+                irrf: suggestedIrrf(amount, Number(month.slice(0, 4))),
+                notes: PERSONAL_NOTES,
+              },
+              options,
+            );
+          }
+          continue;
+        }
+        if (!amount) await collection.delete(own.id, options);
+        else if (cents(own.amount) !== cents(amount)) await collection.update(own.id, { amount }, options);
+        for (const d of repeated) await collection.delete(d.id, options);
+      }
+    } finally {
+      await queryClient.invalidateQueries({ queryKey: ["profit_distributions"] });
+    }
+  }
+
   return (
     <div className="viz space-y-6">
       <CompanyHeader title="Conta" subtitle="Extrato importado">
@@ -451,7 +657,7 @@ export default function CompanyAccount() {
               },
             ]}
           />
-          {personal > 0 && (
+          {(hasPersonal || shownToRegister.length > 0) && (
             <Card className="p-4">
               <h2 className="font-semibold">Distribuição de lucros em {year}</h2>
               <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3">
@@ -459,6 +665,7 @@ export default function CompanyAccount() {
                 <Figure label={MARK_LABEL.personal} value={brl(personal)} />
                 <Figure label="Total" value={brl(distributed + personal)} />
               </div>
+              {shownToRegister.length > 0 && <PersonalMonths key={year} months={shownToRegister} onSave={savePersonal} />}
             </Card>
           )}
           <div className="grid items-start grid-cols-1 gap-4 lg:grid-cols-2">
@@ -468,6 +675,7 @@ export default function CompanyAccount() {
                 year={year}
                 matches={pending}
                 onPick={(t) => setEditing(t.id)}
+                onAdd={(transaction) => setAdding({ transaction })}
                 onMark={markMany}
               />
             )}
@@ -501,17 +709,11 @@ export default function CompanyAccount() {
             format={brl}
             tick={(v) => num(v)}
           />
-          {/* Last: a whole year of rows would push the checks out of sight. */}
-          <Card className="p-4">
-            <h2 className="font-semibold">Movimentação</h2>
-            {current.length ? (
-              <Movements matches={current} onPick={(t) => setEditing(t.id)} />
-            ) : (
-              <p className="mt-3 text-sm text-neutral-500 dark:text-neutral-400">
-                {isMonth(period) ? "Nada neste mês." : "Nada neste ano."}
-              </p>
-            )}
-          </Card>
+          <MovementsCard
+            matches={current}
+            empty={isMonth(period) ? "Nada neste mês." : "Nada neste ano."}
+            onPick={(t) => setEditing(t.id)}
+          />
         </>
       )}
 

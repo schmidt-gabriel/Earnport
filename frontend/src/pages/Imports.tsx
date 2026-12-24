@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useCollection, usePlatforms } from "../lib/useCollection";
+import { confirmDelete } from "../lib/confirm";
 import { useYear } from "../lib/year";
 import type { ImportRecord } from "../lib/types";
 import { pb, brl, usd, fmtDate, quote, toDateInput, fromDateInput } from "../lib/pb";
@@ -127,7 +128,12 @@ export default function Imports() {
                 <Button variant="ghost" onClick={() => openEdit(i)}>
                   Editar
                 </Button>
-                <Button variant="danger" onClick={() => remove.mutate(i.id)}>
+                <Button
+                  variant="danger"
+                  onClick={() =>
+                    confirmDelete(`nota ${platforms.name(i.platform)}, ${fmtDate(i.convert_day)}`) && remove.mutate(i.id)
+                  }
+                >
                   Excluir
                 </Button>
               </td>

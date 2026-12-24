@@ -116,6 +116,13 @@ export const IRRF_MONTHLY_LIMIT = 50000;
 export const IRRF_RATE = 0.1;
 export const IRRF_START_YEAR = 2026;
 
+// Notes of the distribution that stands for a month's personal expenses paid by
+// the company, created on the CNPJ Conta. From IRRF_START_YEAR on the note means
+// nothing: another distribution in the month would move its IRRF.
+export const PERSONAL_NOTES = "Gastos pessoais";
+export const isPersonalDistribution = (d: Pick<ProfitDistribution, "month" | "notes">) =>
+  d.notes?.trim() === PERSONAL_NOTES && Number(d.month.slice(0, 4)) < IRRF_START_YEAR;
+
 // What the law charges on a month's total. Every stored `irrf` is a share of
 // this, and it is what flags a stored value that diverges from the rule.
 export const suggestedIrrf = (monthTotal: number, year: number) =>

@@ -120,7 +120,8 @@ html.dark body {
     font-weight: 500;
     font-variant-numeric: tabular-nums;
   }
-  .stack tfoot td[data-cell="value"] {
+  .stack tfoot td[data-cell="value"],
+  .stack tr[aria-current] td[data-cell="value"] {
     font-weight: inherit;
   }
   .stack td[data-cell="actions"] {

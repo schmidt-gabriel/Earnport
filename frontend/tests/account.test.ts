@@ -219,3 +219,10 @@ test("the broker's movements split into received, applied and earned", () => {
   ]);
   assert.deepEqual({ received, applied, earnings }, { received: 1000, applied: 500, earnings: 7 });
 });
+
+test("a personal distribution of the company is not expected here, nor tells who pays profits", () => {
+  const profits = [{ month: "2025-10-01 12:00:00.000Z", amount: 700, notes: "Gastos pessoais" }];
+  const statement = [bank("2025-10-01", "PIX RECEBIDO Fulano", 700), bank("2025-10-31", "Z", -1)];
+  assert.deepEqual(matchProfits(statement, [], profits), []);
+  assert.equal(accountRuleMap(statement, [], profits).size, 0);
+});
