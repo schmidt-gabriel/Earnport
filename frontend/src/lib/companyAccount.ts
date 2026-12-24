@@ -421,21 +421,17 @@ export function relationsOf(m: CompanyMatch): Relation[] {
 }
 
 export interface MovementFilter {
-  text: string;
   side: "" | "in" | "out";
   relation: "" | Relation;
 }
 
-export const NO_FILTER: MovementFilter = { text: "", side: "", relation: "" };
+export const NO_FILTER: MovementFilter = { side: "", relation: "" };
 
-// By name, description or record label, ignoring case and accents.
-export function filterMovements(matches: CompanyMatch[], { text, side, relation }: MovementFilter) {
-  const wanted = merchantKey(text);
+export function filterMovements(matches: CompanyMatch[], { side, relation }: MovementFilter) {
   return matches.filter(
     (m) =>
       (!side || m.transaction.amount > 0 === (side === "in")) &&
-      (!relation || relationsOf(m).includes(relation)) &&
-      [m.transaction.description, m.record?.label ?? ""].some((s) => merchantKey(s).includes(wanted)),
+      (!relation || relationsOf(m).includes(relation)),
   );
 }
 

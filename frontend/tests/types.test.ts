@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { expenseCountsInBrl, irrfDueDate, serviceStarted, suggestedIrrf, type Expense } from "../src/lib/types";
+import { expenseCountsInBrl, irrfDueDate, notesAfterEdit, serviceStarted, suggestedIrrf, type Expense } from "../src/lib/types";
 import { importedAt } from "./helpers";
 
 const expense = (date: string, more: Partial<Expense> = {}): Expense => ({ id: date, date, category: "Internet", amount: 1, ...more });
@@ -51,4 +51,11 @@ test("its DARF is due on the last weekday of the next month", () => {
   assert.equal(irrfDueDate("2026-01"), "2026-02-27");
   assert.equal(irrfDueDate("2026-12"), "2027-01-29");
   assert.equal(irrfDueDate("2026-05"), "2026-06-30");
+});
+
+test("a personal distribution loses its note only when moved to 2026 or later", () => {
+  const personal = { month: "2025-10-01 12:00:00.000Z", notes: "Gastos pessoais" };
+  assert.equal(notesAfterEdit(personal, "2026-01-01", personal.notes), "");
+  assert.equal(notesAfterEdit(personal, "2025-12-31", personal.notes), personal.notes);
+  assert.equal(notesAfterEdit({ ...personal, notes: "Lucro" }, "2026-01-01", "Lucro"), "Lucro");
 });

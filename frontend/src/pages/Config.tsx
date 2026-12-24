@@ -9,6 +9,7 @@ import CardDaysForm from "./CardDaysForm";
 import Notifications from "./Notifications";
 import Rates from "./Rates";
 import Preferences from "./Preferences";
+import { PageHeader } from "../components/ui";
 
 // Each section lives at /config/<key>; the sidebar (Layout) lists them in
 // these groups. "Rotinas" is shared: it posts CNPJ expenses and sends the
@@ -48,7 +49,7 @@ export default function Config() {
   if (!current) return <Navigate to={`/config/${sections[0].key}`} replace />;
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">{current.label}</h1>
+      <PageHeader title={current.label} />
       <current.Page />
     </div>
   );

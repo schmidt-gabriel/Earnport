@@ -123,6 +123,11 @@ export const PERSONAL_NOTES = "Gastos pessoais";
 export const isPersonalDistribution = (d: Pick<ProfitDistribution, "month" | "notes">) =>
   d.notes?.trim() === PERSONAL_NOTES && Number(d.month.slice(0, 4)) < IRRF_START_YEAR;
 
+// Notes to save when a distribution is edited: a personal one moved to a year
+// where its note means nothing loses it. Any other edit keeps what was typed.
+export const notesAfterEdit = (before: Pick<ProfitDistribution, "month" | "notes">, month: string, notes: string) =>
+  isPersonalDistribution(before) && Number(month.slice(0, 4)) >= IRRF_START_YEAR ? "" : notes;
+
 // What the law charges on a month's total. Every stored `irrf` is a share of
 // this, and it is what flags a stored value that diverges from the rule.
 export const suggestedIrrf = (monthTotal: number, year: number) =>

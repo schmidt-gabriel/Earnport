@@ -3,7 +3,7 @@ import { merchantKey } from "../lib/card";
 import { brl, fmtDate, num, pct } from "../lib/pb";
 import { MONTHS, isMonth } from "../lib/period";
 import { CardIcon, categoryIcon, type IconName } from "./cardIcons";
-import { Button, Card, Field, Input, Modal, Select } from "./ui";
+import { Button, Card, Field, Input, Modal, PageHeader, Select } from "./ui";
 
 // Pieces shared by the Cartão and Conta pages: period picker, totals, spending
 // by category, top 10 and the category correction.
@@ -31,8 +31,8 @@ export interface SpendingGroup {
 export const monthLabel = (month: string) =>
   `${MONTHS[Number(month.slice(5, 7)) - 1].slice(0, 3)}/${month.slice(2, 4)}`;
 
-// Row of options in a pill. One too long for its place scrolls sideways, with
-// the selected option kept in sight.
+// Row of options in a pill, sized by the width of the page header (PeriodHeader).
+// One too long for its place scrolls sideways, with the selected option kept in sight.
 function Segmented({
   label,
   options,
@@ -67,7 +67,7 @@ function Segmented({
       ref={box}
       role="group"
       aria-label={label}
-      className="relative flex max-w-full gap-1 overflow-x-auto rounded-lg bg-neutral-100 p-1 [scrollbar-width:none] dark:bg-neutral-800"
+      className="relative flex max-w-full gap-1 overflow-x-auto rounded-lg bg-neutral-100 p-1 [scrollbar-width:none] @min-[44rem]:gap-0 dark:bg-neutral-800"
     >
       {options.map((o) => (
         <button
@@ -76,7 +76,7 @@ function Segmented({
           disabled={o.disabled}
           aria-pressed={value === o.key}
           onClick={() => onChange(o.key)}
-          className={`shrink-0 rounded-md py-1.5 text-sm font-medium tabular-nums max-lg:py-2.5 transition-colors ${optionClass} ${
+          className={`shrink-0 rounded-md py-1.5 text-sm font-medium tabular-nums max-lg:py-2.5 @min-[61rem]:@max-[68rem]:text-xs/5 transition-colors ${optionClass} ${
             o.disabled
               ? "text-neutral-300 dark:text-neutral-600"
               : value === o.key
@@ -95,10 +95,10 @@ function Segmented({
 // the selected one. No month selected is the whole year; the selected month,
 // clicked again, clears, unless `monthRequired`. Without `months`, only the years.
 //
-// The layout follows the header's own width, the same on every page. From
-// 86.5rem the lists sit between the title and the button, and from 57rem they
-// take one line below them; both fit five years (56.2rem) beside the longest
-// title. Narrower than that, each list has its own line.
+// PageHeader places the lists. Their size follows the header's own width too, so
+// that five years fit: beside the title from 61rem (in a smaller text up to
+// 68rem), and on one line below it from 44rem. Narrower than that, each list has
+// its own line, so the year stays in sight while the months scroll.
 export function PeriodHeader({
   title,
   subtitle,
@@ -122,23 +122,15 @@ export function PeriodHeader({
 }) {
   const year = period.slice(0, 4);
   return (
-    <div className="@container">
-      <div className="grid grid-cols-[1fr_auto] items-start gap-4 @min-[86.5rem]:grid-cols-[1fr_auto_1fr]">
-        {/* Room for a subtitle, so the lists below start at the same height on every page. */}
-        <div className="sm:min-h-14 @min-[86.5rem]:min-h-0">
-          {section ? (
-            <h2 className="text-lg font-semibold">{title}</h2>
-          ) : (
-            <h1 className="text-2xl font-semibold">{title}</h1>
-          )}
-          {subtitle && (
-            <p className="mt-1 whitespace-nowrap text-sm text-neutral-500 dark:text-neutral-400">{subtitle}</p>
-          )}
-        </div>
-        {/* The height is kept while the data loads. */}
+    <PageHeader
+      title={title}
+      subtitle={subtitle}
+      section={section}
+      center={
+        // The height is kept while the data loads.
         <div
-          className={`col-span-full row-start-2 flex min-w-0 flex-col items-start gap-2 @min-[57rem]:flex-row @min-[86.5rem]:col-start-2 @min-[86.5rem]:col-end-3 @min-[86.5rem]:row-start-1 ${
-            months ? "min-h-26 lg:min-h-22 @min-[57rem]:min-h-10" : ""
+          className={`flex flex-col items-center gap-2 @min-[44rem]:min-h-12 @min-[44rem]:flex-row @min-[44rem]:justify-center lg:@min-[44rem]:min-h-10 ${
+            months ? "min-h-26" : "min-h-12"
           }`}
         >
           {years.length > 0 && (
@@ -147,7 +139,7 @@ export function PeriodHeader({
               options={years.map((y) => ({ key: y, label: y }))}
               value={year}
               onChange={onPeriod}
-              optionClass="px-3"
+              optionClass="px-3 @min-[44rem]:px-2 @min-[61rem]:@max-[68rem]:px-1.5"
             />
           )}
           {/* Always the 12 months, so another year never moves the list. */}
@@ -164,15 +156,14 @@ export function PeriodHeader({
                 if (m !== period) onPeriod(m);
                 else if (!monthRequired) onPeriod(year);
               }}
-              optionClass="w-11"
+              optionClass="w-11 @min-[44rem]:w-9 @min-[61rem]:@max-[68rem]:w-8"
             />
           )}
-          {/* The room of the months, so the years start where they do on the other pages. */}
-          {!months && <div className="hidden w-145 @min-[86.5rem]:block" />}
         </div>
-        <div className="col-start-2 row-start-1 flex justify-end @min-[86.5rem]:col-start-3">{children}</div>
-      </div>
-    </div>
+      }
+    >
+      {children}
+    </PageHeader>
   );
 }
 

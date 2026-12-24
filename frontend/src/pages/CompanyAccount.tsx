@@ -7,7 +7,7 @@ import StatementAlerts from "../components/StatementAlerts";
 import CompanyHeader from "../components/CompanyHeader";
 import { StatCards } from "../components/spending";
 import { Figure, ImportModal, WARN } from "../components/statements";
-import { Button, Card, Field, Input, Modal, Select } from "../components/ui";
+import { Button, Card, Field, Modal, Select } from "../components/ui";
 import { cents } from "../lib/account";
 import { confirmDelete } from "../lib/confirm";
 import { pb, fmtDate, brl, fromDateInput, num } from "../lib/pb";
@@ -307,11 +307,6 @@ function MovementsCard({
       {matches.length ? (
         <>
           <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="col-span-2">
-              <Field label="Buscar">
-                <Input type="search" value={filter.text} onChange={(e) => change({ text: e.target.value })} />
-              </Field>
-            </div>
             <Field label="Tipo">
               <Select value={filter.side} onChange={(e) => change({ side: e.target.value as MovementFilter["side"] })}>
                 <option value="">Todos</option>

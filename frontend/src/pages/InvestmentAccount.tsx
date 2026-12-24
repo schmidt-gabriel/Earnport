@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { AssetDifferences, BrokerMovements } from "../components/BrokerMovements";
 import { GapWarnings, ImportModal, dayMonth } from "../components/statements";
-import { Button, Card } from "../components/ui";
+import { Button, Card, PageHeader } from "../components/ui";
 import { useRates } from "../components/invest";
 import type { AccountRule, AccountTransaction, BrokerTransaction } from "../lib/account";
 import { matchAssets } from "../lib/assets";
@@ -149,13 +149,9 @@ export default function InvestmentAccount() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">Conta investimento</h1>
-          <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">Carteira e movimentação</p>
-        </div>
+      <PageHeader title="Conta investimento" subtitle="Carteira e movimentação">
         <Button onClick={() => setImporting(true)}>Importar extrato</Button>
-      </div>
+      </PageHeader>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-5">
         {summary.map((item) => (

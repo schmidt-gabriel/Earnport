@@ -202,9 +202,11 @@ the sidebar lists **Geral** first and groups the other pages
 under **Investimentos** (Conta investimento, Renda Fixa, Tesouro Direto, Fundos Imobiliários) and **Conta** (Conta, Cartão, Previsão).
 
 The period is picked at the top of each page with `PeriodHeader` (`components/spending.tsx`),
-never in the sidebar: two lists, the years and the months of the selected one, on the same line. The
-header's own width decides the layout, with one threshold for every page: between the title and the
-button, on a line of their own below them, or, where one line does not fit, one line each. A period is
+never in the sidebar: two lists, the years and the months of the selected one, on the same line, centred
+on the page. Every page heads with `PageHeader` (`components/ui.tsx`), the only place that lays this out:
+title on the left, lists in the middle, actions on the right. The header's own width decides, with one
+threshold for every page: the lists sit on the title's line or, where that does not fit, on a line right
+below it. On a phone each list has its own line, so the year stays in sight while the months scroll. A period is
 one string, "2026" or "2026-03" (`isMonth` in `lib/period.ts`, pure), which the dates in it start with.
 No month selected is the whole year, clicking the selected month clears it, and choosing a year shows
 all of it. The 12 months are always listed, so switching never moves anything; one without data
@@ -541,8 +543,8 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
 - Tax parameters and limits are configurable/constants, never guessed from memory; the
   real DARFs are the source of truth.
 - After changing collections, add a Go migration under `backend/migrations/` (applied on
-  startup). To change a field type, remove + re-add (data in that column is dropped;
-  reimport `backup.json`).
+  startup) and update the diagrams in `docs/database.md`. To change a field type, remove +
+  re-add (data in that column is dropped; reimport `backup.json`).
 - Dates are stored as PocketBase datetimes; the UI works with calendar dates and uses
   **local** time for "current month" logic (not UTC).
 - **Dashboard (`/`)** is the single landing page (the old "Visão geral" was merged into
@@ -581,7 +583,8 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   the personal expenses of the month that no other record explains, and it is never matched by
   amount. `personalMonths` lists the months whose sum differs from what is registered ("Adicionar",
   or "Atualizar" when marks changed later), and the card's total is the same before and after.
-  Deleting the record on Distribuição de Lucros undoes it. Pessoa Física ignores these records, as
+  Deleting the record on Distribuição de Lucros undoes it; that page never shows the note, and
+  editing the record there keeps it unless the new date is in 2026 or later. Pessoa Física ignores these records, as
   that money never arrived there. Several transactions may share a record. "Não bate" and "Fora do extrato" list the year's differences in
   both views. In "Não bate"
   several payments without a record can be selected and marked at once. "Relacionar"
@@ -592,7 +595,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   date and amount, and the transaction is linked to it. Any other distribution is only created
   on its own page, since it moves the month's IRRF. What was transferred beyond a distribution
   can be registered as "Pró-labore", an expense that settles exactly that difference.
-  "Movimentação" has its own filters (`filterMovements`): text, side and relation. They change
+  "Movimentação" has its own filters (`filterMovements`): side and relation. They change
   nothing else on the page and survive a change of period.
 - **Config → Dados** holds everything about the data itself: backup JSON, CSV per
   collection and the link to the PocketBase Admin (`/_/`).

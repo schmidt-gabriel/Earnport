@@ -25,10 +25,13 @@ Single-user app (owner only). The UI uses "Earnport · CNPJ" and "Earnport · PF
 │       ├── tax/     # Lucro Presumido engine + tests
 │       ├── fx/      # USD/BRL exchange rate client (AwesomeAPI)
 │       └── api/     # custom endpoints (/api/tax, /api/fx, /api/export)
+├── docs/            # database diagrams
 ├── frontend/        # SPA (Vite)
 ├── docker-compose.yml
 └── Makefile
 ```
+
+The collections and how they relate are drawn in [docs/database.md](docs/database.md).
 
 ## Login (all setups)
 

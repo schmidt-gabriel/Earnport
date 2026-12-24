@@ -15,7 +15,7 @@ import {
   type InvestKind,
 } from "../lib/invest";
 import { NoInvestments, PositionCard, useRates } from "../components/invest";
-import { Button, Field, Input, Modal, MoneyInput, Select, SortSelect } from "../components/ui";
+import { Button, Field, Input, Modal, MoneyInput, PageHeader, Select, SortSelect } from "../components/ui";
 import { useSortPref } from "../lib/useSortPref";
 
 const empty = {
@@ -140,19 +140,12 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">{tesouro ? "Tesouro Direto" : "Renda Fixa"}</h1>
-          {/* A carteira em uma linha. */}
-          <p className="mt-1 text-sm tabular-nums text-neutral-500 dark:text-neutral-400">
-            {brl(total.amount)} aplicados
-          </p>
-        </div>
+      <PageHeader title={tesouro ? "Tesouro Direto" : "Renda Fixa"} subtitle={`${brl(total.amount)} aplicados`}>
         <div className="flex items-center gap-3 max-sm:flex-wrap">
           <SortSelect value={sort} onChange={setSort} dateLabel="Data de aplicação" />
           <Button onClick={openNew}>+ Adicionar</Button>
         </div>
-      </div>
+      </PageHeader>
 
       {carteira.length === 0 ? (
         <NoInvestments onAdd={openNew} />
