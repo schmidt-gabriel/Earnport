@@ -4,7 +4,7 @@ import { useCollection } from "../lib/useCollection";
 import { confirmDelete } from "../lib/confirm";
 import { useYear } from "../lib/year";
 import type { ProfitDistribution } from "../lib/types";
-import { IRRF_MONTHLY_LIMIT, IRRF_START_YEAR, isPersonalDistribution, suggestedIrrf } from "../lib/types";
+import { IRRF_MONTHLY_LIMIT, IRRF_START_YEAR, isPersonalDistribution, notesAfterEdit, suggestedIrrf } from "../lib/types";
 import { brl, fmtDate, num, toDateInput, fromDateInput } from "../lib/pb";
 import CompanyHeader from "../components/CompanyHeader";
 import { Button, Card, Field, Input, Modal, MoneyInput, TableCard } from "../components/ui";
@@ -101,7 +101,7 @@ export default function ProfitDistributions() {
       month: fromDateInput(form.month),
       amount,
       irrf: irrfFor(form.month, amount, editing?.id),
-      notes: form.notes,
+      notes: editing ? notesAfterEdit(editing, form.month, form.notes) : form.notes,
     };
     const saved = editing
       ? await update.mutateAsync({ id: editing.id, data })
@@ -324,7 +324,7 @@ export default function ProfitDistributions() {
                   : "Mês isento: abaixo de R$50k ou anterior a 2026."}
               </p>
             </div>
-            {/* The note of a personal distribution ties it to the Conta: saved as it is, never shown. */}
+            {/* The note of a personal distribution ties it to the Conta: never shown, and kept while the date is before 2026. */}
             {!(editing && isPersonalDistribution(editing)) && (
               <Field label="Observação">
                 <Input
