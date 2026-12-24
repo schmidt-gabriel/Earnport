@@ -31,7 +31,7 @@ export function Button({
   }[variant];
   return (
     <button
-      className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors disabled:opacity-50 ${styles} ${className}`}
+      className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors max-lg:min-h-10 disabled:opacity-50 ${styles} ${className}`}
       {...props}
     />
   );
@@ -47,8 +47,9 @@ export function SaveStatus({ status }: { status: { ok: boolean; text: string } |
   );
 }
 
+// 16px below lg: iOS zooms into a field with smaller text.
 const fieldClass =
-  "w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 placeholder-neutral-400 outline-none focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:placeholder-neutral-500 dark:focus:border-neutral-400 dark:focus:ring-neutral-400";
+  "w-full min-w-0 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-base text-neutral-900 placeholder-neutral-400 outline-none focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:placeholder-neutral-500 dark:focus:border-neutral-400 dark:focus:ring-neutral-400 max-lg:min-h-10.5 lg:text-sm";
 
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   return <input className={fieldClass} {...props} />;
@@ -222,6 +223,18 @@ export function Card({ children, className = "" }: { children: ReactNode; classN
   );
 }
 
+// Table of records. Below lg every row becomes a stacked item (see .stack in
+// index.css): a cell with data-cell="main" and one with "value" lead, the others
+// follow in small print and "actions" close it. A cell that says nothing without
+// its header carries it in data-label.
+export function TableCard({ children }: { children: ReactNode }) {
+  return (
+    <Card className="overflow-hidden lg:overflow-x-auto">
+      <table className="stack w-full text-sm">{children}</table>
+    </Card>
+  );
+}
+
 export function Modal({
   title,
   onClose,
@@ -233,12 +246,13 @@ export function Modal({
 }) {
   return (
     <div
+      data-overlay
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
       onClick={onClose}
     >
-      <Card className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto">
+      <Card className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto overscroll-contain">
         <div onClick={(e) => e.stopPropagation()}>
-          <div className="flex items-center justify-between border-b border-neutral-100 px-5 py-4 dark:border-neutral-800">
+          <div className="flex items-center justify-between border-b border-neutral-100 px-5 py-4 max-lg:sticky max-lg:top-0 max-lg:z-10 max-lg:bg-white max-lg:py-2 dark:border-neutral-800 max-lg:dark:bg-neutral-900">
             <h2 className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">{title}</h2>
             <Button variant="ghost" onClick={onClose} aria-label="Fechar">
               ✕

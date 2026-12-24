@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ColumnChart } from "../components/charts";
-import { CategoryBreakdown, PeriodHeader, StatCards, TopSpending, monthLabel, periodOf } from "../components/spending";
+import { CategoryBreakdown, PeriodHeader, StatCards, TopSpending, monthLabel } from "../components/spending";
 import StatementAlerts from "../components/StatementAlerts";
 import { GapWarnings } from "../components/statements";
 import { Card } from "../components/ui";
@@ -18,7 +18,7 @@ import { brl, num } from "../lib/pb";
 import type { ProfitDistribution } from "../lib/types";
 import { useCollection } from "../lib/useCollection";
 import { usePersonalCoverage } from "../lib/usePersonalCoverage";
-import { isMonth } from "../lib/year";
+import { currentOrLatestMonth, isMonth, periodOf } from "../lib/period";
 
 const RECEIVED = "var(--viz-s1)";
 const SPENT = "var(--viz-s2)";
@@ -49,7 +49,7 @@ export default function PersonalOverview() {
   const rules = accountRuleMap(all, accountRules.list.data ?? [], profits.list.data ?? []);
   const months = [...new Set(all.map((t) => t.date.slice(0, 7)))];
   const years = [...new Set(months.map((m) => m.slice(0, 4)))];
-  const period = periodOf(picked, months);
+  const period = periodOf(picked, months, currentOrLatestMonth(months));
 
   const current = all.filter((t) => t.date.startsWith(period));
   const summary = accountSummary(current, rules);

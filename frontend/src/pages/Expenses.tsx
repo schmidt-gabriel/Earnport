@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useCollection } from "../lib/useCollection";
-import { currentMonth, isMonth, useYear } from "../lib/year";
+import { currentMonth, isMonth } from "../lib/period";
+import { useYear } from "../lib/year";
 import type { Expense, RecurringService } from "../lib/types";
 import {
   EXPENSE_CATEGORIES,
@@ -14,7 +15,7 @@ import {
 } from "../lib/types";
 import { brl, usd, fmtDate, toDateInput, fromDateInput } from "../lib/pb";
 import CompanyHeader from "../components/CompanyHeader";
-import { Button, Card, Field, Input, Modal, MoneyInput, Select } from "../components/ui";
+import { Button, Field, Input, Modal, MoneyInput, Select, TableCard } from "../components/ui";
 
 const empty = {
   date: "",
@@ -188,131 +189,131 @@ export default function Expenses() {
         <Button onClick={openNew}>+ Adicionar</Button>
       </CompanyHeader>
 
-      <Card className="overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="bg-neutral-50 text-neutral-500 dark:bg-neutral-800/50 dark:text-neutral-400">
-            <tr>
-              <th className="px-4 py-3 text-left">Data</th>
-              <th className="px-4 py-3 text-left">Recebedor</th>
-              <th className="px-4 py-3 text-left">Categoria</th>
-              <th className="px-4 py-3 text-left">Observação</th>
-              <th className="px-4 py-3 text-left">Pagamento</th>
-              <th className="px-4 py-3 text-right">Valor</th>
-              <th className="px-4 py-3" />
+      <TableCard>
+        <thead className="bg-neutral-50 text-neutral-500 dark:bg-neutral-800/50 dark:text-neutral-400">
+          <tr>
+            <th className="px-4 py-3 text-left">Data</th>
+            <th className="px-4 py-3 text-left">Recebedor</th>
+            <th className="px-4 py-3 text-left">Categoria</th>
+            <th className="px-4 py-3 text-left">Observação</th>
+            <th className="px-4 py-3 text-left">Pagamento</th>
+            <th className="px-4 py-3 text-right">Valor</th>
+            <th className="px-4 py-3" />
+          </tr>
+        </thead>
+        <tbody>
+          {upcoming.map((u) => (
+            <tr key={u.key} className="border-t border-neutral-100 dark:border-neutral-800">
+              <td className="px-4 py-3 text-neutral-500 dark:text-neutral-400">
+                {fmtDate(u.date)}
+              </td>
+              <td data-cell="main" className="px-4 py-3 font-medium">
+                {u.payee}
+                <span
+                  className={`ml-2 rounded-full px-2 py-0.5 text-xs font-medium ${
+                    u.date < today
+                      ? "bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-400"
+                      : "bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400"
+                  }`}
+                >
+                  {u.date < today ? "atrasada" : "a pagar"}
+                </span>
+              </td>
+              <td className="px-4 py-3 text-neutral-500 dark:text-neutral-400">{u.category}</td>
+              <td className={`px-4 py-3 text-neutral-500 dark:text-neutral-400 ${u.notes ? "" : "max-lg:hidden"}`}>
+                {u.notes || "—"}
+              </td>
+              <td className="px-4 py-3 text-neutral-600 dark:text-neutral-400">
+                {paymentLabel(u.payment_type as "auto" | "manual")}
+              </td>
+              <td data-cell="value" className="px-4 py-3 text-right">{u.amount ? brl(u.amount) : "—"}</td>
+              <td data-cell="actions" className="px-4 py-3 text-right whitespace-nowrap">
+                <Button variant="ghost" onClick={() => registerUpcoming(u)}>
+                  Registrar
+                </Button>
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {upcoming.map((u) => (
-              <tr key={u.key} className="border-t border-neutral-100 dark:border-neutral-800">
-                <td className="px-4 py-3 text-neutral-500 dark:text-neutral-400">
-                  {fmtDate(u.date)}
-                </td>
-                <td className="px-4 py-3 font-medium">
-                  {u.payee}
+          ))}
+          {rows.map((x) => (
+            <tr key={x.id} className="border-t border-neutral-100 dark:border-neutral-800">
+              <td className="px-4 py-3">{fmtDate(x.date)}</td>
+              <td data-cell="main" className="px-4 py-3 font-medium">
+                {expenseLabel(x)}
+                {!expensePaid(x) && (
                   <span
                     className={`ml-2 rounded-full px-2 py-0.5 text-xs font-medium ${
-                      u.date < today
+                      x.date.slice(0, 10) < today
                         ? "bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-400"
                         : "bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400"
                     }`}
                   >
-                    {u.date < today ? "atrasada" : "a pagar"}
+                    {x.date.slice(0, 10) < today ? "atrasada" : "a pagar"}
                   </span>
-                </td>
-                <td className="px-4 py-3 text-neutral-500 dark:text-neutral-400">{u.category}</td>
-                <td className="px-4 py-3 text-neutral-500 dark:text-neutral-400">
-                  {u.notes || "—"}
-                </td>
-                <td className="px-4 py-3 text-neutral-600 dark:text-neutral-400">
-                  {paymentLabel(u.payment_type as "auto" | "manual")}
-                </td>
-                <td className="px-4 py-3 text-right">{u.amount ? brl(u.amount) : "—"}</td>
-                <td className="px-4 py-3 text-right whitespace-nowrap">
-                  <Button variant="ghost" onClick={() => registerUpcoming(u)}>
-                    Registrar
-                  </Button>
-                </td>
-              </tr>
-            ))}
-            {rows.map((x) => (
-              <tr key={x.id} className="border-t border-neutral-100 dark:border-neutral-800">
-                <td className="px-4 py-3">{fmtDate(x.date)}</td>
-                <td className="px-4 py-3 font-medium">
-                  {expenseLabel(x)}
-                  {!expensePaid(x) && (
-                    <span
-                      className={`ml-2 rounded-full px-2 py-0.5 text-xs font-medium ${
-                        x.date.slice(0, 10) < today
-                          ? "bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-400"
-                          : "bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400"
-                      }`}
-                    >
-                      {x.date.slice(0, 10) < today ? "atrasada" : "a pagar"}
-                    </span>
-                  )}
-                </td>
-                <td className="px-4 py-3 text-neutral-500 dark:text-neutral-400">{x.category}</td>
-                <td className="px-4 py-3 text-neutral-500 dark:text-neutral-400">{x.notes || "—"}</td>
-                <td className="px-4 py-3 text-neutral-600 dark:text-neutral-400">
-                  {paymentLabel(x.payment_type)}
-                </td>
-                <td className="px-4 py-3 text-right">{fmtAmount(x)}</td>
-                <td className="px-4 py-3 text-right whitespace-nowrap">
-                  <Button variant="ghost" onClick={() => openEdit(x)}>
-                    Editar
-                  </Button>
-                  <Button variant="danger" onClick={() => remove.mutate(x.id)}>
-                    Excluir
-                  </Button>
-                </td>
-              </tr>
-            ))}
-            {rows.length === 0 && upcoming.length === 0 && (
-              <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-neutral-400 dark:text-neutral-500">
-                  Nenhuma despesa registrada em {periodName}.
-                </td>
-              </tr>
-            )}
-          </tbody>
-          <tfoot className="bg-neutral-50 font-semibold dark:bg-neutral-800/50">
-            <tr className="border-t border-neutral-200 dark:border-neutral-700">
-              <td className="px-4 py-3" colSpan={5}>
-                Total
+                )}
               </td>
-              <td className="px-4 py-3 text-right">{brl(total)}</td>
+              <td className="px-4 py-3 text-neutral-500 dark:text-neutral-400">{x.category}</td>
+              <td className={`px-4 py-3 text-neutral-500 dark:text-neutral-400 ${x.notes ? "" : "max-lg:hidden"}`}>
+                {x.notes || "—"}
+              </td>
+              <td className="px-4 py-3 text-neutral-600 dark:text-neutral-400">
+                {paymentLabel(x.payment_type)}
+              </td>
+              <td data-cell="value" className="px-4 py-3 text-right">{fmtAmount(x)}</td>
+              <td data-cell="actions" className="px-4 py-3 text-right whitespace-nowrap">
+                <Button variant="ghost" onClick={() => openEdit(x)}>
+                  Editar
+                </Button>
+                <Button variant="danger" onClick={() => remove.mutate(x.id)}>
+                  Excluir
+                </Button>
+              </td>
+            </tr>
+          ))}
+          {rows.length === 0 && upcoming.length === 0 && (
+            <tr>
+              <td colSpan={7} className="px-4 py-8 text-center text-neutral-400 dark:text-neutral-500">
+                Nenhuma despesa registrada em {periodName}.
+              </td>
+            </tr>
+          )}
+        </tbody>
+        <tfoot className="bg-neutral-50 font-semibold dark:bg-neutral-800/50">
+          <tr className="border-t border-neutral-200 dark:border-neutral-700">
+            <td data-cell="main" className="px-4 py-3" colSpan={5}>
+              Total
+            </td>
+            <td data-cell="value" className="px-4 py-3 text-right">{brl(total)}</td>
+            <td />
+          </tr>
+          {pendingTotal > 0 && (
+            <tr className="border-t border-neutral-200 text-amber-600 dark:border-neutral-700 dark:text-amber-400">
+              <td data-cell="main" className="px-4 py-3" colSpan={5}>
+                A pagar
+              </td>
+              <td data-cell="value" className="px-4 py-3 text-right">{brl(pendingTotal)}</td>
               <td />
             </tr>
-            {pendingTotal > 0 && (
-              <tr className="border-t border-neutral-200 text-amber-600 dark:border-neutral-700 dark:text-amber-400">
-                <td className="px-4 py-3" colSpan={5}>
-                  A pagar
-                </td>
-                <td className="px-4 py-3 text-right">{brl(pendingTotal)}</td>
-                <td />
-              </tr>
-            )}
-            {usdRows.length > 0 && (
-              <tr className="border-t border-neutral-200 dark:border-neutral-700">
-                <td className="px-4 py-3" colSpan={5}>
-                  Total em USD
-                </td>
-                <td className="px-4 py-3 text-right">{usd(usdTotal)}</td>
-                <td />
-              </tr>
-            )}
-            {usdPending > 0 && (
-              <tr className="border-t border-neutral-200 text-amber-600 dark:border-neutral-700 dark:text-amber-400">
-                <td className="px-4 py-3" colSpan={5}>
-                  A pagar em USD
-                </td>
-                <td className="px-4 py-3 text-right">{usd(usdPending)}</td>
-                <td />
-              </tr>
-            )}
-          </tfoot>
-        </table>
-      </Card>
+          )}
+          {usdRows.length > 0 && (
+            <tr className="border-t border-neutral-200 dark:border-neutral-700">
+              <td data-cell="main" className="px-4 py-3" colSpan={5}>
+                Total em USD
+              </td>
+              <td data-cell="value" className="px-4 py-3 text-right">{usd(usdTotal)}</td>
+              <td />
+            </tr>
+          )}
+          {usdPending > 0 && (
+            <tr className="border-t border-neutral-200 text-amber-600 dark:border-neutral-700 dark:text-amber-400">
+              <td data-cell="main" className="px-4 py-3" colSpan={5}>
+                A pagar em USD
+              </td>
+              <td data-cell="value" className="px-4 py-3 text-right">{usd(usdPending)}</td>
+              <td />
+            </tr>
+          )}
+        </tfoot>
+      </TableCard>
 
       {open && (
         <Modal

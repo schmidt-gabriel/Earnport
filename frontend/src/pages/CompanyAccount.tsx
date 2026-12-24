@@ -31,7 +31,8 @@ import {
 import { localDay, statementAlerts, statementPeriods } from "../lib/coverage";
 import type { Expense, ImportRecord, ProfitDistribution, TaxPeriod } from "../lib/types";
 import { useCollection, usePlatforms } from "../lib/useCollection";
-import { MONTHS, isMonth, useYear } from "../lib/year";
+import { MONTHS, isMonth } from "../lib/period";
+import { useYear } from "../lib/year";
 
 const IN = "var(--viz-s1)";
 const OUT = "var(--viz-s2)";
@@ -66,7 +67,7 @@ function Movements({
         return (
           <li key={t.id} className="flex items-center">
             {selected && (
-              <span className="w-6 shrink-0">
+              <label className="w-6 shrink-0 max-lg:flex max-lg:w-10 max-lg:items-center">
                 {noteOf(m) === UNREGISTERED && (
                   <input
                     type="checkbox"
@@ -75,14 +76,14 @@ function Movements({
                     onChange={() => onToggle?.(t.id)}
                   />
                 )}
-              </span>
+              </label>
             )}
             <button
               type="button"
               onClick={() => onPick(t)}
-              className="flex min-w-0 flex-1 items-center gap-4 rounded-lg px-2 py-2 text-left text-sm tabular-nums hover:bg-neutral-50 dark:hover:bg-neutral-800/50"
+              className="flex min-w-0 flex-1 items-center gap-4 rounded-lg max-sm:flex-wrap max-sm:gap-y-0 px-2 py-2 text-left text-sm tabular-nums hover:bg-neutral-50 dark:hover:bg-neutral-800/50"
             >
-              <span className="w-20 shrink-0 text-neutral-500 dark:text-neutral-400">{fmtDate(t.date)}</span>
+              <span className="w-20 shrink-0 text-neutral-500 max-sm:w-full max-sm:text-xs dark:text-neutral-400">{fmtDate(t.date)}</span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate">{companyParty(t.description)}</span>
                 <span className="block truncate text-xs text-neutral-500 dark:text-neutral-400">
@@ -155,7 +156,7 @@ function PendingCard({
         )}
       </div>
       {chosen.length > 0 && (
-        <div className="sticky top-2 z-10 mt-3 space-y-2 rounded-lg border border-neutral-200 bg-white p-3 text-sm dark:border-neutral-700 dark:bg-neutral-900">
+        <div className="sticky top-2 z-10 max-lg:top-16 mt-3 space-y-2 rounded-lg border border-neutral-200 bg-white p-3 text-sm dark:border-neutral-700 dark:bg-neutral-900">
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <span className="tabular-nums">
               {num(chosen.length, 0)} · {brl(chosen.reduce((s, t) => s + Math.abs(t.amount), 0))}
@@ -453,14 +454,14 @@ export default function CompanyAccount() {
           {personal > 0 && (
             <Card className="p-4">
               <h2 className="font-semibold">Distribuição de lucros em {year}</h2>
-              <div className="mt-3 grid grid-cols-3 gap-4">
+              <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3">
                 <Figure label="Registrada" value={brl(distributed)} />
                 <Figure label={MARK_LABEL.personal} value={brl(personal)} />
                 <Figure label="Total" value={brl(distributed + personal)} />
               </div>
             </Card>
           )}
-          <div className="grid items-start gap-4 lg:grid-cols-2">
+          <div className="grid items-start grid-cols-1 gap-4 lg:grid-cols-2">
             {pending.length > 0 && (
               <PendingCard
                 key={year}
@@ -477,7 +478,7 @@ export default function CompanyAccount() {
                   {absent.map((r) => (
                     <li key={r.key} className="flex items-center justify-between gap-4 px-2 py-2 text-sm tabular-nums">
                       <span className="min-w-0">
-                        <span className="block truncate">{r.label}</span>
+                        <span className="block lg:truncate">{r.label}</span>
                         <span className="block text-xs text-neutral-500 dark:text-neutral-400">
                           {KIND_LABEL[r.kind]} · {recordDate(r)}
                         </span>

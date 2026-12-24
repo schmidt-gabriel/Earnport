@@ -48,3 +48,96 @@ html.dark body {
   background-color: #0a0a0a;
   color: #e5e5e5;
 }
+
+/* Below lg (64rem), where the sidebar becomes a drawer. */
+@media (width < 64rem) {
+  /* The page stays still behind the drawer and the modals. */
+  html:has(dialog[open], [data-overlay]) {
+    overflow: hidden;
+  }
+
+  label:has(> input[type="checkbox"]) {
+    min-height: 2.5rem;
+  }
+  input[type="checkbox"] {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  /* TableCard: each row as a stacked item instead of columns. */
+  .stack,
+  .stack :is(tbody, tfoot) {
+    display: block;
+  }
+  .stack thead {
+    display: none;
+  }
+  .stack tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 0.75rem;
+    padding: 0.625rem 1rem;
+  }
+  /* What breaks the line after the main cell and the value. */
+  .stack tr::before {
+    content: "";
+    order: 2;
+    flex-basis: 100%;
+  }
+  .stack td {
+    order: 3;
+    width: auto;
+    padding: 0.125rem 0;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    text-align: left;
+  }
+  .stack td:empty {
+    display: none;
+  }
+  .stack td:only-child {
+    flex: 1;
+    padding: 1rem 0;
+    text-align: center;
+  }
+  .stack td[data-label]::before {
+    content: attr(data-label) " ";
+  }
+  .stack td:is([data-cell="main"], [data-cell="value"]) {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+  .stack td[data-cell="main"] {
+    order: 0;
+    flex: 1 1 0;
+    min-width: 50%;
+    color: inherit;
+    overflow-wrap: anywhere;
+  }
+  .stack td[data-cell="value"] {
+    order: 1;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+  .stack tfoot td[data-cell="value"] {
+    font-weight: inherit;
+  }
+  .stack td[data-cell="actions"] {
+    order: 4;
+    /* The buttons bring their own padding. */
+    margin: -0.25rem -0.75rem -0.375rem auto;
+  }
+}
+
+/* In a layer, so the color a cell already has wins. */
+@layer components {
+  @media (width < 64rem) {
+    .stack tbody td:not([data-cell="value"]) {
+      color: #737373;
+    }
+    html.dark .stack tbody td:not([data-cell="value"]) {
+      color: #a3a3a3;
+    }
+  }
+}

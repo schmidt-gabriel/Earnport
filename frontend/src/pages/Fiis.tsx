@@ -14,7 +14,7 @@ import {
   type FiiDividend,
   type FiiHolding,
 } from "../lib/fiis";
-import { Button, Card, Field, Input, Modal, MoneyInput, Select, SortSelect } from "../components/ui";
+import { Button, Card, Field, Input, Modal, MoneyInput, Select, SortSelect, TableCard } from "../components/ui";
 import { useSortPref } from "../lib/useSortPref";
 
 const emptyFii = {
@@ -180,7 +180,7 @@ export default function Fiis() {
             Renda variável · cotações e proventos manuais
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 max-sm:flex-wrap max-sm:[&>label]:w-full">
           <SortSelect value={sort} onChange={setSort} dateLabel="Data de cadastro" />
           <Button variant="ghost" disabled={fiis.length === 0} onClick={() => openNewDividend()}>
             + Provento
@@ -189,16 +189,16 @@ export default function Fiis() {
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {[
           { label: "Valor atual", value: brl(totals.value) },
           { label: "Valor aplicado", value: brl(totals.cost) },
           { label: "Variação", value: `${brl(totals.change)} (${pct(totals.changePct)}%)`, color: tone(totals.change) },
           { label: "Proventos recebidos", value: brl(totals.dividends) },
         ].map((item) => (
-          <Card key={item.label} className="p-4">
+          <Card key={item.label} className="p-3 sm:p-4">
             <p className="text-xs text-neutral-500 dark:text-neutral-400">{item.label}</p>
-            <p className={`mt-1 text-lg font-semibold tabular-nums ${item.color ?? ""}`}>{item.value}</p>
+            <p className={`mt-1 font-semibold tabular-nums sm:text-lg ${item.color ?? ""}`}>{item.value}</p>
           </Card>
         ))}
       </div>
@@ -243,38 +243,36 @@ export default function Fiis() {
 
       <div>
         <h2 className="mb-3 text-lg font-semibold">Proventos</h2>
-        <Card className="overflow-x-auto">
-          <table className="w-full min-w-[550px] text-sm">
-            <thead className="bg-neutral-50 text-neutral-500 dark:bg-neutral-800/50 dark:text-neutral-400">
-              <tr>
-                <th className="px-4 py-3 text-left">Pagamento</th>
-                <th className="px-4 py-3 text-left">FII</th>
-                <th className="px-4 py-3 text-right">Recebido</th>
-                <th className="px-4 py-3" />
+        <TableCard>
+          <thead className="bg-neutral-50 text-neutral-500 dark:bg-neutral-800/50 dark:text-neutral-400">
+            <tr>
+              <th className="px-4 py-3 text-left">Pagamento</th>
+              <th className="px-4 py-3 text-left">FII</th>
+              <th className="px-4 py-3 text-right">Recebido</th>
+              <th className="px-4 py-3" />
+            </tr>
+          </thead>
+          <tbody>
+            {dividends.map((dividend) => (
+              <tr key={dividend.id} className="border-t border-neutral-100 dark:border-neutral-800">
+                <td className="px-4 py-2 tabular-nums">{fmtDate(dividend.payment_date)}</td>
+                <td data-cell="main" className="px-4 py-2 font-medium">{tickerById.get(dividend.fii) ?? "FII excluído"}</td>
+                <td data-cell="value" className="px-4 py-2 text-right tabular-nums">{brl(dividend.amount)}</td>
+                <td data-cell="actions" className="whitespace-nowrap px-4 py-2 text-right">
+                  <Button variant="ghost" onClick={() => openEditDividend(dividend)}>Editar</Button>
+                  <Button variant="danger" onClick={() => deleteDividend(dividend)}>Excluir</Button>
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {dividends.map((dividend) => (
-                <tr key={dividend.id} className="border-t border-neutral-100 dark:border-neutral-800">
-                  <td className="px-4 py-2 tabular-nums">{fmtDate(dividend.payment_date)}</td>
-                  <td className="px-4 py-2 font-medium">{tickerById.get(dividend.fii) ?? "FII excluído"}</td>
-                  <td className="px-4 py-2 text-right tabular-nums">{brl(dividend.amount)}</td>
-                  <td className="whitespace-nowrap px-4 py-2 text-right">
-                    <Button variant="ghost" onClick={() => openEditDividend(dividend)}>Editar</Button>
-                    <Button variant="danger" onClick={() => deleteDividend(dividend)}>Excluir</Button>
-                  </td>
-                </tr>
-              ))}
-              {dividends.length === 0 && (
-                <tr>
-                  <td colSpan={4} className="px-4 py-8 text-center text-neutral-400 dark:text-neutral-500">
-                    Nenhum provento registrado.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </Card>
+            ))}
+            {dividends.length === 0 && (
+              <tr>
+                <td colSpan={4} className="px-4 py-8 text-center text-neutral-400 dark:text-neutral-500">
+                  Nenhum provento registrado.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </TableCard>
       </div>
 
       {fiiOpen && (

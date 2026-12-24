@@ -6,7 +6,7 @@ import type { ProfitDistribution } from "../lib/types";
 import { IRRF_MONTHLY_LIMIT, IRRF_START_YEAR, suggestedIrrf } from "../lib/types";
 import { brl, fmtDate, num, toDateInput, fromDateInput } from "../lib/pb";
 import CompanyHeader from "../components/CompanyHeader";
-import { Button, Card, Field, Input, Modal, MoneyInput } from "../components/ui";
+import { Button, Card, Field, Input, Modal, MoneyInput, TableCard } from "../components/ui";
 
 const ANNUAL_LIMIT = 600000; // yearly quota; above it the IRRF stops being refundable
 const yearOf = (d: string) => d.slice(0, 4);
@@ -188,84 +188,83 @@ export default function ProfitDistributions() {
           );
         })}
 
-      <Card className="overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="bg-neutral-50 text-neutral-500 dark:bg-neutral-800/50 dark:text-neutral-400">
-            <tr>
-              <th className="px-4 py-3 text-left">Mês</th>
-              <th className="px-4 py-3 text-right">Valor</th>
-              <th className="px-4 py-3 text-right">Cota restante no mês</th>
-              <th className="px-4 py-3 text-right">IRRF retido</th>
-              <th className="px-4 py-3" />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((d) => {
-              const applies = Number(yearOf(d.month)) >= IRRF_START_YEAR;
-              const monthTotal = byMonth[monthOf(d.month)] ?? 0;
-              const cota = IRRF_MONTHLY_LIMIT - monthTotal;
-              const negative = applies && cota < 0;
-              const irrf = d.irrf ?? 0;
-              // The stored value is what we report; flag it when it does not
-              // match the 10% rule so a stale or missing one is visible.
-              const expected = irrfFor(d.month, d.amount, d.id);
-              const diverges = applies && Math.abs(irrf - expected) >= 0.01;
-              return (
-                <tr key={d.id} className="border-t border-neutral-100 dark:border-neutral-800">
-                  <td className="px-4 py-3 font-medium">{fmtDate(d.month)}</td>
-                  <td className="px-4 py-3 text-right">{brl(d.amount)}</td>
-                  <td
-                    className={`px-4 py-3 text-right ${
-                      negative
-                        ? "font-medium text-red-600 dark:text-red-400"
-                        : "text-neutral-600 dark:text-neutral-400"
-                    }`}
-                  >
-                    {applies ? brl(cota) : "—"}
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    {applies ? (
-                      <>
-                        <span
-                          className={
-                            irrf > 0
-                              ? "font-medium text-amber-600 dark:text-amber-400"
-                              : "text-neutral-600 dark:text-neutral-400"
-                          }
-                        >
-                          {brl(irrf)}
+      <TableCard>
+        <thead className="bg-neutral-50 text-neutral-500 dark:bg-neutral-800/50 dark:text-neutral-400">
+          <tr>
+            <th className="px-4 py-3 text-left">Mês</th>
+            <th className="px-4 py-3 text-right">Valor</th>
+            <th className="px-4 py-3 text-right">Cota restante no mês</th>
+            <th className="px-4 py-3 text-right">IRRF retido</th>
+            <th className="px-4 py-3" />
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((d) => {
+            const applies = Number(yearOf(d.month)) >= IRRF_START_YEAR;
+            const monthTotal = byMonth[monthOf(d.month)] ?? 0;
+            const cota = IRRF_MONTHLY_LIMIT - monthTotal;
+            const negative = applies && cota < 0;
+            const irrf = d.irrf ?? 0;
+            // The stored value is what we report; flag it when it does not
+            // match the 10% rule so a stale or missing one is visible.
+            const expected = irrfFor(d.month, d.amount, d.id);
+            const diverges = applies && Math.abs(irrf - expected) >= 0.01;
+            return (
+              <tr key={d.id} className="border-t border-neutral-100 dark:border-neutral-800">
+                <td data-cell="main" className="px-4 py-3 font-medium">{fmtDate(d.month)}</td>
+                <td data-cell="value" className="px-4 py-3 text-right">{brl(d.amount)}</td>
+                <td
+                  data-label="Cota restante"
+                  className={`px-4 py-3 text-right ${
+                    negative
+                      ? "font-medium text-red-600 dark:text-red-400"
+                      : "text-neutral-600 dark:text-neutral-400"
+                  }`}
+                >
+                  {applies ? brl(cota) : "—"}
+                </td>
+                <td data-label="IRRF" className="px-4 py-3 text-right">
+                  {applies ? (
+                    <>
+                      <span
+                        className={
+                          irrf > 0
+                            ? "font-medium text-amber-600 dark:text-amber-400"
+                            : "text-neutral-600 dark:text-neutral-400"
+                        }
+                      >
+                        {brl(irrf)}
+                      </span>
+                      {diverges && (
+                        <span className="block text-xs text-neutral-400 dark:text-neutral-500">
+                          regra: {brl(expected)}
                         </span>
-                        {diverges && (
-                          <span className="block text-xs text-neutral-400 dark:text-neutral-500">
-                            regra: {brl(expected)}
-                          </span>
-                        )}
-                      </>
-                    ) : (
-                      <span className="text-neutral-600 dark:text-neutral-400">—</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-right whitespace-nowrap">
-                    <Button variant="ghost" onClick={() => openEdit(d)}>
-                      Editar
-                    </Button>
-                    <Button variant="danger" onClick={() => removeOne(d)}>
-                      Excluir
-                    </Button>
-                  </td>
-                </tr>
-              );
-            })}
-            {rows.length === 0 && (
-              <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-neutral-400 dark:text-neutral-500">
-                  Nenhuma distribuição registrada em {year}.
+                      )}
+                    </>
+                  ) : (
+                    <span className="text-neutral-600 dark:text-neutral-400">—</span>
+                  )}
+                </td>
+                <td data-cell="actions" className="px-4 py-3 text-right whitespace-nowrap">
+                  <Button variant="ghost" onClick={() => openEdit(d)}>
+                    Editar
+                  </Button>
+                  <Button variant="danger" onClick={() => removeOne(d)}>
+                    Excluir
+                  </Button>
                 </td>
               </tr>
-            )}
-          </tbody>
-        </table>
-      </Card>
+            );
+          })}
+          {rows.length === 0 && (
+            <tr>
+              <td colSpan={5} className="px-4 py-8 text-center text-neutral-400 dark:text-neutral-500">
+                Nenhuma distribuição registrada em {year}.
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </TableCard>
 
       <p className="text-xs text-neutral-400 dark:text-neutral-500">
         A cota restante é derivada (R$ {num(IRRF_MONTHLY_LIMIT)} − total do mês).

@@ -1,5 +1,5 @@
 import type { CoverageAlert } from "../lib/coverage";
-import { MONTHS } from "../lib/year";
+import { MONTHS } from "../lib/period";
 import { WARN, dayMonth } from "./statements";
 import { Card } from "./ui";
 

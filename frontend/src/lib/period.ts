@@ -1,0 +1,46 @@
+// The periods picked at the top of the pages. A period is a whole year ("2026")
+// or one month of it ("2026-03"), which is what the dates in it start with. Pure.
+
+const FIRST_YEAR = 2023; // first year with data
+
+export const MONTHS = [
+  "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
+  "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
+];
+
+export const isMonth = (period: string) => period.length > 4;
+
+const ymOf = (year: number, index: number) => `${year}-${String(index + 1).padStart(2, "0")}`;
+
+export const currentMonth = (today = new Date()) => ymOf(today.getFullYear(), today.getMonth());
+
+// Oldest first, up to the current year.
+export function yearOptions(today = new Date()): number[] {
+  const years: number[] = [];
+  for (let y = FIRST_YEAR; y <= today.getFullYear(); y++) years.push(y);
+  return years;
+}
+
+// "YYYY-MM", oldest first, up to the current month.
+export const monthOptions = (today = new Date()) =>
+  yearOptions(today)
+    .flatMap((y) => MONTHS.map((_, i) => ymOf(y, i)))
+    .filter((m) => m <= currentMonth(today));
+
+// The month of a period: the one picked or, in a whole year, the current month
+// (December in past years).
+export const monthOf = (period: string, today = new Date()) => {
+  if (isMonth(period)) return period;
+  return Number(period) === today.getFullYear() ? currentMonth(today) : `${period}-12`;
+};
+
+// What a page opens on, among the months with data (oldest first).
+export const latestMonth = (months: string[]) => months.at(-1) ?? "";
+export const latestYear = (months: string[]) => latestMonth(months).slice(0, 4);
+export const currentOrLatestMonth = (months: string[], today = new Date()) =>
+  months.includes(currentMonth(today)) ? currentMonth(today) : latestMonth(months);
+
+// The period picked while there is data in it, else what the page opens on.
+// Nothing picked yet is "", which a picked year never is.
+export const periodOf = (picked: string, months: string[], opening: string) =>
+  picked && months.some((m) => m.startsWith(picked)) ? picked : opening;

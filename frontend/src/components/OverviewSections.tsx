@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCollection, usePlatforms } from "../lib/useCollection";
-import { MONTHS, defaultMonth, isMonth, useYear } from "../lib/year";
+import { MONTHS } from "../lib/period";
+import { useYear } from "../lib/year";
 import type { Client, Expense, ImportRecord, ProfitDistribution, RecurringService, Remittance } from "../lib/types";
 import {
   expenseCountsInBrl,
@@ -39,8 +40,7 @@ const accountingFee = (f: number) =>
 // month, or December in a past one) when a whole year is. Shared by the page
 // header and the month cards, so both always name the same month.
 export function useSelectedMonth() {
-  const { period, year } = useYear();
-  const ym = isMonth(period) ? period : defaultMonth(year);
+  const { month: ym, year } = useYear();
   return { year, name: MONTHS[Number(ym.slice(5, 7)) - 1], ym };
 }
 
@@ -49,19 +49,19 @@ export function useSelectedMonth() {
 // instead of scrolling. `grow` makes each card take whatever height its cell
 // has left over, so when the card beside it is taller the slack ends up inside
 // the card instead of as a gap between the card and its chart.
-const CARD_H = "min-h-[168px] grow";
+const CARD_H = "lg:min-h-[168px] grow";
 // Half-height floor for the meters that are a single number with no bar
 // (Despesas, Última importação): they had nothing to fill the tall box with.
 // They still `grow`, so a taller neighbour in the same row is matched by the
 // card and never by a gap above the chart.
-const CARD_H_SM = "min-h-[84px] grow";
+const CARD_H_SM = "lg:min-h-[84px] grow";
 
 // One cell of the year strip.
 function Kpi({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
-    <div className="bg-white px-4 py-3 dark:bg-neutral-900">
+    <div className="bg-white px-3 py-3 sm:px-4 dark:bg-neutral-900">
       <p className="text-xs text-neutral-500 dark:text-neutral-400">{label}</p>
-      <p className="mt-0.5 text-xl font-semibold text-neutral-900 dark:text-neutral-100">{value}</p>
+      <p className="mt-0.5 font-semibold text-neutral-900 sm:text-xl dark:text-neutral-100">{value}</p>
       {hint && <p className="mt-0.5 text-[11px] text-neutral-400 dark:text-neutral-500">{hint}</p>}
     </div>
   );
@@ -437,7 +437,7 @@ export function UpcomingPayments() {
                 overdue ? "bg-red-50 dark:bg-red-950/30" : "bg-white dark:bg-neutral-900"
               }`}
             >
-              <p className="truncate text-sm font-medium text-neutral-900 dark:text-neutral-100">
+              <p className="text-sm lg:truncate font-medium text-neutral-900 dark:text-neutral-100">
                 {it.name}
                 {it.amount > 0 && (
                   <span className="ml-1.5 text-xs font-normal text-neutral-400 dark:text-neutral-500">
@@ -523,7 +523,7 @@ export function Receivables() {
               className="flex flex-col justify-center bg-white px-4 py-1.5 dark:bg-neutral-900"
             >
               <div className="flex items-center justify-between gap-3">
-                <p className="truncate text-sm font-medium text-neutral-900 dark:text-neutral-100">
+                <p className="text-sm lg:truncate font-medium text-neutral-900 dark:text-neutral-100">
                   {c.name}
                   <span className="ml-1.5 text-xs font-normal text-neutral-400 dark:text-neutral-500">
                     {usd(received)} de {usd(expected)}
