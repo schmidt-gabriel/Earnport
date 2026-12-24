@@ -18,7 +18,7 @@ import {
   YearSummary,
 } from "../components/OverviewSections";
 import { BarChart, brlTick, clientSeries, ColumnChart, LineChart, TOP_CLIENTS, usdTick, type Datum } from "../components/charts";
-import { categoryTotals, receivedByClient } from "../lib/yearFigures";
+import { averageRate, categoryTotals, receivedByClient } from "../lib/yearFigures";
 
 // Single landing page: the year strip on top (the only full-width block) and,
 // below it, one cell per subject, each pairing the month's card with the chart that tells
@@ -127,9 +127,7 @@ export default function Dashboard() {
       label: fmtDate(r.convert_day).slice(0, 5),
       values: [r.amount_brl / r.amount_usd],
     }));
-  const avgRate = effective.length
-    ? effective.reduce((s, d) => s + d.values[0], 0) / effective.length
-    : 0;
+  const avgRate = averageRate(year, yearImports);
 
   return (
     <div className="space-y-4">
