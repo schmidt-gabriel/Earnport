@@ -542,8 +542,9 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   The "Próximo pagamento" card weighs both DARFs, so an IRRF falling before the next
   quarter is what it shows. The choice is `nextPayment` in `lib/taxes.ts`. In the current year it
   also weighs what the previous one left to pay in January (December's IRRF and Q4), naming that
-  year; the page asks for the previous year only until its Q4 is due, always with `preview=true`.
-  A past year shows only its own, and with nothing upcoming there is no card.
+  year; the page asks for the previous year only in January, always with `preview=true`.
+  A past year shows only its own, and with nothing upcoming there is no card. Each payment stays
+  through its due date, a quarter included, though it locks that day.
 
 ## Conventions
 

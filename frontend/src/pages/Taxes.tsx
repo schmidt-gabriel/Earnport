@@ -4,7 +4,7 @@ import { localDay } from "../lib/coverage";
 import { MONTHS } from "../lib/period";
 import { useYear } from "../lib/year";
 import { useCollection } from "../lib/useCollection";
-import { irrfByMonth, nextPayment, previousYearOpen, QUARTER_MONTHS, type IrrfMonth, type TaxYear } from "../lib/taxes";
+import { irrfByMonth, nextPayment, QUARTER_MONTHS, type IrrfMonth, type TaxYear } from "../lib/taxes";
 import type { ProfitDistribution } from "../lib/types";
 import CompanyHeader from "../components/CompanyHeader";
 import { Button, Card, TableCard } from "../components/ui";
@@ -90,10 +90,11 @@ export default function Taxes() {
 
   // In January the previous year still has a quarter to pay. `preview` only reads:
   // without it the request would lock the quarters of that year already due.
+  const inJanuary = today.startsWith(`${year}-01-`);
   const previous = useQuery<TaxYear>({
     queryKey: ["tax", year - 1, "preview"],
     queryFn: () => authFetch(`/api/tax/compute?year=${year - 1}&preview=true`),
-    enabled: previousYearOpen(year, today),
+    enabled: inJanuary,
   });
 
   const lock = useMutation({
@@ -105,24 +106,27 @@ export default function Taxes() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["tax", year] }),
   });
 
-  const distributions = useCollection<ProfitDistribution>("profit_distributions", { sort: "-month" }).list.data;
+  const { data: distributions, error: distributionsError } = useCollection<ProfitDistribution>(
+    "profit_distributions",
+    { sort: "-month" },
+  ).list;
 
   // Both DARFs count: the quarterly IRPJ/CSLL and the monthly IRRF on distributed
   // profits. One-off taxes (TFE, IPTU, ...) are plain expenses, tracked in
-  // Despesas. Nothing shows until the previous year is known, since what it left
-  // to pay comes first.
+  // Despesas. Nothing shows until all it weighs has loaded, or a later payment
+  // could pass for the next one.
   const next =
-    previous.isLoading || previous.error
-      ? undefined
-      : nextPayment(year, today, [previous.data, data].filter((y) => y !== undefined), distributions);
-  const failure = error ?? previous.error;
+    data && distributions && (previous.data || !inJanuary)
+      ? nextPayment(year, today, previous.data ? [previous.data, data] : [data], distributions)
+      : undefined;
+  const failed = error || previous.error || distributionsError;
 
   return (
     <div className="space-y-6">
       <CompanyHeader annual title="Impostos" />
 
       {isLoading && <p className="text-neutral-500 dark:text-neutral-400">Calculando…</p>}
-      {failure && <p className="text-red-600">{failure.message}</p>}
+      {failed && <p className="text-red-600">Falha na requisição</p>}
 
       {next && (
         <Card className="p-5">

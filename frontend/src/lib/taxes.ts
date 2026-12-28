@@ -42,20 +42,10 @@ export function irrfByMonth(year: number, distributions: ProfitDistribution[] = 
 const isCurrentYear = (year: number, today: string) => today.startsWith(`${year}-`);
 
 /**
- * Whether the year before the selected one may still have a quarter to pay: only in
- * the current year, up to the due date of its Q4, the last weekday of January (same
- * as `dueDate` in `backend/internal/api/tax_periods.go`). `today` is "YYYY-MM-DD".
- */
-export function previousYearOpen(year: number, today: string): boolean {
-  const due = new Date(Date.UTC(year, 0, 31));
-  while (due.getUTCDay() % 6 === 0) due.setUTCDate(due.getUTCDate() - 1);
-  return isCurrentYear(year, today) && today <= due.toISOString().slice(0, 10);
-}
-
-/**
  * The nearest payment from `today` on, or undefined. In the current year it also
  * weighs what the previous one left to pay in January, naming its year; any other
- * year weighs only its own. A locked quarter counts as paid.
+ * year weighs only its own. A locked quarter counts as paid, except on its due
+ * date: it locks that day, maybe before it is paid.
  */
 export function nextPayment(
   year: number,
@@ -71,7 +61,7 @@ export function nextPayment(
         ...assessed
           .filter((a) => a.year === y)
           .flatMap((a) => a.quarters)
-          .filter((q) => q.status === "forecast")
+          .filter((q) => q.status === "forecast" || q.due_date === today)
           .map((q) => ({
             label: `Imposto T${q.quarter}${of} (${QUARTER_MONTHS[q.quarter - 1]})`,
             due: q.due_date,

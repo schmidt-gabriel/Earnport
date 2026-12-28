@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { irrfByMonth, nextPayment, previousYearOpen, type TaxYear } from "../src/lib/taxes";
+import { irrfByMonth, nextPayment, type TaxYear } from "../src/lib/taxes";
 import type { ProfitDistribution } from "../src/lib/types";
 
 // A year as the backend assesses it: a quarter locks on its due date.
@@ -39,11 +39,12 @@ test("early in January the December IRRF comes before last year's Q4", () => {
   assert.deepEqual(next("2027-01-20"), irrf); // still due on the day
 });
 
-test("after it, last year's Q4 is next until its due date", () => {
+test("after it, last year's Q4 is next through its due date", () => {
   const q4 = { label: "Imposto T4 de 2026 (out-dez)", due: "2027-01-29", amount: 7000 };
   assert.deepEqual(next("2027-01-21"), q4);
   assert.deepEqual(next("2027-01-28"), q4);
-  assert.equal(next("2027-01-29"), undefined); // locked on the day
+  assert.deepEqual(next("2027-01-29"), q4); // already locked, still due on the day
+  assert.equal(next("2027-01-30"), undefined);
 });
 
 test("a month without IRRF is not a payment", () => {
@@ -67,6 +68,14 @@ test("mid-year the nearest of both taxes shows, without the year", () => {
   assert.equal(on("2027-07-21")?.label, "Imposto T2 (abr-jun)");
 });
 
+test("a locked quarter shows on its due date only", () => {
+  const on = (today: string, taxes = assessed(2026, today)) => nextPayment(2026, today, [taxes])?.label;
+  assert.equal(on("2026-04-29"), "Imposto T1 (jan-mar)");
+  assert.equal(on("2026-04-30"), "Imposto T1 (jan-mar)");
+  assert.equal(on("2026-05-01"), "Imposto T2 (abr-jun)");
+  assert.equal(on("2026-04-29", assessed(2026, "2026-04-30")), "Imposto T2 (abr-jun)"); // locked early
+});
+
 test("a past year shows only what is its own", () => {
   assert.equal(next("2027-01-05", 2026)?.label, "IRRF · Dezembro");
   assert.equal(next("2027-02-01", 2026), undefined);
@@ -77,16 +86,6 @@ test("a payment already past is never the next one", () => {
   const reopened = assessed(2026, "2026-01-01"); // every quarter unlocked
   assert.equal(nextPayment(2026, "2027-03-01", [reopened], DECEMBER), undefined);
   assert.equal(nextPayment(2027, "2027-03-01", [], []), undefined);
-});
-
-test("the previous year is open up to the last weekday of January", () => {
-  assert.ok(previousYearOpen(2027, "2027-01-01"));
-  assert.ok(previousYearOpen(2027, "2027-01-29"));
-  assert.ok(!previousYearOpen(2027, "2027-01-30")); // the 31st is a Sunday
-  assert.ok(previousYearOpen(2028, "2028-01-31")); // a Monday
-  assert.ok(!previousYearOpen(2027, "2027-06-10"));
-  assert.ok(!previousYearOpen(2026, "2027-01-05"));
-  assert.ok(!previousYearOpen(2027, "2026-12-28"));
 });
 
 test("the IRRF is one row per month, latest first, from 2026 on", () => {
