@@ -18,6 +18,7 @@ const navMonthly = [
 const navAnnual = [
   { to: "/lucros", label: "Distribuição de Lucros", newTo: "/lucros?new=1" },
   { to: "/impostos", label: "Impostos" },
+  { to: "/comparativo", label: "Comparativo" },
 ];
 
 // Pessoa Física: a separate app sharing the same DB (collections suffixed

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { expenseCountsInBrl, irrfDueDate, notesAfterEdit, serviceStarted, suggestedIrrf, type Expense } from "../src/lib/types";
+import { expenseCountsInBrl, irrfDueDate, isTaxExpense, notesAfterEdit, serviceStarted, suggestedIrrf, type Expense } from "../src/lib/types";
 import { importedAt } from "./helpers";
 
 const expense = (date: string, more: Partial<Expense> = {}): Expense => ({ id: date, date, category: "Internet", amount: 1, ...more });
@@ -58,4 +58,11 @@ test("a personal distribution loses its note only when moved to 2026 or later", 
   assert.equal(notesAfterEdit(personal, "2026-01-01", personal.notes), "");
   assert.equal(notesAfterEdit(personal, "2025-12-31", personal.notes), personal.notes);
   assert.equal(notesAfterEdit({ ...personal, notes: "Lucro" }, "2026-01-01", "Lucro"), "Lucro");
+});
+
+test("taxes are told by their category, the old singular included", () => {
+  for (const category of ["DARF INSS", "DARF CSLL", "DARF IRPJ", "Impostos", "IMPOSTO", " imposto "])
+    assert.ok(isTaxExpense(expense("2026-01-01", { category })), category);
+  for (const category of ["Internet", "Outros", "Imposto de renda PF"])
+    assert.ok(!isTaxExpense(expense("2026-01-01", { category })), category);
 });

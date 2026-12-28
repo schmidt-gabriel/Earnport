@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCollection, usePlatforms } from "../lib/useCollection";
-import { MONTHS, yearOptions } from "../lib/period";
+import { MONTHS } from "../lib/period";
 import { useYear } from "../lib/year";
 import { yearFigures } from "../lib/yearFigures";
 import type { Client, Expense, ImportRecord, ProfitDistribution, RecurringService, Remittance } from "../lib/types";
@@ -15,7 +15,7 @@ import {
   suggestedIrrf,
 } from "../lib/types";
 import { pb, brl, usd, fmtDate, num, pct, quote } from "../lib/pb";
-import { Card, TableCard } from "./ui";
+import { Card } from "./ui";
 
 // The non-chart half of the Dashboard: one KPI strip for the year, then the
 // month cards (three meters + what is due and what is coming in). No section
@@ -219,45 +219,6 @@ export function YearSummary() {
         }
       />
     </Card>
-  );
-}
-
-// Every year side by side, the selected one in bold.
-export function YearComparison() {
-  const { year } = useYear();
-  const imports = useCollection<ImportRecord>("imports", { sort: "-convert_day" });
-  const expenses = useCollection<Expense>("expenses", { sort: "-date" });
-  const dist = useCollection<ProfitDistribution>("profit_distributions", { sort: "-month" });
-  return (
-    <TableCard title="Comparativo anual">
-      <thead className="bg-neutral-50 text-neutral-500 dark:bg-neutral-800/50 dark:text-neutral-400">
-        <tr>
-          <th className="px-4 py-3 text-left">Ano</th>
-          <th className="px-4 py-3 text-right">Faturamento</th>
-          <th className="px-4 py-3 text-right">Despesas</th>
-          <th className="px-4 py-3 text-right">Líquido</th>
-          <th className="px-4 py-3 text-right">Lucro dist.</th>
-        </tr>
-      </thead>
-      <tbody className="tabular-nums">
-        {yearOptions().map((y) => {
-          const f = yearFigures(y, imports.list.data, expenses.list.data, dist.list.data);
-          return (
-            <tr
-              key={y}
-              aria-current={y === year || undefined}
-              className="border-t border-neutral-100 aria-[current]:font-bold dark:border-neutral-800"
-            >
-              <td data-cell="main" className="px-4 py-3">{y}</td>
-              <td data-cell="value" data-label="Faturamento" className="px-4 py-3 text-right">{brl(f.invoiced)}</td>
-              <td data-label="Despesas" className="px-4 py-3 text-right">{brl(f.spent)}</td>
-              <td data-label="Líquido" className="px-4 py-3 text-right">{brl(f.net)}</td>
-              <td data-label="Lucro dist." className="px-4 py-3 text-right">{brl(f.distributed)}</td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </TableCard>
   );
 }
 

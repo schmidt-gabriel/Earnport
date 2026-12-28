@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { spreadLabels } from "../lib/labels";
+import { num } from "../lib/pb";
+import type { Client } from "../lib/types";
 import { Card } from "./ui";
 
 // Small SVG chart kit used by the Dashboard. No chart library: every chart is a
@@ -8,11 +11,41 @@ import { Card } from "./ui";
 //
 // Conventions kept across all of them: thin marks (bars capped at 24px, 2px
 // lines), hairline solid gridlines, a 2px surface gap between touching fills,
-// a legend whenever there are two or more series, a hover/focus tooltip on
+// a legend whenever there are two or more series (unless each line is named at
+// its end), a hover/focus tooltip on
 // every mark and a table view twin, so no value is reachable only by hovering.
 
 export type Series = { key: string; label: string; color: string };
 export type Datum = { label: string; values: number[] };
+// One of several lines. Muted ones are the context of the one that matters.
+export type Line = Series & { muted?: boolean };
+// A line may end before the axis does: null from there on.
+export type LineDatum = { label: string; values: (number | null)[] };
+
+// Compact axis ticks; the exact values live in the tooltips and the table view.
+export const brlTick = (v: number) =>
+  v >= 1_000_000
+    ? `R$ ${num(v / 1_000_000, 1)}M`
+    : v >= 1000
+      ? `R$ ${num(Math.round(v / 1000))}k`
+      : `R$ ${num(Math.round(v))}`;
+export const usdTick = (v: number) =>
+  v >= 1000 ? `$${num(Math.round(v / 1000))}k` : `$${num(Math.round(v))}`;
+
+// Series of the remittances per client (receivedByClient). Only the biggest
+// clients get their own hue; the tail is a neutral "Outros" (never a generated 4th).
+export const TOP_CLIENTS = 3;
+export const clientSeries = (
+  { top, hasOthers }: { top: string[]; hasOthers: boolean },
+  clients: Client[] = [],
+): Series[] => [
+  ...top.map((id, i) => ({
+    key: id,
+    label: clients.find((c) => c.id === id)?.name ?? "Sem cliente",
+    color: `var(--viz-s${i + 1})`,
+  })),
+  ...(hasOthers ? [{ key: "others", label: "Outros", color: "var(--viz-neutral)" }] : []),
+];
 
 // viewBox width; the svg itself is width:100%. A phone gets half of it, so the
 // text keeps a readable size.
@@ -114,6 +147,9 @@ function Empty() {
   );
 }
 
+// A short text beside each value, and the header of its column in the table.
+type Note = { label: string; values: string[] };
+
 // Header + legend + the table view every chart ships with (the tooltip
 // enhances, it never gates a value).
 function ChartFrame({
@@ -125,16 +161,24 @@ function ChartFrame({
   height,
   grow = false,
   className = "",
+  legend = series.length > 1,
+  rowLabel = "Período",
+  note,
+  controls,
   children,
 }: {
   title: string;
   subtitle?: string;
   series: Series[];
-  data: Datum[];
+  data: LineDatum[];
   format: (v: number) => string;
   height: number;
   grow?: boolean;
   className?: string;
+  legend?: boolean;
+  rowLabel?: string; // header of the first column of the table
+  note?: Note;
+  controls?: ReactNode; // on the legend's row, in its place
   children: ReactNode;
 }) {
   const [table, setTable] = useState(false);
@@ -157,9 +201,10 @@ function ChartFrame({
         </button>
       </div>
 
-      {/* Same here: the row is always there, filled only for 2+ series. */}
+      {/* Same here: the row is always there, filled only for 2+ series or controls. */}
       <div className="mt-2 flex min-h-4 flex-wrap gap-x-4 gap-y-1">
-        {series.length > 1 &&
+        {controls}
+        {legend &&
           series.map((s) => (
             <span
               key={s.key}
@@ -185,26 +230,30 @@ function ChartFrame({
             <table className="w-full text-sm">
               <thead className="text-left text-xs text-neutral-400 dark:text-neutral-500">
                 <tr>
-                  <th className="py-1 font-medium">Período</th>
+                  <th className="py-1 font-medium">{rowLabel}</th>
                   {series.map((s) => (
-                    <th key={s.key} className="py-1 text-right font-medium">
+                    <th key={s.key} className="whitespace-nowrap py-1 pl-3 text-right font-medium">
                       {s.label}
                     </th>
                   ))}
+                  {note && <th className="whitespace-nowrap py-1 pl-3 text-right font-medium">{note.label}</th>}
                 </tr>
               </thead>
               <tbody className="tabular-nums">
-                {data.map((d) => (
+                {data.map((d, row) => (
                   <tr key={d.label} className="border-t border-neutral-100 dark:border-neutral-800">
                     <td className="py-1 text-neutral-600 dark:text-neutral-300">{d.label}</td>
                     {d.values.map((v, i) => (
                       <td
                         key={series[i]?.key ?? i}
-                        className="py-1 text-right text-neutral-900 dark:text-neutral-100"
+                        className="whitespace-nowrap py-1 pl-3 text-right text-neutral-900 dark:text-neutral-100"
                       >
-                        {format(v)}
+                        {v === null ? "" : format(v)}
                       </td>
                     ))}
+                    {note && (
+                      <td className="whitespace-nowrap py-1 pl-3 text-right text-neutral-600 dark:text-neutral-300">{note.values[row]}</td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -265,7 +314,8 @@ export function ColumnChart({
   const plotH = height - padTop - PAD.bottom;
 
   const totals = data.map((d) =>
-    stacked ? d.values.reduce((s, v) => s + v, 0) : Math.max(...d.values, 0),
+    // A negative part has no height, so it must not lower the stack either.
+    stacked ? d.values.reduce((s, v) => s + Math.max(v, 0), 0) : Math.max(...d.values, 0),
   );
   const peak = Math.max(...totals, threshold?.value ?? 0, 0);
   const ticks = directLabels ? [] : niceTicks(peak);
@@ -349,8 +399,8 @@ export function ColumnChart({
                     if (stacked) {
                       const h = Math.max(0, (v / top) * plotH - GAP);
                       const yy = y(acc + v) + GAP;
-                      acc += v;
-                      const topMost = series.slice(si + 1).every((_, k) => !d.values[si + 1 + k]);
+                      acc += Math.max(v, 0);
+                      const topMost = series.slice(si + 1).every((_, k) => !(d.values[si + 1 + k] > 0));
                       return v > 0 ? (
                         <path
                           key={s.key}
@@ -443,7 +493,9 @@ export function ColumnChart({
 }
 
 // Horizontal bars for nominal categories: one hue for every bar (length is
-// already the magnitude), value direct-labelled at the tip.
+// already the magnitude), value direct-labelled at the tip. `note` adds a short
+// text after it, and the values beyond the first show only in the table, under
+// the names in `columns`.
 export function BarChart({
   title,
   subtitle,
@@ -453,6 +505,10 @@ export function BarChart({
   height = 210,
   grow = false,
   className,
+  columns = ["Valor"],
+  note,
+  controls,
+  halfWidth: half = false,
 }: {
   title: string;
   subtitle?: string;
@@ -462,14 +518,23 @@ export function BarChart({
   height?: number;
   grow?: boolean;
   className?: string;
+  columns?: string[];
+  note?: Note;
+  controls?: ReactNode;
+  halfWidth?: boolean;
 }) {
   const W = useWidth();
-  const series: Series[] = [{ key: "v", label: "Valor", color }];
+  const narrow = W === NARROW;
+  const halfWidth = half && !narrow;
+  const text = halfWidth ? 17 : 12;
+  const series: Series[] = columns.map((label) => ({ key: label, label, color }));
   // Rows share the same box as every other chart, so a short list spreads out
   // instead of making its card shorter than the one beside it.
   const rowH = Math.min(34, (height - 16) / Math.max(data.length, 1));
-  const labelW = 150;
-  const valueW = 96;
+  const labelW = halfWidth ? 210 : note && narrow ? 118 : 150;
+  const labelMax = note && narrow ? 17 : 22;
+  const noteW = note ? (halfWidth ? 78 : 52) : 0;
+  const valueW = (halfWidth ? 138 : 96) + noteW;
   const plotW = W - labelW - valueW;
   const peak = Math.max(...data.map((d) => d.values[0] ?? 0), 0) || 1;
 
@@ -483,6 +548,10 @@ export function BarChart({
       height={height}
       grow={grow}
       className={className}
+      legend={false}
+      rowLabel="Categoria"
+      note={note}
+      controls={controls}
     >
       {!data.length ? (
         <Empty />
@@ -494,22 +563,30 @@ export function BarChart({
             const y = 8 + i * rowH + (rowH - 22) / 2;
             return (
               <g key={d.label}>
-                <text x={0} y={y + 15} className="fill-[var(--viz-ink)] text-[12px]">
-                  {d.label.length > 22 ? `${d.label.slice(0, 21)}…` : d.label}
+                <text x={0} y={y + 15} className="fill-[var(--viz-ink)]" fontSize={text}>
+                  {d.label.length > labelMax ? `${d.label.slice(0, labelMax - 1)}…` : d.label}
                 </text>
                 {/* Horizontal bar: rounded at the value end, square at the axis. */}
-                <path
-                  d={`M${labelW},${y + 4} L${labelW + Math.max(w - 4, 0)},${y + 4} Q${labelW + Math.max(w, 4)},${y + 4} ${labelW + Math.max(w, 4)},${y + 8} L${labelW + Math.max(w, 4)},${y + 14} Q${labelW + Math.max(w, 4)},${y + 18} ${labelW + Math.max(w - 4, 0)},${y + 18} L${labelW},${y + 18} Z`}
-                  fill={color}
-                />
+                {v > 0 && (
+                  <path
+                    d={`M${labelW},${y + 4} L${labelW + Math.max(w - 4, 0)},${y + 4} Q${labelW + Math.max(w, 4)},${y + 4} ${labelW + Math.max(w, 4)},${y + 8} L${labelW + Math.max(w, 4)},${y + 14} Q${labelW + Math.max(w, 4)},${y + 18} ${labelW + Math.max(w - 4, 0)},${y + 18} L${labelW},${y + 18} Z`}
+                    fill={color}
+                  />
+                )}
                 <text
-                  x={W}
+                  x={W - noteW}
                   y={y + 15}
                   textAnchor="end"
-                  className="fill-[var(--viz-ink)] text-[12px] tabular-nums"
+                  className="fill-[var(--viz-ink)] tabular-nums"
+                  fontSize={text}
                 >
                   {format(v)}
                 </text>
+                {note && (
+                  <text x={W} y={y + 15} textAnchor="end" className="fill-[var(--viz-muted)] tabular-nums" fontSize={text - 1}>
+                    {note.values[i]}
+                  </text>
+                )}
               </g>
             );
           })}
@@ -519,14 +596,17 @@ export function BarChart({
   );
 }
 
-// Single-series trend: 2px line over a 10% wash, crosshair snapping to the
-// nearest point (readers aim at a date, never at the line itself).
+// Trend: 2px line over a 10% wash, crosshair snapping to the nearest point
+// (readers aim at a date, never at the line itself). Given `lines` instead of a
+// color and a label, one line per entry, each named at its end, from zero and
+// with no wash.
 export function LineChart({
   title,
   subtitle,
   data,
-  color,
-  label,
+  color = "",
+  label = "",
+  lines,
   format,
   tick,
   height: fullHeight = 210,
@@ -537,9 +617,10 @@ export function LineChart({
 }: {
   title: string;
   subtitle?: string;
-  data: Datum[];
-  color: string;
-  label: string;
+  data: LineDatum[];
+  color?: string;
+  label?: string;
+  lines?: Line[];
   format: (v: number) => string;
   tick: (v: number) => string;
   height?: number;
@@ -555,13 +636,13 @@ export function LineChart({
   const narrow = W === NARROW;
   const halfWidth = half && !narrow;
   const height = narrow ? Math.min(fullHeight, NARROW_MAX_H) : fullHeight;
-  const pad = halfWidth ? PAD_HALF : PAD;
+  const pad = lines ? { ...PAD, right: 46 } : halfWidth ? PAD_HALF : PAD;
   const axis = halfWidth ? axisTextHalf : axisText;
   const [hover, setHover] = useState<number | null>(null);
-  const series: Series[] = [{ key: "v", label, color }];
+  const series: Line[] = lines ?? [{ key: "v", label, color }];
   const plotW = W - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
-  const values = data.map((d) => d.values[0] ?? 0);
+  const values = data.flatMap((d) => d.values.map((v) => v ?? 0));
   const max = Math.max(...values, reference?.value ?? 0);
   const min = Math.min(...values, reference?.value ?? max, max);
   // A rate never starts at zero: frame the actual range with a little air.
@@ -569,14 +650,33 @@ export function LineChart({
   const spread = max - min;
   const below = min - (spread ? spread * 0.25 : Math.abs(min) * 0.02);
   // No negative axis for values that never go below zero.
-  const lo = min >= 0 ? Math.max(0, below) : below;
-  const hi = max + (spread ? spread * 0.15 : Math.abs(max) * 0.02 || 1);
+  const round = lines ? niceTicks(max) : null;
+  const lo = round ? 0 : min >= 0 ? Math.max(0, below) : below;
+  const hi = round ? round[round.length - 1] : max + (spread ? spread * 0.15 : Math.abs(max) * 0.02 || 1);
   const x = (i: number) => pad.left + (data.length === 1 ? plotW / 2 : (i / (data.length - 1)) * plotW);
   const y = (v: number) => pad.top + plotH - ((v - lo) / (hi - lo || 1)) * plotH;
 
-  const line = data.map((d, i) => `${i ? "L" : "M"}${x(i)},${y(d.values[0])}`).join(" ");
-  const area = `${line} L${x(data.length - 1)},${pad.top + plotH} L${x(0)},${pad.top + plotH} Z`;
-  const ticks = [lo, (lo + hi) / 2, hi];
+  const marks = series.map((s, si) => {
+    const points = data.flatMap((d, i) => {
+      const v = d.values[si] ?? null;
+      return v === null ? [] : [{ i, v }];
+    });
+    return { ...s, points, path: points.map((p, k) => `${k ? "L" : "M"}${x(p.i)},${y(p.v)}`).join(" ") };
+  });
+  // The one that matters is drawn last, over the muted ones.
+  const drawn = [...marks.filter((m) => m.muted), ...marks.filter((m) => !m.muted)].filter((m) => m.points.length);
+  const area = `${marks[0]?.path} L${x(data.length - 1)},${pad.top + plotH} L${x(0)},${pad.top + plotH} Z`;
+  const ticks = round ?? [lo, (lo + hi) / 2, hi];
+  // The lines that reach the end are named in the margin, where the names never
+  // touch; one that stops before is named over its last point.
+  const ends = drawn.map((m) => ({ ...m, last: m.points[m.points.length - 1] }));
+  const inMargin = ends.filter((m) => m.last.i === data.length - 1);
+  const marginY = spreadLabels(inMargin.map((m) => y(m.last.v)), 13, pad.top, pad.top + plotH - 4);
+  // The values under the pointer, of the lines that reach it.
+  const hovered = hover === null ? [] : marks.flatMap((m) => {
+    const p = m.points.find((q) => q.i === hover);
+    return p ? [{ ...m, v: p.v }] : [];
+  });
   // Thin the x labels so they never collide.
   const every = Math.ceil(data.length / (narrow ? 5 : 8));
 
@@ -590,6 +690,7 @@ export function LineChart({
       height={height}
       grow={grow}
       className={className}
+      legend={false}
     >
       {!data.length ? (
         <Empty />
@@ -612,8 +713,18 @@ export function LineChart({
               </g>
             ))}
 
-            <path d={area} fill={color} opacity="0.1" />
-            <path d={line} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+            {!lines && <path d={area} fill={color} opacity="0.1" />}
+            {drawn.map((m) => (
+              <path
+                key={m.key}
+                d={m.path}
+                fill="none"
+                stroke={m.color}
+                strokeWidth={m.muted ? 1.5 : 2}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              />
+            ))}
 
             {reference && (
               <line
@@ -628,22 +739,45 @@ export function LineChart({
 
             {/* The latest rate is the one that matters, so it is the only
                 point labelled directly. */}
-            <circle
-              cx={x(data.length - 1)}
-              cy={y(values[values.length - 1])}
-              r="4"
-              fill={color}
-              stroke="var(--viz-surface)"
-              strokeWidth="2"
-            />
-            <text
-              x={W - pad.right}
-              y={y(values[values.length - 1]) - 10}
-              textAnchor="end"
-              className="fill-[var(--viz-ink)] font-semibold" fontSize={halfWidth ? 17 : 12}
-            >
-              {format(values[values.length - 1])}
-            </text>
+            {ends.filter((m) => !m.muted).map((m) => (
+              <circle
+                key={m.key}
+                cx={x(m.last.i)}
+                cy={y(m.last.v)}
+                r="4"
+                fill={m.color}
+                stroke="var(--viz-surface)"
+                strokeWidth="2"
+              />
+            ))}
+            {!lines && (
+              <text
+                x={W - pad.right}
+                y={y(values[values.length - 1]) - 10}
+                textAnchor="end"
+                className="fill-[var(--viz-ink)] font-semibold" fontSize={halfWidth ? 17 : 12}
+              >
+                {format(values[values.length - 1])}
+              </text>
+            )}
+            {lines && ends.map((m) => {
+              const margin = inMargin.indexOf(m);
+              return (
+                <text
+                  key={m.key}
+                  x={margin < 0 ? x(m.last.i) : W - pad.right + 8}
+                  y={margin < 0 ? y(m.last.v) - 9 : marginY[margin] + 4}
+                  textAnchor={margin < 0 ? "middle" : "start"}
+                  // Outlined in the surface, so a line behind it does not cross it out.
+                  stroke="var(--viz-surface)"
+                  strokeWidth="3"
+                  paintOrder="stroke"
+                  className={`text-[12px] ${m.muted ? "fill-[var(--viz-muted)]" : "fill-[var(--viz-ink)] font-semibold"}`}
+                >
+                  {m.label}
+                </text>
+              );
+            })}
 
             {hover !== null && (
               <g>
@@ -655,14 +789,17 @@ export function LineChart({
                   stroke="var(--viz-axis)"
                   strokeWidth="1"
                 />
-                <circle
-                  cx={x(hover)}
-                  cy={y(data[hover].values[0])}
-                  r="5"
-                  fill={color}
-                  stroke="var(--viz-surface)"
-                  strokeWidth="2"
-                />
+                {hovered.map((m) => (
+                  <circle
+                    key={m.key}
+                    cx={x(hover)}
+                    cy={y(m.v)}
+                    r={m.muted ? 4 : 5}
+                    fill={m.color}
+                    stroke="var(--viz-surface)"
+                    strokeWidth="2"
+                  />
+                ))}
               </g>
             )}
 
@@ -705,13 +842,13 @@ export function LineChart({
           </svg>
           <Tooltip
             tip={
-              hover === null
+              hover === null || !hovered.length // no line reaches this month
                 ? null
                 : {
                     x: x(hover),
-                    y: y(data[hover].values[0]),
+                    y: Math.min(...hovered.map((m) => y(m.v))),
                     title: data[hover].label,
-                    rows: [{ label, color, value: format(data[hover].values[0]) }],
+                    rows: hovered.map((m) => ({ label: m.label, color: m.color, value: format(m.v) })),
                   }
             }
             height={height}

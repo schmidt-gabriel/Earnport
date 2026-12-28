@@ -31,9 +31,10 @@ export interface SpendingGroup {
 export const monthLabel = (month: string) =>
   `${MONTHS[Number(month.slice(5, 7)) - 1].slice(0, 3)}/${month.slice(2, 4)}`;
 
-// Row of options in a pill, sized by the width of the page header (PeriodHeader).
+// Row of options in a pill: the lists of the page header (PeriodHeader), whose
+// width sizes them, and the years of a card that filters only itself.
 // One too long for its place scrolls sideways, with the selected option kept in sight.
-function Segmented({
+export function Segmented({
   label,
   options,
   value,

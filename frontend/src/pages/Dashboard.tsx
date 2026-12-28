@@ -1,5 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import { useCollection } from "../lib/useCollection";
+import { MONTH_SHORT } from "../lib/period";
 import { useYear } from "../lib/year";
 import CompanyHeader from "../components/CompanyHeader";
 import type { Client, Expense, ImportRecord, ProfitDistribution, Remittance } from "../lib/types";
@@ -13,36 +15,22 @@ import {
   Receivables,
   UpcomingPayments,
   useSelectedMonth,
-  YearComparison,
   YearSummary,
 } from "../components/OverviewSections";
-import { BarChart, ColumnChart, LineChart, type Datum } from "../components/charts";
+import { BarChart, brlTick, clientSeries, ColumnChart, LineChart, TOP_CLIENTS, usdTick, type Datum } from "../components/charts";
+import { averageRate, categoryTotals, receivedByClient } from "../lib/yearFigures";
 
-// Single landing page: the year strip on top and the comparison of the years at
-// the bottom (the only full-width blocks), and between them
-// one cell per subject, each pairing the month's card with the chart that tells
+// Single landing page: the year strip on top (the only full-width block) and,
+// below it, one cell per subject, each pairing the month's card with the chart that tells
 // the same story (what is due with the quarterly DARF, invoices with monthly
 // revenue, ...). Cells are ordered by urgency, and every card and every chart
 // has the same size so the grid lines up. No section headers: the subtitle
 // names the period and each card repeats it.
 
-const MONTH_SHORT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const INVOICE_LIMIT = 50000; // where the accounting fee tier jumps (same as the month card)
-const TOP_CLIENTS = 3; // beyond this the tail folds into "Outros"
-const TOP_CATEGORIES = 8;
 
 const yearOf = (d?: string) => (d ? Number(d.slice(0, 4)) : 0);
 const monthIdx = (d: string) => Number(d.slice(5, 7)) - 1;
-
-// Compact axis ticks; the exact values live in the tooltips and the table view.
-const brlTick = (v: number) =>
-  v >= 1_000_000
-    ? `R$ ${num(v / 1_000_000, 1)}M`
-    : v >= 1000
-      ? `R$ ${num(Math.round(v / 1000))}k`
-      : `R$ ${num(Math.round(v))}`;
-const usdTick = (v: number) =>
-  v >= 1000 ? `$${num(Math.round(v / 1000))}k` : `$${num(Math.round(v))}`;
 
 type Quarter = { quarter: number; irpj: number; irpj_adicional: number; csll: number; total: number };
 
@@ -115,54 +103,15 @@ export default function Dashboard() {
   }));
   const lucros: Datum[] = months.map((m, i) => ({ label: m, values: [distByMonth[i]] }));
 
-  // Received per client, stacked by month. Only the biggest clients get their
-  // own hue; the tail folds into a neutral "Outros" (never a generated 4th).
-  const clientName = (id: string) =>
-    clients.list.data?.find((c) => c.id === id)?.name ?? "Sem cliente";
-  const totalByClient = new Map<string, number>();
-  yearRemittances.forEach((r) =>
-    totalByClient.set(r.client, (totalByClient.get(r.client) ?? 0) + r.amount_usd),
+  // Received per client, stacked by month.
+  const byClient = receivedByClient(
+    yearRemittances,
+    months.map((_, i) => `${year}-${String(i + 1).padStart(2, "0")}`),
+    TOP_CLIENTS,
   );
-  const topClients = [...totalByClient.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, TOP_CLIENTS)
-    .map(([id]) => id);
-  const hasOthers = totalByClient.size > topClients.length;
-  const clientSeries = [
-    ...topClients.map((id, i) => ({
-      key: id,
-      label: clientName(id),
-      color: `var(--viz-s${i + 1})`,
-    })),
-    ...(hasOthers ? [{ key: "others", label: "Outros", color: "var(--viz-neutral)" }] : []),
-  ];
-  const received: Datum[] = months.map((m, i) => ({
-    label: m,
-    values: [
-      ...topClients.map((id) =>
-        yearRemittances
-          .filter((r) => r.client === id && monthIdx(r.pay_day) === i)
-          .reduce((s, r) => s + r.amount_usd, 0),
-      ),
-      ...(hasOthers
-        ? [
-            yearRemittances
-              .filter((r) => !topClients.includes(r.client) && monthIdx(r.pay_day) === i)
-              .reduce((s, r) => s + r.amount_usd, 0),
-          ]
-        : []),
-    ],
-  }));
+  const received: Datum[] = months.map((m, i) => ({ label: m, values: byClient.values[i] }));
 
-  // Expenses by category, biggest first, tail folded into "Outros".
-  const byCategory = new Map<string, number>();
-  yearExpenses.forEach((e) => byCategory.set(e.category, (byCategory.get(e.category) ?? 0) + e.amount));
-  const sortedCategories = [...byCategory.entries()].sort((a, b) => b[1] - a[1]);
-  const tail = sortedCategories.slice(TOP_CATEGORIES).reduce((s, [, v]) => s + v, 0);
-  const categories: Datum[] = [
-    ...sortedCategories.slice(0, TOP_CATEGORIES).map(([label, v]) => ({ label, values: [v] })),
-    ...(tail > 0 ? [{ label: "Outros", values: [tail] }] : []),
-  ];
+  const categories: Datum[] = categoryTotals(yearExpenses).map((c) => ({ label: c.category, values: [c.amount] }));
 
   // Quarterly assessment: IRPJ (with the surtax) and CSLL stacked into the DARF.
   const quarters: Datum[] = (tax.data?.quarters ?? []).map((q) => ({
@@ -178,9 +127,7 @@ export default function Dashboard() {
       label: fmtDate(r.convert_day).slice(0, 5),
       values: [r.amount_brl / r.amount_usd],
     }));
-  const avgRate = effective.length
-    ? effective.reduce((s, d) => s + d.values[0], 0) / effective.length
-    : 0;
+  const avgRate = averageRate(year, yearImports);
 
   return (
     <div className="space-y-4">
@@ -217,7 +164,7 @@ export default function Dashboard() {
             title="Recebido por cliente (USD)"
             subtitle="Remessas por mês de pagamento"
             data={received}
-            series={clientSeries}
+            series={clientSeries(byClient, clients.list.data)}
             format={usd}
             tick={usdTick}
             stacked
@@ -299,7 +246,12 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <YearComparison />
+      <Link
+        to="/comparativo"
+        className="inline-block py-2 text-sm text-neutral-500 underline underline-offset-4 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200"
+      >
+        Comparar os anos
+      </Link>
     </div>
   );
 }

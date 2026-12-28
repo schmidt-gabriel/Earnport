@@ -6,6 +6,7 @@ import { YearProvider } from "./lib/year";
 import Layout from "./components/Layout";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
+import YearComparison from "./pages/YearComparison";
 import Taxes from "./pages/Taxes";
 import Remittances from "./pages/Remittances";
 import Imports from "./pages/Imports";
@@ -48,6 +49,7 @@ export default function App() {
           <Route path="conta" element={<CompanyAccount />} />
           <Route path="lucros" element={<ProfitDistributions />} />
           <Route path="impostos" element={<Taxes />} />
+          <Route path="comparativo" element={<YearComparison />} />
           <Route path="config/:section?" element={<Config />} />
 
           {/* Pessoa Física: geral, conta investimento, renda fixa, FIIs, conta, cartão e previsão. */}
