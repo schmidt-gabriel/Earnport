@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { PRO_LABORE, companyParty, type CompanyTransaction } from "../lib/companyAccount";
 import { fmtDate, brl, fromDateInput, quote } from "../lib/pb";
-import { EXPENSE_CATEGORIES, type Expense, type PlatformRecord, type RecurringService } from "../lib/types";
+import { expenseCategories, type Expense, type PlatformRecord, type RecurringService } from "../lib/types";
 import { useCollection } from "../lib/useCollection";
 import { Button, Field, Input, Modal, MoneyInput, Select } from "./ui";
 
@@ -117,11 +117,9 @@ export default function NewCompanyRecord({
                     onChange={(e) => setCategory(e.target.value)}
                   />
                   <datalist id="record-categories">
-                    {unique([
-                      ...EXPENSE_CATEGORIES,
-                      ...recurring.map((s) => s.category),
-                      ...past.map((x) => x.category),
-                    ]).map((c) => <option key={c} value={c} />)}
+                    {unique(
+                      expenseCategories([...recurring.map((s) => s.category), ...past.map((x) => x.category)]),
+                    ).map((c) => <option key={c} value={c} />)}
                   </datalist>
                 </Field>
               </>
