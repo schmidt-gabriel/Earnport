@@ -47,10 +47,22 @@ test("the IRRF takes the whole month above the limit, from 2026 on", () => {
   assert.equal(suggestedIrrf(60_000, 2025), 0);
 });
 
-test("its DARF is due on the last weekday of the next month", () => {
-  assert.equal(irrfDueDate("2026-01"), "2026-02-27");
-  assert.equal(irrfDueDate("2026-12"), "2027-01-29");
-  assert.equal(irrfDueDate("2026-05"), "2026-06-30");
+test("its DARF is due by the 20th of the next month, or the business day before", () => {
+  const cases = {
+    "2026-01": "2026-02-20",
+    "2026-03": "2026-04-20",
+    "2026-05": "2026-06-19", // Saturday
+    "2026-08": "2026-09-18", // Sunday
+    "2026-10": "2026-11-19", // Nov 20th
+    "2026-11": "2026-12-18", // Sunday
+    "2026-12": "2027-01-20", // the next year
+    "2028-10": "2028-11-17", // Nov 20th on a Monday
+    "2030-03": "2030-04-18", // Saturday after Good Friday
+    "2030-05": "2030-06-19", // Corpus Christi
+    "2034-01": "2034-02-17", // Carnival Monday
+    "2080-01": "2080-02-16", // Carnival Tuesday
+  };
+  for (const [month, due] of Object.entries(cases)) assert.equal(irrfDueDate(month), due, month);
 });
 
 test("a personal distribution loses its note only when moved to 2026 or later", () => {

@@ -133,22 +133,38 @@ export const notesAfterEdit = (before: Pick<ProfitDistribution, "month" | "notes
 export const suggestedIrrf = (monthTotal: number, year: number) =>
   year >= IRRF_START_YEAR && monthTotal > IRRF_MONTHLY_LIMIT ? monthTotal * IRRF_RATE : 0;
 
+// Easter Sunday, in days counted on from the start of March (35 is April 4th).
+// Carter's method, good from 1900 to 2099.
+function easterInMarch(year: number): number {
+  let moon = ((204 - 11 * (year % 19)) % 30) + 21;
+  if (moon > 48) moon -= 1;
+  return moon + 7 - ((year + Math.floor(year / 4) + moon + 1) % 7);
+}
+
+// Days from Easter to Carnival Monday and Tuesday, Good Friday and Corpus Christi.
+const EASTER_HOLIDAYS = [-48, -47, -2, 60];
+
 /**
- * Vencimento do DARF de IRRF (cód. 1841): o último dia útil do mês seguinte ao
- * da distribuição. Pula só fim de semana, feriado não entra, que é o mesmo
- * critério do vencimento trimestral em `backend/internal/api/tax_periods.go`:
- * ensinar feriados a um pede ensinar ao outro.
+ * Due date of the IRRF DARF (code 1841): the last business day up to the 20th of
+ * the month after the distribution (Lei 11.196/2005, art. 70, I). A 20th without
+ * banks moves it earlier, never later. The only holidays it can meet are Nov 20th
+ * and those that follow Easter: walking back from the 20th reaches no other.
  *
- * `ym` é "YYYY-MM"; devolve "YYYY-MM-DD".
+ * Not the rule of the quarterly DARF, the last business day of the month
+ * (`dueDate` in `backend/internal/api/tax_periods.go`).
+ *
+ * `ym` is "YYYY-MM"; returns "YYYY-MM-DD".
  */
 export function irrfDueDate(ym: string): string {
-  const year = Number(ym.slice(0, 4));
-  const month = Number(ym.slice(5, 7)); // 1..12
-  // Dia 0 de um mês é o último dia do mês anterior.
-  const due = new Date(year, month + 1, 0);
-  while (due.getDay() === 0 || due.getDay() === 6) due.setDate(due.getDate() - 1);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${due.getFullYear()}-${pad(due.getMonth() + 1)}-${pad(due.getDate())}`;
+  // Months count from 0 here, so the number in `ym` is already the next month.
+  const due = new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 20));
+  const year = due.getUTCFullYear();
+  const holidays = [
+    Date.UTC(year, 10, 20),
+    ...EASTER_HOLIDAYS.map((days) => Date.UTC(year, 2, easterInMarch(year) + days)),
+  ];
+  while (due.getUTCDay() % 6 === 0 || holidays.includes(due.getTime())) due.setUTCDate(due.getUTCDate() - 1);
+  return due.toISOString().slice(0, 10);
 }
 
 // Snapshot of a quarter's IRPJ/CSLL assessment, written by the backend when it locks.
