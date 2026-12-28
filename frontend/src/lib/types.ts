@@ -187,17 +187,20 @@ export interface RecurringService extends BaseRecord {
   payment_type?: "auto" | "manual";
 }
 
+// The category new taxes go under.
+export const TAX_CATEGORY = "Imposto";
+
 const EXPENSE_CATEGORIES = [
   "HealthInsurance",
   "Internet",
   "Contabilizei",
   "GoWork",
-  "Imposto",
+  TAX_CATEGORY,
   "Outros",
 ];
 
 // Categories that are taxes. Free text, so the case does not count;
-// new ones go under "Imposto" and the other names are what older records carry.
+// new ones go under TAX_CATEGORY and the other names are what older records carry.
 const TAX_CATEGORIES = ["DARF INSS", "DARF CSLL", "DARF IRPJ", "IMPOSTOS", "IMPOSTO"];
 const isTaxCategory = (category: string) => TAX_CATEGORIES.includes(category.trim().toUpperCase());
 export const isTaxExpense = (e: Expense) => isTaxCategory(e.category);

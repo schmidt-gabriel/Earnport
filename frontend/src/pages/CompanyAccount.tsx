@@ -29,6 +29,8 @@ import {
   personalMonths,
   personalUncovered,
   relationsOf,
+  standingLink,
+  taxExpense,
   type CompanyMatch,
   type CompanyRecord,
   type CompanyRule,
@@ -368,17 +370,18 @@ function LinkModal({
   const t = match.transaction;
   // Covered by a personal distribution, its mark is still what it goes by.
   const unrelated = !match.record || !!match.record.personal;
-  const [link, setLink] = useState(t.link || (unrelated && byName) || "");
-  const [wholeName, setWholeName] = useState(!t.link);
+  const own = standingLink(t, records);
+  const [link, setLink] = useState(own || (unrelated && byName) || "");
+  const [wholeName, setWholeName] = useState(!own);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const offered = records
-    .filter((r) => r.key === t.link || (r.amounts[0] > 0 === t.amount > 0 && daysApart(r.date, t.date) <= LINK_DAYS))
+    .filter((r) => r.key === own || (r.amounts[0] > 0 === t.amount > 0 && daysApart(r.date, t.date) <= LINK_DAYS))
     .sort((a, b) => daysApart(a.date, t.date) - daysApart(b.date, t.date));
 
   const chosen = records.find((r) => r.key === link);
   // Back to automatic from a choice of its own: what it will find is not known yet.
-  const correction = isMark(link) || (!link && t.link) ? null : correctionFor(match, transactions, chosen);
+  const correction = isMark(link) || (!link && own) ? null : correctionFor(match, transactions, chosen);
 
   async function save(correct: boolean) {
     setSaving(true);
@@ -410,7 +413,7 @@ function LinkModal({
         </div>
         <Field label="Registro">
           <Select value={link} onChange={(e) => setLink(e.target.value)}>
-            <option value="">Automático{!t.link && match.record && !unrelated ? `: ${match.record.label}` : ""}</option>
+            <option value="">Automático{!own && match.record && !unrelated ? `: ${match.record.label}` : ""}</option>
             <option value="none">{MARK_LABEL.none}</option>
             {t.amount < 0 && <option value="personal">{MARK_LABEL.personal}</option>}
             {(Object.keys(KIND_LABEL) as RecordKind[]).map((kind) => {
@@ -433,7 +436,7 @@ function LinkModal({
             Todos com este nome
           </label>
         )}
-        {link === "" && byName && !t.link && (
+        {link === "" && byName && !own && (
           <p className={`text-sm ${WARN}`}>Volta a conferir todos deste nome.</p>
         )}
         {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
@@ -484,8 +487,8 @@ function LinkModal({
   );
 }
 
-// The company's bank statement against Notas Fiscais, Despesas, Distribuição de
-// Lucros and Impostos. It only changes those records when asked to correct an amount,
+// The company's bank statement against Notas Fiscais, Despesas and Distribuição de
+// Lucros. It only changes those records when asked to correct an amount,
 // and adds what is missing: an expense, an invoice or a month's personal distribution.
 export default function CompanyAccount() {
   const queryClient = useQueryClient();
@@ -518,7 +521,6 @@ export default function CompanyAccount() {
     imports.list.data ?? [],
     paidExpenses(expenses.list.data ?? []),
     profits.list.data ?? [],
-    taxes.list.data ?? [],
     platforms.name,
   );
   const matched = matchCompany(
@@ -567,7 +569,9 @@ export default function CompanyAccount() {
     const named = isMark(link) && wholeName;
     if (named && !rule) await rules.create.mutateAsync({ party: companyKey(t), mark: link });
     if (named && rule && rule.mark !== link) await rules.update.mutateAsync({ id: rule.id, data: { mark: link } });
-    if (rule && !named && !t.link && (link === "" || link === rule.mark)) await rules.remove.mutateAsync(rule.id);
+    if (rule && !named && !standingLink(t, records) && (link === "" || link === rule.mark)) {
+      await rules.remove.mutateAsync(rule.id);
+    }
     const own = named ? "" : link;
     if ((t.link ?? "") !== own) await transactions.update.mutateAsync({ id: t.id, data: { link: own } });
   }
@@ -737,7 +741,13 @@ export default function CompanyAccount() {
           onSave={(link, wholeName, correction) => saveLink(picked.transaction, link, wholeName, correction)}
         />
       )}
-      {adding && <NewCompanyRecord {...adding} onClose={() => setAdding(null)} />}
+      {adding && (
+        <NewCompanyRecord
+          {...adding}
+          tax={taxExpense(adding.transaction, taxes.list.data ?? [])}
+          onClose={() => setAdding(null)}
+        />
+      )}
     </div>
   );
 }

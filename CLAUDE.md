@@ -587,11 +587,15 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   "Saldo do dia" is really what moved in the day: every day has to add up to it or the file is
   refused, and no account balance is known. "[Não contabilizado]" rows are skipped. It is
   stored through `/api/account/import` with `account: "company"`. `lib/companyAccount.ts`
-  (pure) relates each transaction **on display** to imports, expenses, distributions or the
-  tax snapshots: by hand (`link`) first, then the exact amount within 10 days (or in the
-  month, for expenses and for records dated on the 1st), then an expense of the same name
-  within 5%, then the exact sum of several payments in the month (a monthly distribution) or
-  of two (an expense). An amount that came back within 10 days is "Estornado". Instead of a
+  (pure) relates each transaction **on display** to imports, expenses or
+  distributions: by hand (`link`) first, then the exact amount within 10 days (or in the month,
+  for expenses and for records dated on the 1st; a tax may be a cent off), then an expense of the
+  same name within 5%, then the exact sum of several payments in the month (a monthly distribution) or
+  of two (an expense). An amount that came back within 10 days is "Estornado".
+  **For taxes paid the statement is the base**: each needs an expense, the IRRF on distributions
+  included. The `tax_periods` snapshot is a forecast and never a match (older links to one count as
+  none); it only tells, along with the statement's text, what to fill in the new expense
+  (`taxExpense`: "Imposto", "DARF IRPJ" or "DARF CSLL"). Instead of a
   record a payment can be marked "Não relacionar" or "Gasto pessoal (PF)", itself or
   everything with that name (`account_rules`, which never overrides a relation found; a
   transaction's own mark is an exception to its name's).

@@ -124,7 +124,6 @@ Links made only in code:
 erDiagram
     recurring_services |o..o{ expenses : "same name"
     imports |o..o{ account_transactions : "link or amount"
-    tax_periods |o..o{ account_transactions : "link or amount"
     expenses |o..o{ account_transactions : "link or amount"
     profit_distributions |o..o{ account_transactions : "link or amount"
     account_rules |o..o{ account_transactions : "same name"
@@ -193,11 +192,12 @@ erDiagram
 Links made only in code:
 
 - **Statement to records:** `account_transactions.link` is empty, `none`, `personal` or a key such as
-  `expenses:<id>` (`tax_periods:<id>:irpj` or `:csll` for a tax). It is text, not a relation: once the
-  record is deleted the key finds nothing and the transaction is matched automatically again. With no
+  `expenses:<id>`. It is text, not a relation: once the record is deleted the key finds nothing and the
+  transaction is matched automatically again. So are the older keys to a tax assessment
+  (`tax_periods:<id>:irpj` or `:csll`): a paid tax needs an expense. With no
   `link`, `matchCompany` (`frontend/src/lib/companyAccount.ts`) looks for the exact amount within 10 days
-  (in the same month for an expense or a record dated on the 1st), then an expense with a similar name
-  within 5%, then several payments of the month that add up to a distribution dated on the 1st, or two to
+  (in the same month for an expense or a record dated on the 1st; a cent off for a tax), then an expense
+  with a similar name within 5%, then several payments of the month that add up to a distribution dated on the 1st, or two to
   an expense. This is worked out on display and never stored. USD expenses are left out.
 - **Personal expenses to their distribution:** a `profit_distributions` record dated before 2026 whose
   `notes` is "Gastos pessoais" (`isPersonalDistribution` in `frontend/src/lib/types.ts`) stands for the
