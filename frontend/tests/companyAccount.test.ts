@@ -13,6 +13,8 @@ import {
   personalMonths,
   personalUncovered,
   relationsOf,
+  standingLink,
+  taxExpense,
   type CompanyTransaction,
   type Mark,
 } from "../src/lib/companyAccount";
@@ -84,8 +86,7 @@ const records = (given: {
   imports?: ImportRecord[];
   expenses?: Expense[];
   profits?: ProfitDistribution[];
-  taxes?: TaxPeriod[];
-}) => companyRecords(given.imports ?? [], given.expenses ?? [], given.profits ?? [], given.taxes ?? [], () => "Plataforma");
+}) => companyRecords(given.imports ?? [], given.expenses ?? [], given.profits ?? [], () => "Plataforma");
 const match = (transactions: CompanyTransaction[], given: Parameters<typeof records>[0], marks?: Map<string, Mark>) => {
   const { matches, missing } = matchCompany(transactions, records(given), marks);
   return { ties: matches.map((m) => [m.record?.key, m.difference]), matches, missing: missing.map((r) => r.key) };
@@ -136,12 +137,81 @@ test("what a transfer has beyond the distribution is settled by a pró-labore of
   assert.deepEqual([short.ties[0][1], short.missing], [-300, ["expenses:e"]]);
 });
 
-test("a tax assessment tolerates one cent, is due a month after the quarter and is never missing", () => {
-  const tax = (id: string, year: number, quarter: number): TaxPeriod => ({ id, year, quarter, irpj: 500, irpj_adicional: 50, csll: 100.01 });
-  assert.deepEqual(records({ taxes: [tax("a", 2026, 3), tax("b", 2026, 4)] }).map((r) => r.date), ["2026-10-30", "2026-10-30", "2027-01-30", "2027-01-30"]);
-  const result = match([paid("1", "2026-10-29", "Boleto pago - Ministério da Fazenda", -100), paid("2", "2026-10-31", "Z", -1)], { taxes: [tax("a", 2026, 3)] });
-  assert.deepEqual(result.ties[0], ["tax_periods:a:csll", 0]);
-  assert.deepEqual(result.missing, []);
+// Q3/2026 unless told otherwise: IRPJ 550.00 and CSLL 330.01, due in October.
+const assessed = (more: Partial<TaxPeriod> = {}): TaxPeriod => ({
+  id: "q", year: 2026, quarter: 3, irpj: 500, irpj_adicional: 50, csll: 330.01, ...more,
+});
+const darf = (id: string, date: string, amount: number, link?: string) =>
+  paid(id, date, "Boleto pago - Ministério da Fazenda", -amount, link);
+const taxPaid = (id: string, date: string, amount: number, payee = "DARF IRPJ") =>
+  expense(id, date, payee, amount, { category: "Imposto" });
+
+test("a paid tax with no expense is unregistered, an old link to its assessment included", () => {
+  const linked = darf("2", "2026-10-29", 330, "tax_periods:q:csll");
+  const { matches } = match([darf("1", "2026-10-29", 550), linked], {});
+  assert.deepEqual(matches.map(relationsOf), [["unregistered"], ["unregistered"]]);
+  // With the expense there, the old link does not keep them apart.
+  const given = { expenses: [taxPaid("e", "2026-10-30", 330, "DARF CSLL")] };
+  assert.deepEqual(match([linked], given).ties, [["expenses:e", 0]]);
+  assert.equal(standingLink(linked, records(given)), "");
+  assert.equal(standingLink({ ...linked, link: "expenses:e" }, records(given)), "expenses:e");
+  assert.equal(standingLink({ ...linked, link: "none" }, []), "none");
+});
+
+test("a paid tax pairs with its expense on another date, and a cent off is told", () => {
+  const pay = (date: string, amount: number) => match([darf("1", "2026-10-06", 550)], { expenses: [taxPaid("e", date, amount)] }).ties[0];
+  for (const date of ["2026-10-06", "2026-10-30", "2026-10-01"]) {
+    assert.deepEqual(pay(date, 550), ["expenses:e", 0]);
+    assert.deepEqual(pay(date, 550.01), ["expenses:e", 0.01]);
+  }
+  assert.equal(pay("2026-10-30", 550.02)[0], undefined);
+  // The cent is for taxes only.
+  const rent = [paid("1", "2026-10-06", "Boleto pago - Sala", -550)];
+  assert.equal(match(rent, { expenses: [taxPaid("e", "2026-10-30", 550.01)] }).ties[0][0], undefined);
+});
+
+test("two quarters of the same tax pair each with its own expense", () => {
+  const payments = [darf("1", "2026-07-30", 550), darf("2", "2026-10-29", 550)];
+  const [july, october] = [taxPaid("a", "2026-07-31", 550), taxPaid("b", "2026-10-30", 550)];
+  assert.deepEqual(match(payments, { expenses: [october, july] }).ties, [["expenses:a", 0], ["expenses:b", 0]]);
+  assert.deepEqual(match(payments, { expenses: [october] }).ties, [[undefined, 0], ["expenses:b", 0]]);
+});
+
+test("with an expense only for the smaller of two taxes of a day, the larger is unregistered", () => {
+  const payments = [darf("1", "2026-10-29", 560), darf("2", "2026-10-29", 550)];
+  assert.deepEqual(match(payments, { expenses: [taxPaid("e", "2026-10-30", 550)] }).ties, [[undefined, 0], ["expenses:e", 0]]);
+  assert.deepEqual(match(payments, { expenses: [taxPaid("e", "2026-10-30", 549.99)] }).ties, [[undefined, 0], ["expenses:e", -0.01]]);
+});
+
+test("the IRRF paid is not taken for a part of a distribution", () => {
+  const profits = [{ id: "p", month: "2026-10-01", amount: 60_000, irrf: 6000 }];
+  const parts = [
+    paid("1", "2026-10-03", "Pix enviado - Dono", -50_000),
+    paid("2", "2026-10-05", "Pix enviado - Dono", -4000),
+    darf("3", "2026-10-20", 6000),
+  ];
+  assert.deepEqual(match(parts, { profits }).ties, [["profit_distributions:p", 0], ["profit_distributions:p", 0], [undefined, 0]]);
+});
+
+test("the expense of a tax is filled in from the statement and the assessment", () => {
+  const fill = (t: CompanyTransaction, ...taxes: TaxPeriod[]) => taxExpense(t, taxes);
+  const irpj = { category: "Imposto", payee: "DARF IRPJ" };
+  const csll = { category: "Imposto", payee: "DARF CSLL" };
+  assert.deepEqual(fill(darf("1", "2026-10-29", 550), assessed()), irpj);
+  assert.deepEqual(fill(darf("1", "2026-10-05", 330), assessed()), csll);
+  assert.deepEqual(fill(darf("1", "2027-01-29", 330), assessed(), assessed({ quarter: 4 })), csll);
+  // The text is enough, and wins.
+  assert.deepEqual(fill(paid("1", "2026-10-29", "Pagamento DARF CSLL", -550), assessed()), csll);
+  assert.deepEqual(fill(paid("1", "2026-10-29", "Pagamento Exemplo", -550), assessed()), irpj);
+  // A tax, but nothing tells which: another amount, another quarter, or both the same.
+  const unnamed = { category: "Imposto" };
+  assert.deepEqual(fill(darf("1", "2026-10-29", 77), assessed()), unnamed);
+  assert.deepEqual(fill(darf("1", "2026-08-29", 550), assessed()), unnamed);
+  assert.deepEqual(fill(darf("1", "2026-10-29", 550), assessed({ csll: 550 })), unnamed);
+  // A cent apart, the exact one.
+  assert.deepEqual(fill(darf("1", "2026-10-29", 550), assessed({ csll: 550.01 })), irpj);
+  assert.equal(fill(paid("1", "2026-10-29", "Boleto pago - Sala", -77), assessed()), null);
+  assert.equal(fill(paid("1", "2026-10-29", "Pix recebido - Ministério da Fazenda", 550), assessed()), null);
 });
 
 test("what came back explains itself, and neither side takes a mark", () => {

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { PRO_LABORE, companyParty, type CompanyTransaction } from "../lib/companyAccount";
+import { PRO_LABORE, companyParty, type CompanyTransaction, type taxExpense } from "../lib/companyAccount";
 import { fmtDate, brl, fromDateInput, quote } from "../lib/pb";
 import { expenseCategories, type Expense, type PlatformRecord, type RecurringService } from "../lib/types";
 import { useCollection } from "../lib/useCollection";
@@ -15,14 +15,17 @@ const unique = (values: (string | undefined)[]) =>
 // The record missing for a bank transaction: an expense for money going out, an
 // invoice for money coming in, with the statement's date and BRL amount, and the
 // transaction linked to it. With `proLabore`, the expense is that part of a transfer
-// that went beyond the distribution, which the transaction stays tied to.
+// that went beyond the distribution, which the transaction stays tied to. `tax` is
+// what is known of the expense when the payment is a tax.
 export default function NewCompanyRecord({
   transaction: t,
   proLabore,
+  tax,
   onClose,
 }: {
   transaction: CompanyTransaction;
   proLabore?: number;
+  tax: ReturnType<typeof taxExpense>;
   onClose: () => void;
 }) {
   const expenses = useCollection<Expense>("expenses", { sort: "date" });
@@ -47,8 +50,8 @@ export default function NewCompanyRecord({
     recurring.find((s) => s.name === payee)?.category ??
     "";
 
-  const [payee, setPayee] = useState(proLabore ? PRO_LABORE : (known ?? party));
-  const [category, setCategory] = useState(proLabore ? PRO_LABORE : known ? categoryOf(known) : "");
+  const [payee, setPayee] = useState(proLabore ? PRO_LABORE : (tax?.payee ?? known ?? party));
+  const [category, setCategory] = useState(proLabore ? PRO_LABORE : (tax?.category ?? (known ? categoryOf(known) : "")));
   const [platform, setPlatform] = useState(
     platforms.find((p) => words(party).includes(words(p.name)))?.id ?? "",
   );

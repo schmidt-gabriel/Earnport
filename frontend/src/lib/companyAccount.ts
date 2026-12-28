@@ -4,10 +4,12 @@ import { cents, type StatementRow } from "./account";
 import { merchantKey } from "./card";
 import {
   IRRF_START_YEAR,
+  TAX_CATEGORY,
   expenseIsUsd,
   expenseLabel,
   expensePaid,
   isPersonalDistribution,
+  isTaxExpense,
   type Expense,
   type ImportRecord,
   type ProfitDistribution,
@@ -114,13 +116,12 @@ export const companyKey = (t: CompanyTransaction) =>
 export const companyMeans = (description: string) =>
   description.match(/^(pix \w+|boleto pago|compra)/i)?.[0] ?? "";
 
-export type RecordKind = "imports" | "expenses" | "profit_distributions" | "tax_periods";
+export type RecordKind = "imports" | "expenses" | "profit_distributions";
 
 export const KIND_LABEL: Record<RecordKind, string> = {
   imports: "Notas Fiscais",
   expenses: "Despesas",
   profit_distributions: "Distribuição de Lucros",
-  tax_periods: "Impostos",
 };
 
 export interface CompanyRecord {
@@ -131,13 +132,15 @@ export interface CompanyRecord {
   label: string;
   amounts: number[]; // signed as in the statement; any of them settles it
   personal?: boolean; // the distribution of its month's personal expenses
+  tax?: boolean; // an expense under a tax category
 }
 
+// The tax assessments are not here: they are a forecast. A tax the statement shows
+// as paid needs an expense like any other payment.
 export function companyRecords(
   imports: ImportRecord[],
   expenses: Expense[],
   profits: ProfitDistribution[],
-  taxes: TaxPeriod[],
   platformName: (id?: string) => string,
 ): CompanyRecord[] {
   const make = (kind: RecordKind, id: string, day: string, label: string, ...amounts: number[]) => {
@@ -148,20 +151,12 @@ export function companyRecords(
     ...imports.map((i) => make("imports", i.id, i.convert_day, `Nota ${platformName(i.platform)}`.trim(), i.amount_brl)),
     ...expenses
       .filter((e) => !expenseIsUsd(e))
-      .map((e) => make("expenses", e.id, e.date, expenseLabel(e), -e.amount)),
+      .map((e) => ({ ...make("expenses", e.id, e.date, expenseLabel(e), -e.amount), tax: isTaxExpense(e) })),
     ...profits.map((p) =>
       isPersonalDistribution(p)
         ? { ...make("profit_distributions", p.id, p.month, "Distribuição · gastos pessoais", -p.amount), personal: true }
         : make("profit_distributions", p.id, p.month, "Distribuição de lucros", -p.amount, -(p.amount - (p.irrf ?? 0))),
     ),
-    // Due by the end of the month after the quarter.
-    ...taxes.flatMap((t) => {
-      const due = `${t.quarter === 4 ? t.year + 1 : t.year}-${String((t.quarter % 4) * 3 + 1).padStart(2, "0")}-30`;
-      return [
-        make("tax_periods", `${t.id}:irpj`, due, `IRPJ T${t.quarter}/${t.year}`, -(t.irpj + t.irpj_adicional)),
-        make("tax_periods", `${t.id}:csll`, due, `CSLL T${t.quarter}/${t.year}`, -t.csll),
-      ];
-    }),
   ];
 }
 
@@ -193,6 +188,39 @@ const sameName = (t: CompanyTransaction, r: CompanyRecord) => {
   return [...words(t.description)].some((w) => name.has(w));
 };
 
+// A payment to the tax authority, by what the bank writes on it.
+const isTaxPayment = (t: CompanyTransaction) =>
+  t.amount < 0 && /MINISTERIO DA FAZENDA|RECEITA FEDERAL|\b(DARF|IRPJ|CSLL)\b/.test(merchantKey(t.description));
+
+// What to fill in the expense of a tax payment; null when it is not one. Which tax
+// it is comes from the statement's text or, within a cent, from the assessment of
+// the quarter due that month, which is paid until a few days into the next one.
+export function taxExpense(t: CompanyTransaction, taxes: TaxPeriod[]): { category: string; payee?: string } | null {
+  if (t.amount >= 0) return null;
+  const written = merchantKey(t.description).match(/\b(IRPJ|CSLL)\b/)?.[1];
+  const off = (amount: number) => Math.abs(cents(amount) + cents(t.amount));
+  const [best, next] = taxes
+    .filter((q) => {
+      const due = `${q.quarter === 4 ? q.year + 1 : q.year}-${String((q.quarter % 4) * 3 + 1).padStart(2, "0")}`;
+      return t.date.startsWith(due) || daysApart(t.date, `${due}-30`) <= MAX_DAYS;
+    })
+    .flatMap((q) => [
+      { name: "IRPJ", off: off(q.irpj + q.irpj_adicional) },
+      { name: "CSLL", off: off(q.csll) },
+    ])
+    .filter((x) => x.off <= 1)
+    .sort((a, b) => a.off - b.off);
+  // Two equal amounts do not tell which.
+  const name = written ?? (best && best.off !== next?.off ? best.name : undefined);
+  if (name) return { category: TAX_CATEGORY, payee: `DARF ${name}` };
+  return best || isTaxPayment(t) ? { category: TAX_CATEGORY } : null;
+}
+
+// What was chosen by hand and still stands: a mark or a record that is there. A
+// link to a deleted record, or to a tax assessment as older ones may be, is none.
+export const standingLink = (t: CompanyTransaction, records: CompanyRecord[]) =>
+  isMark(t.link) || records.some((r) => r.key === t.link) ? t.link! : "";
+
 // Up to `limit` transactions adding up to exactly `target` cents, if any.
 function partsOf(target: number, items: CompanyTransaction[], limit: number, from = 0): CompanyTransaction[] | null {
   if (target === 0) return [];
@@ -219,8 +247,8 @@ export interface CompanyMatch {
 
 // Ties each transaction to a record. By hand first; then the exact amount within
 // a few days (an expense, in the month: a DARF may be registered on its due date
-// and paid well before); then a bill of the same name that changed a little; then
-// a distribution or expense paid in parts within the month. What is left and came
+// and paid well before), or a cent from it for a tax; then a bill of the same name
+// that changed a little; then a distribution or expense paid in parts within the month. What is left and came
 // back is a refund. The marks by name only apply to what nothing explains, and the
 // personal expenses left go to the personal distribution of their month, if any.
 // `missing` are the records the statement should show and does not.
@@ -260,10 +288,11 @@ export function matchCompany(
   pair((t, r) => {
     const sameMonth = r.kind === "expenses" && r.date.slice(0, 7) === t.date.slice(0, 7);
     const days = distance(t, r) ?? (sameMonth ? daysApart(t.date, r.date) : null);
-    // The assessment is not rounded as the DARF is.
-    const slack = r.kind === "tax_periods" ? 1 : 0;
-    if (days === null || !r.amounts.some((a) => Math.abs(cents(a) - cents(t.amount)) <= slack)) return null;
-    return days + (sameName(t, r) ? 0 : 100) + (r.kind === "tax_periods" ? 1000 : 0);
+    if (days === null) return null;
+    const off = Math.min(...r.amounts.map((a) => Math.abs(cents(a) - cents(t.amount))));
+    // An expense typed from the assessment is not rounded as the DARF is.
+    if (off > (r.tax && isTaxPayment(t) ? 1 : 0)) return null;
+    return days + (sameName(t, r) ? 0 : 100) + off * 1000;
   });
   pair((t, r) => {
     const days = distance(t, r);
@@ -274,7 +303,10 @@ export function matchCompany(
   for (const r of records) {
     const distribution = r.kind === "profit_distributions" && r.wholeMonth;
     if (used.has(r.key) || r.personal || !(distribution || r.kind === "expenses")) continue;
-    const month = open().filter((t) => t.amount < 0 && t.date.startsWith(r.date.slice(0, 7)));
+    // A tax is no part of what was distributed, not even the one withheld from it.
+    const month = open().filter(
+      (t) => t.amount < 0 && t.date.startsWith(r.date.slice(0, 7)) && !(distribution && isTaxPayment(t)),
+    );
     if (distribution && month.length > MAX_PARTS) continue;
     // Two at most for an expense: more would match by chance.
     const parts = r.amounts.map((a) => partsOf(cents(a), month, distribution ? MAX_PARTS : 2)).find((p) => p?.length);
@@ -309,7 +341,7 @@ export function matchCompany(
   const differenceOf = (r: CompanyRecord) => {
     if (r.personal) return 0; // told by personalMonths, for the month as a whole
     const all = r.amounts.map((a) => paid.get(r.key)! - cents(a)).sort((a, b) => Math.abs(a) - Math.abs(b));
-    return r.kind === "tax_periods" && Math.abs(all[0]) <= 1 ? 0 : all[0] / 100;
+    return all[0] / 100;
   };
   // Transfers may carry the pró-labore along with a distribution: an expense of
   // that name, in the same month, for exactly what was paid beyond it.
@@ -346,8 +378,7 @@ export function matchCompany(
   const last = transactions.at(-1)?.date.slice(0, 10) ?? "";
   const covered = (r: CompanyRecord) =>
     r.wholeMonth ? r.date.slice(0, 7) >= first.slice(0, 7) && r.date <= last : r.date >= first && r.date <= last;
-  // Assessments are left out: their payment is usually registered as an expense.
-  const missing = records.filter((r) => r.kind !== "tax_periods" && !used.has(r.key) && !!first && covered(r));
+  const missing = records.filter((r) => !used.has(r.key) && !!first && covered(r));
   return { matches, missing };
 }
 
@@ -438,8 +469,7 @@ export function filterMovements(matches: CompanyMatch[], { side, relation }: Mov
 // What the statement shows for a record once `t` is tied to it, when that differs
 // from what is registered; null when they agree. `chosen` is the record picked by
 // hand; without it, the automatic one. Only invoices and expenses can be corrected
-// from here: a distribution's amount also moves its month's IRRF, and an
-// assessment is calculated.
+// from here: a distribution's amount also moves its month's IRRF.
 export function correctionFor(match: CompanyMatch, transactions: CompanyTransaction[], chosen?: CompanyRecord) {
   const record = chosen ?? match.record;
   if (!record || (record.kind !== "imports" && record.kind !== "expenses")) return null;
