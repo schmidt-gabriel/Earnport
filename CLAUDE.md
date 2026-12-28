@@ -444,7 +444,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   (snapshot frozen); "Destravar" reopens for correction. No manual pre-locking.
 - **IRRF alta renda (Lei 15.270/2025, from 2026 on):** profit distribution above
   R$50k/month to the same PF is taxed 10% on the **full month's amount** (DARF cód.
-  1841), recolhido até o último dia útil do mês seguinte.
+  1841), recolhido até o dia 20 do mês seguinte, ou o dia útil anterior.
   Refundable in the annual IRPF if total yearly income stays below R$600k. Profits
   accrued through 2025 are exempt. Only applies to years >= 2026.
   `profit_distributions.irrf` is **derived, never typed**: the threshold and the 10%
@@ -530,12 +530,14 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   assessment, the Impostos page carries an **"IRRF sobre lucros"** table, one row per
   month (that is how the withholding is charged and paid). It only **reads** the
   `irrf` stored on the distributions, never recomputes it: one number, one owner.
-  Its **vencimento is the last business day of the month after the distribution**
-  (`irrfDueDate` in `lib/types.ts`), the same rule as the quarterly DARF, and it
-  shares the same caveat: weekends are stepped over, holidays are not considered.
-  Teaching holidays to one asks for teaching them to the other (the quarterly one
-  lives in Go, `dueDate` in `api/tax_periods.go`). The "Próximo pagamento" card
-  weighs both DARFs, so an IRRF falling before the next quarter is what it shows.
+  Its **vencimento is the last business day up to the 20th of the month after the
+  distribution** (`irrfDueDate` in `lib/types.ts`; Lei 11.196/2005, art. 70, I): a 20th
+  without banks moves it earlier. It steps over weekends and the holidays it can meet, Nov 20th
+  and those that follow Easter, which are computed: there is no table to keep. The quarterly
+  DARF has another rule (`dueDate` in `api/tax_periods.go`) and steps over weekends only,
+  since no national holiday falls on the last weekday of January, April, July or October.
+  The "Próximo pagamento" card weighs both DARFs, so an IRRF falling before the next
+  quarter is what it shows.
 
 ## Conventions
 

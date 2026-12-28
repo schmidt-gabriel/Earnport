@@ -115,8 +115,8 @@ function IrrfSection({ rows }: { rows: IrrfMonth[] }) {
       </TableCard>
       <p className="text-xs text-neutral-400 dark:text-neutral-500">
         Retido na distribuição, 10% sobre o mês que passa de R$50k, recolhido até o
-        último dia útil do mês seguinte. O valor é o guardado em Distribuição de
-        Lucros, onde é calculado pela regra.
+        dia 20 do mês seguinte, ou o dia útil anterior. O valor é o guardado em
+        Distribuição de Lucros, onde é calculado pela regra.
       </p>
     </>
   );
