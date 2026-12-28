@@ -75,6 +75,7 @@ func Register(app core.App) {
 			// GET /api/tax/compute?year=2026
 			// Returns the quarterly IRPJ/CSLL assessment computed from the
 			// imports of the given year, using the rates stored in settings.
+			// It locks the quarters already due, unless called with preview=true.
 			e.Router.GET("/api/tax/compute", func(re *core.RequestEvent) error {
 				return computeTax(app, re)
 			}).Bind(apis.RequireAuth())
@@ -177,7 +178,8 @@ func computeTax(app core.App, re *core.RequestEvent) error {
 		return err
 	}
 
-	quarters, err := enrichYear(app, year, params, time.Now())
+	preview := re.Request.URL.Query().Get("preview") == "true"
+	quarters, err := enrichYear(app, year, params, time.Now(), preview)
 	if err != nil {
 		return err
 	}
@@ -215,7 +217,7 @@ func setLock(app core.App, re *core.RequestEvent, locked bool) error {
 		return err
 	}
 	// Compute a fresh snapshot for the requested quarter.
-	quarters, err := enrichYear(app, p.Year, params, time.Now())
+	quarters, err := enrichYear(app, p.Year, params, time.Now(), false)
 	if err != nil {
 		return err
 	}
