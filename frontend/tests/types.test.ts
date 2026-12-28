@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { expenseCountsInBrl, irrfDueDate, isTaxExpense, notesAfterEdit, serviceStarted, suggestedIrrf, type Expense } from "../src/lib/types";
+import { expenseCategories, expenseCountsInBrl, irrfDueDate, isTaxExpense, notesAfterEdit, serviceStarted, suggestedIrrf, type Expense } from "../src/lib/types";
 import { importedAt } from "./helpers";
 
 const expense = (date: string, more: Partial<Expense> = {}): Expense => ({ id: date, date, category: "Internet", amount: 1, ...more });
@@ -72,9 +72,18 @@ test("a personal distribution loses its note only when moved to 2026 or later", 
   assert.equal(notesAfterEdit({ ...personal, notes: "Lucro" }, "2026-01-01", "Lucro"), "Lucro");
 });
 
-test("taxes are told by their category, the old singular included", () => {
+test("taxes are told by their category, the names of older records included", () => {
   for (const category of ["DARF INSS", "DARF CSLL", "DARF IRPJ", "Impostos", "IMPOSTO", " imposto "])
     assert.ok(isTaxExpense(expense("2026-01-01", { category })), category);
   for (const category of ["Internet", "Outros", "Imposto de renda PF"])
     assert.ok(!isTaxExpense(expense("2026-01-01", { category })), category);
+});
+
+test("the forms suggest one name for taxes and leave the other categories in use as they are", () => {
+  const known = expenseCategories([]);
+  assert.deepEqual(known.filter((category) => isTaxExpense(expense("2026-01-01", { category }))), ["Imposto"]);
+  assert.deepEqual(
+    expenseCategories(["Imposto", "IMPOSTO", " impostos ", "DARF INSS", "Coworking", "INTERNET", undefined]),
+    [...known, "Coworking", "INTERNET", undefined],
+  );
 });

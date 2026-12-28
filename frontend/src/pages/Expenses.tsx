@@ -6,7 +6,7 @@ import { currentMonth, isMonth } from "../lib/period";
 import { useYear } from "../lib/year";
 import type { Expense, RecurringService } from "../lib/types";
 import {
-  EXPENSE_CATEGORIES,
+  expenseCategories,
   expenseIsUsd,
   expenseLabel,
   expenseMatchesService,
@@ -178,11 +178,12 @@ export default function Expenses() {
     ...(services.list.data ?? []).map((s) => s.name),
     ...(list.data ?? []).map((x) => x.payee),
   ]);
-  const categorySuggestions = suggestions([
-    ...EXPENSE_CATEGORIES,
-    ...(services.list.data ?? []).map((s) => s.category),
-    ...(list.data ?? []).map((x) => x.category),
-  ]);
+  const categorySuggestions = suggestions(
+    expenseCategories([
+      ...(services.list.data ?? []).map((s) => s.category),
+      ...(list.data ?? []).map((x) => x.category),
+    ]),
+  );
 
   return (
     <div className="space-y-6">

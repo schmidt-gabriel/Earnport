@@ -508,7 +508,8 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
 - **Despesa: recebedor x categoria.** `expenses.payee` ("Recebedor") is who was paid
   ("Unimed"); `category` is what groups it ("Health insurance") and is what the Dashboard
   breakdown and the recurring-service matching aggregate on. Both are free text and the
-  form suggests what is already in the data. `payee` is optional: records saved before it
+  form suggests what is already in the data, taxes only as "Imposto" whatever the older records
+  say (`expenseCategories`). `payee` is optional: records saved before it
   existed show the category as their label (`expenseLabel` in `lib/types.ts`).
 - **Despesa em USD:** `expenses.currency` is `BRL` (empty on old records) or `USD`, and
   `amount` is in that currency. A USD expense is paid straight from USD received and not
@@ -527,7 +528,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   so the card keeps showing it as "pago". Regular expenses (`scheduled=false`) are
   always treated as paid.
 - **One-off taxes** (TFE, IPTU, DARF avulso, ...) are plain expenses, not a separate
-  collection: create them in Despesas, as "a pagar" when still due. The old
+  collection: create them in Despesas, under "Imposto", as "a pagar" when still due. The old
   `other_taxes` collection was dropped (its records were converted to expenses by
   `migrations/1751890000_drop_other_taxes.go`). Besides the quarterly IRPJ/CSLL
   assessment, the Impostos page carries an **"IRRF sobre lucros"** table, one row per
