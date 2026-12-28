@@ -4,29 +4,10 @@ import { localDay } from "../lib/coverage";
 import { MONTHS } from "../lib/period";
 import { useYear } from "../lib/year";
 import { useCollection } from "../lib/useCollection";
-import { IRRF_START_YEAR, irrfDueDate, type ProfitDistribution } from "../lib/types";
+import { irrfByMonth, nextPayment, previousYearOpen, QUARTER_MONTHS, type IrrfMonth, type TaxYear } from "../lib/taxes";
+import type { ProfitDistribution } from "../lib/types";
 import CompanyHeader from "../components/CompanyHeader";
 import { Button, Card, TableCard } from "../components/ui";
-
-type Quarter = {
-  quarter: number;
-  revenue: number;
-  base_irpj: number;
-  irpj: number;
-  irpj_adicional: number;
-  csll: number;
-  total: number;
-  status: "locked" | "forecast";
-  due_date: string;
-};
-
-type TaxResponse = {
-  year: number;
-  quarters: Quarter[];
-  year_total: number;
-};
-
-const QUARTER_MONTHS = ["jan-mar", "abr-jun", "jul-set", "out-dez"];
 
 async function authFetch(path: string, init?: RequestInit) {
   const res = await fetch(path, {
@@ -35,31 +16,6 @@ async function authFetch(path: string, init?: RequestInit) {
   });
   if (!res.ok) throw new Error("Falha na requisição");
   return res.json();
-}
-
-type IrrfMonth = { ym: string; amount: number; irrf: number; due: string };
-
-/**
- * IRRF alta renda do ano, uma linha por mês: é assim que a retenção é cobrada
- * e paga. Os valores vêm dos registros de Distribuição de Lucros (onde são
- * derivados da regra) e nunca são recalculados aqui: um número, um dono.
- */
-function useIrrfByMonth(year: number): IrrfMonth[] {
-  const { list } = useCollection<ProfitDistribution>("profit_distributions", {
-    sort: "-month",
-  });
-  if (year < IRRF_START_YEAR) return [];
-
-  const byMonth = new Map<string, { amount: number; irrf: number }>();
-  for (const d of list.data ?? []) {
-    if (d.month.slice(0, 4) !== String(year)) continue;
-    const ym = d.month.slice(0, 7);
-    const acc = byMonth.get(ym) ?? { amount: 0, irrf: 0 };
-    byMonth.set(ym, { amount: acc.amount + d.amount, irrf: acc.irrf + (d.irrf ?? 0) });
-  }
-  return [...byMonth.entries()]
-    .map(([ym, v]) => ({ ym, ...v, due: irrfDueDate(ym) }))
-    .sort((a, b) => b.ym.localeCompare(a.ym));
 }
 
 function IrrfSection({ rows }: { rows: IrrfMonth[] }) {
@@ -124,11 +80,20 @@ function IrrfSection({ rows }: { rows: IrrfMonth[] }) {
 
 export default function Taxes() {
   const { year } = useYear();
+  const today = localDay(new Date());
   const qc = useQueryClient();
 
-  const { data, isLoading, error } = useQuery<TaxResponse>({
+  const { data, isLoading, error } = useQuery<TaxYear>({
     queryKey: ["tax", year],
     queryFn: () => authFetch(`/api/tax/compute?year=${year}`),
+  });
+
+  // In January the previous year still has a quarter to pay. `preview` only reads:
+  // without it the request would lock the quarters of that year already due.
+  const previous = useQuery<TaxYear>({
+    queryKey: ["tax", year - 1, "preview"],
+    queryFn: () => authFetch(`/api/tax/compute?year=${year - 1}&preview=true`),
+    enabled: previousYearOpen(year, today),
   });
 
   const lock = useMutation({
@@ -140,37 +105,24 @@ export default function Taxes() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["tax", year] }),
   });
 
-  const irrfRows = useIrrfByMonth(year);
+  const distributions = useCollection<ProfitDistribution>("profit_distributions", { sort: "-month" }).list.data;
 
-  // Next payment = nearest upcoming DARF still due, quarterly IRPJ/CSLL or the
-  // monthly IRRF on distributed profits. One-off taxes (TFE, IPTU, ...) are
-  // plain expenses now, tracked in Despesas.
-  const next = (() => {
-    const obligations = [
-      ...(data?.quarters ?? [])
-        .filter((q) => q.status === "forecast" && q.total > 0)
-        .map((q) => ({
-          label: `Imposto T${q.quarter} (${QUARTER_MONTHS[q.quarter - 1]})`,
-          due: q.due_date,
-          amount: q.total,
-        })),
-      ...irrfRows
-        .filter((r) => r.irrf > 0)
-        .map((r) => ({
-          label: `IRRF · ${MONTHS[Number(r.ym.slice(5, 7)) - 1]}`,
-          due: r.due,
-          amount: r.irrf,
-        })),
-    ].sort((a, b) => a.due.localeCompare(b.due));
-    return obligations.find((o) => o.due >= localDay(new Date())) ?? obligations[0];
-  })();
+  // Both DARFs count: the quarterly IRPJ/CSLL and the monthly IRRF on distributed
+  // profits. One-off taxes (TFE, IPTU, ...) are plain expenses, tracked in
+  // Despesas. Nothing shows until the previous year is known, since what it left
+  // to pay comes first.
+  const next =
+    previous.isLoading || previous.error
+      ? undefined
+      : nextPayment(year, today, [previous.data, data].filter((y) => y !== undefined), distributions);
+  const failure = error ?? previous.error;
 
   return (
     <div className="space-y-6">
       <CompanyHeader annual title="Impostos" />
 
       {isLoading && <p className="text-neutral-500 dark:text-neutral-400">Calculando…</p>}
-      {error && <p className="text-red-600">{(error as Error).message}</p>}
+      {failure && <p className="text-red-600">{failure.message}</p>}
 
       {next && (
         <Card className="p-5">
@@ -259,7 +211,7 @@ export default function Taxes() {
         Trimestres em aberto mostram a previsão ao vivo. Use “Destravar” para corrigir.
       </p>
 
-      <IrrfSection rows={irrfRows} />
+      <IrrfSection rows={irrfByMonth(year, distributions)} />
     </div>
   );
 }

@@ -88,9 +88,12 @@ func saveSnapshot(app core.App, year int, r tax.QuarterResult, locked bool) erro
 //   - no record, past due  -> auto-lock: persist a snapshot and return it
 //   - no record, not due   -> live forecast
 //
+// With preview nothing is written: a past-due quarter without a record comes back
+// locked all the same, but is not saved.
+//
 // Locked quarters contribute their frozen revenue to the cumulative IRPJ
 // presumption tiering so forecasts stay consistent.
-func enrichYear(app core.App, year int, params tax.Params, now time.Time) ([]quarterOut, error) {
+func enrichYear(app core.App, year int, params tax.Params, now time.Time, preview bool) ([]quarterOut, error) {
 	revenue, err := revenueByQuarter(app, year)
 	if err != nil {
 		return nil, err
@@ -120,8 +123,10 @@ func enrichYear(app core.App, year int, params tax.Params, now time.Time) ([]qua
 		case rec != nil: // explicitly unlocked -> forecast
 			out[i] = quarterOut{computed[i], "forecast", due.Format("2006-01-02")}
 		case dateOnOrAfter(now, due) && computed[i].Revenue > 0: // auto-lock past-due with data
-			if err := saveSnapshot(app, year, computed[i], true); err != nil {
-				return nil, err
+			if !preview {
+				if err := saveSnapshot(app, year, computed[i], true); err != nil {
+					return nil, err
+				}
 			}
 			out[i] = quarterOut{computed[i], "locked", due.Format("2006-01-02")}
 		default:

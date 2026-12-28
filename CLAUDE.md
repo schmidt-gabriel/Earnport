@@ -52,6 +52,7 @@ frontend/
                                 # card (invoice CSV, category inference),
                                 # coverage (months not imported in full), forecast,
                                 # yearFigures (CNPJ totals of a year and what Comparativo charts),
+                                # taxes (IRRF by month and the next payment of Impostos),
                                 # labels (names at the end of the lines of a chart), confirm (before deleting)
   src/components/               # ui primitives, Layout,
                                 # OverviewSections (year strip + month cards of
@@ -442,6 +443,8 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
 - **Quarterly DARF due date:** last business day of the month after the quarter end
   (T1→30/04, T2→31/07, T3→31/10, T4→31/01). Quarters auto-lock on their due date
   (snapshot frozen); "Destravar" reopens for correction. No manual pre-locking.
+  It is `GET /api/tax/compute` that locks, for the year asked and only quarters with revenue and
+  no record; `preview=true` returns the same without writing.
 - **IRRF alta renda (Lei 15.270/2025, from 2026 on):** profit distribution above
   R$50k/month to the same PF is taxed 10% on the **full month's amount** (DARF cód.
   1841), recolhido até o dia 20 do mês seguinte, ou o dia útil anterior.
@@ -537,7 +540,10 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   DARF has another rule (`dueDate` in `api/tax_periods.go`) and steps over weekends only,
   since no national holiday falls on the last weekday of January, April, July or October.
   The "Próximo pagamento" card weighs both DARFs, so an IRRF falling before the next
-  quarter is what it shows.
+  quarter is what it shows. The choice is `nextPayment` in `lib/taxes.ts`. In the current year it
+  also weighs what the previous one left to pay in January (December's IRRF and Q4), naming that
+  year; the page asks for the previous year only until its Q4 is due, always with `preview=true`.
+  A past year shows only its own, and with nothing upcoming there is no card.
 
 ## Conventions
 
