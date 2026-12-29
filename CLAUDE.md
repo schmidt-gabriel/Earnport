@@ -669,8 +669,9 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   the pages; a new check on a page gets its line there. A count is of lines: entries that one name settles are a
   single line. Left out on purpose: the month or invoice still open, months the bank no longer
   exports, what is not due yet, forecasts and limits. An unpaid recurring service stays, a line per month,
-  from the month it was added on (`overduePayments`); any expense of its name in the month takes its place, so
-  the list says nothing when Despesas shows both. Its line opens the form dated in that month.
+  from the day it was added on (`overduePayments`; Despesas shows the whole month it was added in); any expense
+  of its name in the month takes its place, so the list says nothing when Despesas shows both. Its line
+  opens the form dated in that month, as "Registrar" does there (`paymentDate`).
   `PendingProvider` (`lib/usePending.tsx`), mounted once in `Layout`, feeds the sidebar, the chip in the top bar of a
   phone and the page. Nothing shows at zero or while loading, and a list that fails shows "!" and
   "Não foi possível conferir", never a number; the counts by page stay for the side that did load. A reload that

@@ -22,15 +22,14 @@ export function useArrival(ready: boolean, arrive: (period: string, item: string
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, period, item]);
 
-  // By now the page shows the period, or the form, whose first field (or title, with
-  // none) gets the focus.
+  // By now the page shows the period, or the form. Its title gets the focus, not a
+  // field or button, where one more Enter would save or close it.
   useEffect(() => {
     if (!target) return;
-    const find = (selector: string) => document.querySelector<HTMLElement>(selector);
-    const field = target.opened ? find("[data-overlay] :is(input, select, textarea):enabled") : null;
-    const el = field ?? find(target.opened ? "[data-overlay] h2" : `[data-item="${CSS.escape(target.item)}"]`);
+    const selector = target.opened ? "[data-overlay] h2" : `[data-item="${CSS.escape(target.item)}"]`;
+    const el = document.querySelector<HTMLElement>(selector);
     if (!el) return;
-    if (!field) el.tabIndex = -1;
+    el.tabIndex = -1;
     if (!target.opened) el.scrollIntoView({ block: "center" });
     el.focus({ preventScroll: true });
   }, [target]);

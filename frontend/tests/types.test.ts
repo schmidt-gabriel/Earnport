@@ -11,6 +11,8 @@ import {
   irrfShare,
   isTaxExpense,
   notesAfterEdit,
+  overduePayments,
+  paymentDate,
   serviceStarted,
   suggestedIrrf,
   type Expense,
@@ -121,6 +123,34 @@ test("a payment is late from the day after it was due", () => {
   ]);
   assert.ok(due("2026-09").every(([, , state]) => state === "overdue"));
   assert.ok(due("2026-11").every(([, , state]) => state === "due"));
+});
+
+test("a service is not late for what was due before the day it was added", () => {
+  const late = (exp_day: number, created: string) =>
+    overduePayments([{ id: "s", name: "Curso", exp_day, created }], [], "2026-10-15").map((d) => d.date);
+  const added = importedAt("2026-08-20 12:00");
+  assert.deepEqual(late(5, added), ["2026-09-05", "2026-10-05"]);
+  assert.deepEqual(late(19, added), ["2026-09-19"]);
+  assert.deepEqual(late(20, added), ["2026-08-20", "2026-09-20"]);
+  assert.deepEqual(late(21, added), ["2026-08-21", "2026-09-21"]);
+  // Added on the local day, whatever the date in UTC.
+  assert.deepEqual(late(20, importedAt("2026-08-20 23:30")), ["2026-08-20", "2026-09-20"]);
+  assert.deepEqual(late(20, importedAt("2026-08-21 00:30")), ["2026-09-20"]);
+  assert.deepEqual(late(31, importedAt("2026-08-31 23:30")), ["2026-08-31", "2026-09-31"]);
+  // 01:30 UTC on the 21st is still the 20th in São Paulo.
+  const west = new Date("2026-08-21T01:30:00Z").getDate() === 20;
+  assert.deepEqual(late(20, "2026-08-21 01:30:00.000Z"), [...(west ? ["2026-08-20"] : []), "2026-09-20"]);
+});
+
+test("a payment is registered today, or in its own month once that is past", () => {
+  const on = (due: string) => paymentDate(due, "2026-10-15");
+  assert.equal(on("2026-10-05"), "2026-10-15");
+  assert.equal(on("2026-10-28"), "2026-10-15");
+  assert.equal(on("2026-11-05"), "2026-10-15");
+  assert.equal(on("2026-09-05"), "2026-09-05");
+  assert.equal(on("2026-09-31"), "2026-09-30");
+  assert.equal(on("2026-02-31"), "2026-02-28");
+  assert.equal(on("2025-12-31"), "2025-12-31");
 });
 
 test("a service is paid by its expense of that month, once that one is paid", () => {

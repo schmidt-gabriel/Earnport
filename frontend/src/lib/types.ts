@@ -1,4 +1,5 @@
-import { createdDay, monthsBetween } from "./coverage";
+import { addMonths } from "./card";
+import { addDays, createdDay, monthsBetween } from "./coverage";
 import { isMonth } from "./period";
 
 // A platform reference is the id of a `platforms` record (a relation), so a
@@ -142,18 +143,28 @@ export function duePayments(
   ];
 }
 
-// Everything late, of any month, oldest first. A service counts in every month from
-// the one it was added in, so a new one never brings up older months; when that is
-// not known, only in the current one. A bill entered in the month under the name of
+// The date to register a payment on: today or, for one due in a past month, its due
+// day (the month's last when it has no such day), as only an expense of that month
+// settles it.
+export function paymentDate(due: string, today: string) {
+  if (due.slice(0, 7) >= today.slice(0, 7)) return today;
+  const last = addDays(`${addMonths(due.slice(0, 7), 1)}-01`, -1);
+  return due < last ? due : last;
+}
+
+// Everything late, of any month, oldest first. A service counts from the day it was
+// added, so a new one never brings up what was due before it; when that is not known,
+// only in the current month. A bill entered in the month under the name of
 // its service is the same payment, even when it is not due yet.
 export function overduePayments(services: RecurringService[], expenses: Expense[], today: string): DuePayment[] {
   const current = today.slice(0, 7);
   const late = services.flatMap((service) => {
     const own = expenses.filter((e) => expenseMatchesService(e, service.name));
-    const added = service.created ? createdDay(service.created).slice(0, 7) : current;
-    return monthsBetween(added, current)
+    const added = service.created ? createdDay(service.created) : current;
+    return monthsBetween(added.slice(0, 7), current)
       .filter((month) => !own.some((e) => e.date.startsWith(month)))
-      .flatMap((month) => duePayments([service], [], month, today));
+      .flatMap((month) => duePayments([service], [], month, today))
+      .filter((d) => d.date >= added);
   });
   return [...late, ...duePayments([], expenses, "", today)]
     .filter((d) => d.overdue)

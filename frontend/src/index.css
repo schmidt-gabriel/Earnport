@@ -54,6 +54,11 @@ html.dark body {
   outline: 2px solid #f59e0b;
 }
 
+/* The title of a form opened by such a line, focused only to start from. */
+[data-overlay] h2:focus {
+  outline: none;
+}
+
 /* Below lg (64rem), where the sidebar becomes a drawer. */
 @media (width < 64rem) {
   /* The page stays still behind the drawer and the modals. */
