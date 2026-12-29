@@ -253,7 +253,7 @@ export const balanceAt = (transactions: AccountTransaction[], moment: string) =>
 
 // The balance typed in by hand against the statement's at that same moment. With
 // none typed, `at` is "" and `statement` is its last transaction. `reached` tells
-// whether something later was imported: until then the difference may only be what
+// whether a later day was imported (the same one may be stored halfway): until then the difference may only be what
 // is not in the statement yet. Expects oldest first.
 export function balanceCheck(
   transactions: AccountTransaction[],
@@ -268,7 +268,7 @@ export function balanceCheck(
     typed,
     statement,
     difference: at && statement ? (cents(typed) - cents(statement.balance)) / 100 : 0,
-    reached: !!at && !!last && last.date > at,
+    reached: !!at && !!last && last.date.slice(0, 10) > at.slice(0, 10),
   };
 }
 
