@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { useArrival } from "../lib/useArrival";
 import { useCollection } from "../lib/useCollection";
 import { confirmDelete } from "../lib/confirm";
 import { brl, fromDateInput, toDateInput } from "../lib/pb";
@@ -71,6 +72,12 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
+
+  useArrival(!!list.data, (_, id) => {
+    const found = list.data?.find((i) => i.id === id);
+    if (found) openEdit(found);
+    return !!found;
+  });
 
   function openNew() {
     setEditing(null);

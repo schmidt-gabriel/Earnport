@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { useArrival } from "../lib/useArrival";
 import { useCollection } from "../lib/useCollection";
 import { confirmDelete } from "../lib/confirm";
 import { localDay } from "../lib/coverage";
@@ -13,6 +14,7 @@ import {
   expenseLabel,
   expensePaid,
   isOverdue,
+  paymentDate,
   paymentLabel,
 } from "../lib/types";
 import { brl, usd, fmtDate, toDateInput, fromDateInput } from "../lib/pb";
@@ -39,7 +41,7 @@ export default function Expenses() {
   // Recurring services show as "a pagar" rows until their expense exists,
   // mirroring the Overview "Próximos pagamentos" card.
   const services = useCollection<RecurringService>("recurring_services", { sort: "exp_day" });
-  const { period, periodName } = useYear();
+  const { period, setPeriod, periodName } = useYear();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Expense | null>(null);
   const [form, setForm] = useState<Record<string, string>>(empty);
@@ -90,8 +92,9 @@ export default function Expenses() {
     setOpen(true);
   }
   // "Registrar" on an upcoming service row: opens the new-expense modal
-  // pre-filled as paid today, which removes the pending row once saved.
+  // pre-filled as paid, which removes the pending row once saved.
   function registerUpcoming(u: {
+    date: string;
     payee: string;
     category: string;
     notes: string;
@@ -100,7 +103,7 @@ export default function Expenses() {
   }) {
     setEditing(null);
     setForm({
-      date: today,
+      date: paymentDate(u.date, today),
       payee: u.payee,
       category: u.category,
       amount: u.amount ? String(u.amount) : "",
@@ -146,26 +149,37 @@ export default function Expenses() {
   // Recurring services without an expense in the selected month yet. Each gets
   // a "Registrar" shortcut that creates the matching expense. A whole year only
   // offers those of the current month, so a past year offers none.
-  const upcoming = duePayments(services.list.data ?? [], list.data ?? [], period, today)
-    .flatMap(({ service: s, date, paid, overdue }) =>
-      !s || paid
-        ? []
-        : [
-            {
-              key: `svc-${s.id}`,
-              date,
-              overdue,
-              payee: s.name,
-              // A service without its own category names the category after itself,
-              // which is what expenses did before they had a payee.
-              category: s.category?.trim() || s.name,
-              notes: "",
-              amount: s.default_amount ?? 0,
-              payment_type: s.payment_type === "auto" ? "auto" : "manual",
-            },
-          ],
-    )
-    .sort((a, b) => (a.date < b.date ? -1 : 1));
+  const upcomingIn = (when: string) =>
+    duePayments(services.list.data ?? [], list.data ?? [], when, today)
+      .flatMap(({ service: s, date, paid, overdue }) =>
+        !s || paid
+          ? []
+          : [
+              {
+                key: s.id,
+                date,
+                overdue,
+                payee: s.name,
+                // A service without its own category names the category after itself,
+                // which is what expenses did before they had a payee.
+                category: s.category?.trim() || s.name,
+                notes: "",
+                amount: s.default_amount ?? 0,
+                payment_type: s.payment_type === "auto" ? "auto" : "manual",
+              },
+            ],
+      )
+      .sort((a, b) => (a.date < b.date ? -1 : 1));
+  const upcoming = upcomingIn(period);
+
+  useArrival(!!list.data && !!services.list.data, (p, id) => {
+    if (p) setPeriod(p);
+    const expense = list.data?.find((x) => x.id === id);
+    const service = upcomingIn(p || period).find((u) => u.key === id);
+    if (expense) openEdit(expense);
+    else if (service) registerUpcoming(service);
+    return !!expense || !!service;
+  });
 
   // USD expenses never mix into the BRL totals; they get their own lines.
   const brlRows = rows.filter((x) => !expenseIsUsd(x));

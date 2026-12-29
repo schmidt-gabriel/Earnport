@@ -4,6 +4,7 @@
 // Transaction dates are the bank's wall clock stored as if it were UTC, so their
 // text is already the local day. `created` is real UTC and has to be converted.
 import { addMonths, type CardInvoice, type CardTransaction } from "./card";
+import { MONTHS, fmtDate, monthYear } from "./period";
 
 // "open" is still running: the current month, or an invoice that has not closed.
 export type PeriodState = "complete" | "partial" | "missing" | "open";
@@ -27,7 +28,7 @@ export const createdDay = (created: string) => localDay(new Date(created.replace
 const importedOn = (rows: { created: string }[]) =>
   createdDay(rows.reduce((last, r) => (r.created > last ? r.created : last), ""));
 
-const monthsBetween = (first: string, last: string) => {
+export const monthsBetween = (first: string, last: string) => {
   const months: string[] = [];
   for (let m = first; m <= last; m = addMonths(m, 1)) months.push(m);
   return months;
@@ -124,7 +125,7 @@ export interface CoverageAlert {
 
 const EXPORT_DAYS = 90;
 
-const addDays = (day: string, count: number) =>
+export const addDays = (day: string, count: number) =>
   new Date(Date.parse(day) + count * 86_400_000).toISOString().slice(0, 10);
 
 // `exportable` is for the bank that only exports the last 90 days.
@@ -138,6 +139,21 @@ export function statementAlerts(periods: Period[], today: string, exportable = f
     const lastUntil = addDays(`${addMonths(p.month, 1)}-01`, EXPORT_DAYS - 1);
     return [{ ...alert, download: until >= today ? until : lastUntil >= today ? "part" : "gone" }];
   });
+}
+
+// "Novembro só até 12/11, baixe até 10/02", with the year when it is not today's.
+export function alertText({ source, month, state, lastDay, download }: CoverageAlert, today: string) {
+  const dayMonth = (day: string) => fmtDate(day).slice(0, 5);
+  const name = month.slice(0, 4) === today.slice(0, 4) ? MONTHS[Number(month.slice(5, 7)) - 1] : monthYear(month);
+  if (source === "invoice") {
+    return state === "missing" ? `Fatura de ${name} não importada` : `Fatura de ${name} importada antes de fechar`;
+  }
+  if (state === "open") return `${name} ainda sem extrato`;
+  const stored = `${name} ${state === "partial" ? `só até ${dayMonth(lastDay)}` : "sem extrato"}`;
+  if (!download) return stored;
+  if (download === "part") return `${stored}, o banco só tem uma parte`;
+  if (download === "gone") return `${stored}, o banco não exporta mais`;
+  return `${stored}, baixe até ${dayMonth(download)}`;
 }
 
 export const invoiceAlerts = (periods: Period[]): CoverageAlert[] =>

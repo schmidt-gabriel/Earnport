@@ -42,7 +42,7 @@ backend/
       account.go                # /api/account/import (replaces the period a statement covers)
 frontend/
   src/pages/                    # Dashboard, Remittances, Imports, Expenses,
-                                # ProfitDistributions, CompanyAccount, Taxes, YearComparison, Config, Export, Login,
+                                # ProfitDistributions, CompanyAccount, Taxes, YearComparison, Pending, Config, Export, Login,
                                 # PersonalOverview, InvestmentAccount, BankAccount, Investments, Fiis, CreditCard, Forecast (Pessoa Física)
   src/lib/                      # pb (client + formatters), numberFormat (separator
                                 # preference), money (MoneyInput helpers), useCollection,
@@ -53,6 +53,7 @@ frontend/
                                 # coverage (months not imported in full), forecast,
                                 # yearFigures (CNPJ totals of a year and what Comparativo charts),
                                 # taxes (IRRF by month and the next payment of Impostos),
+                                # pending (what every page flags, one list),
                                 # labels (names at the end of the lines of a chart), confirm (before deleting)
   src/components/               # ui primitives, Layout,
                                 # OverviewSections (year strip + month cards of
@@ -661,7 +662,23 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
 - **What a page flags as needing attention is decided in `src/lib/`**, never in the component, so any
   list of what is pending agrees with the pages: `pendingMatches`/`absentRecords`
   (`companyAccount.ts`), `assetDifferences` (`assets.ts`), `duePayments` and `irrfDivergences`
-  (`types.ts`), `balanceCheck` and `accountUnidentified` (`account.ts`), `purchaseUnidentified`
+  (`types.ts`), `balanceCheck`, `billUnpaid` and `accountUnidentified` (`account.ts`), `purchaseUnidentified`
   (`card.ts`). They take the whole data, and `today` when it matters.
+- **Pendências** (`/pendencias`, `/pf/pendencias`: the same list, the side of the route first) gathers what
+  the pages flag, of both sides and any period. `lib/pending.ts` (pure) turns it into lines, in the words of
+  the pages; a new check on a page gets its line there. A count is of lines: entries that one name settles are a
+  single line. Left out on purpose: the month or invoice still open, months the bank no longer
+  exports, what is not due yet, forecasts and limits. An unpaid recurring service stays, a line per month,
+  from the day it was added on (`overduePayments`; Despesas shows the whole month it was added in); any expense
+  of its name in the month takes its place, so the list says nothing when Despesas shows both. Its line
+  opens the form dated in that month, as "Registrar" does there (`paymentDate`).
+  `PendingProvider` (`lib/usePending.tsx`), mounted once in `Layout`, feeds the sidebar, the chip in the top bar of a
+  phone and the page. Nothing shows at zero or while loading, and a list that fails shows "!" and
+  "Não foi possível conferir", never a number; the counts by page stay for the side that did load. A reload that
+  fails keeps the list it had. An expired session counts as a failure, as PocketBase answers it with empty lists. Its
+  queries use the sorts of the pages, to share their cache, and never include `/api/tax/compute`.
+  A line opens its page with `?p=` (period) and `?t=` (record or `data-item` of a row), read once by
+  `useArrival` (`lib/useArrival.ts`): the page sets the period and opens the record's form, else its row is
+  scrolled to and focused; an id that is gone leaves just the period.
 - Every delete asks first, naming the item: `confirmDelete` in `lib/confirm.ts`.
 - No em dashes in written output.

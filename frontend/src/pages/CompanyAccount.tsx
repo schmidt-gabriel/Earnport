@@ -20,17 +20,16 @@ import {
   companyKey,
   companyMeans,
   companyParty,
-  companyRecords,
   correctionFor,
   daysApart,
   filterMovements,
   isMark,
-  matchCompany,
-  paidExpenses,
   pendingMatches,
   personalMonths,
   personalUncovered,
   problemOf,
+  recordDate,
+  relateCompany,
   relationsOf,
   standingLink,
   taxExpense,
@@ -55,17 +54,15 @@ import {
   type ProfitDistribution,
   type TaxPeriod,
 } from "../lib/types";
+import { anchor } from "../lib/pending";
+import { useArrival } from "../lib/useArrival";
 import { useCollection, usePlatforms } from "../lib/useCollection";
-import { MONTHS, isMonth } from "../lib/period";
+import { MONTHS, isMonth, monthYear } from "../lib/period";
 import { useYear } from "../lib/year";
 
 const IN = "var(--viz-s1)";
 const OUT = "var(--viz-s2)";
 const LINK_DAYS = 62; // records offered around a transaction
-
-// "2026-03..." -> "Março/2026"
-const monthName = (date: string) => `${MONTHS[Number(date.slice(5, 7)) - 1]}/${date.slice(0, 4)}`;
-const recordDate = (r: CompanyRecord) => (r.wholeMonth ? monthName(r.date) : fmtDate(r.date));
 
 const sumSide = (list: CompanyMatch[], side: 1 | -1) =>
   list.reduce((s, { transaction: t }) => s + (t.amount * side > 0 ? t.amount * side : 0), 0);
@@ -94,7 +91,7 @@ function Movements({
       {matches.map((m) => {
         const t = m.transaction;
         return (
-          <li key={t.id} className="flex items-center @max-lg:flex-wrap">
+          <li key={t.id} data-item={t.id} className="flex items-center @max-lg:flex-wrap">
             {selected && (
               <label className="w-6 shrink-0 max-lg:flex max-lg:w-10 max-lg:items-center">
                 {isUnregistered(m) && (
@@ -307,7 +304,7 @@ function AbsentCard({
           // The whole row is the target of its checkbox.
           const Row = isExpense ? "label" : "div";
           return (
-            <li key={r.key}>
+            <li key={r.key} data-item={r.key}>
               <Row
                 className={`flex items-center py-2 pr-2 text-sm tabular-nums ${expenses.length ? "" : "pl-2"} ${
                   isExpense ? "cursor-pointer rounded-lg hover:bg-neutral-50 dark:hover:bg-neutral-800/50" : ""
@@ -368,10 +365,10 @@ function PersonalMonths({
     <div className="mt-4 border-t border-neutral-100 pt-2 dark:border-neutral-800">
       <ul className="divide-y divide-neutral-100 dark:divide-neutral-800">
         {months.map((m) => {
-          const name = monthName(m.month);
+          const name = monthYear(m.month);
           const action = m.registered ? "Atualizar" : "Adicionar";
           return (
-            <li key={m.month} className="flex items-center gap-2 py-1 text-sm tabular-nums sm:gap-4">
+            <li key={m.month} data-item={anchor.personal(m)} className="flex items-center gap-2 py-1 text-sm tabular-nums sm:gap-4">
               <span className="min-w-0 flex-1">
                 <span className="block">{name}</span>
                 <span className="block text-xs text-neutral-500 dark:text-neutral-400">
@@ -635,18 +632,20 @@ export default function CompanyAccount() {
   const failed = lists.some((l) => l.isError);
 
   const all = transactions.list.data ?? [];
-  const records = companyRecords(
-    imports.list.data ?? [],
-    paidExpenses(expenses.list.data ?? []),
-    profits.list.data ?? [],
-    platforms.name,
-  );
-  const matched = matchCompany(
-    all,
-    records,
-    new Map((rules.list.data ?? []).map((r) => [r.party, r.mark])),
-  );
-  const { matches, missing } = matched;
+  const matched = relateCompany({
+    transactions: all,
+    rules: rules.list.data ?? [],
+    imports: imports.list.data ?? [],
+    expenses: expenses.list.data ?? [],
+    profits: profits.list.data ?? [],
+    platformName: platforms.name,
+  });
+  const { records, matches, missing } = matched;
+  useArrival(ready, (p, id) => {
+    if (p) setPeriod(p);
+    setEditing(id);
+    return matches.some((m) => m.transaction.id === id);
+  });
   const inYear = (date: string) => date.startsWith(String(year));
   const current = matches.filter((m) => m.transaction.date.startsWith(period));
   const pending = pendingMatches(matches, String(year));

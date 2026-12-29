@@ -1,4 +1,5 @@
-import { createdDay } from "./coverage";
+import { addMonths } from "./card";
+import { addDays, createdDay, monthsBetween } from "./coverage";
 import { isMonth } from "./period";
 
 // A platform reference is the id of a `platforms` record (a relation), so a
@@ -142,6 +143,34 @@ export function duePayments(
   ];
 }
 
+// The date to register a payment on: today or, for one due in a past month, its due
+// day (the month's last when it has no such day), as only an expense of that month
+// settles it.
+export function paymentDate(due: string, today: string) {
+  if (due.slice(0, 7) >= today.slice(0, 7)) return today;
+  const last = addDays(`${addMonths(due.slice(0, 7), 1)}-01`, -1);
+  return due < last ? due : last;
+}
+
+// Everything late, of any month, oldest first. A service counts from the day it was
+// added, so a new one never brings up what was due before it; when that is not known,
+// only in the current month. A bill entered in the month under the name of
+// its service is the same payment, even when it is not due yet.
+export function overduePayments(services: RecurringService[], expenses: Expense[], today: string): DuePayment[] {
+  const current = today.slice(0, 7);
+  const late = services.flatMap((service) => {
+    const own = expenses.filter((e) => expenseMatchesService(e, service.name));
+    const added = service.created ? createdDay(service.created) : current;
+    return monthsBetween(added.slice(0, 7), current)
+      .filter((month) => !own.some((e) => e.date.startsWith(month)))
+      .flatMap((month) => duePayments([service], [], month, today))
+      .filter((d) => d.date >= added);
+  });
+  return [...late, ...duePayments([], expenses, "", today)]
+    .filter((d) => d.overdue)
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
 export interface ProfitDistribution extends BaseRecord {
   month: string;
   amount: number;
@@ -192,6 +221,11 @@ export function irrfShare(month: string, amount: number, distributions: ProfitDi
 // Whether the IRRF stored, of a record or added up, is not what the rule gives.
 export const irrfDiverges = (stored: number, expected: number, year: number) =>
   year >= IRRF_START_YEAR && Math.abs(stored - expected) >= 0.01;
+
+// Whether a month's distributions carry IRRF: some was stored, or the rule charges it
+// on their total and none was.
+export const irrfApplies = (monthTotal: number, stored: number, year: number) =>
+  year >= IRRF_START_YEAR && (stored > 0 || suggestedIrrf(monthTotal, year) > 0);
 
 // The distributions, of any year, whose stored IRRF is not their share of the month's.
 export const irrfDivergences = (distributions: ProfitDistribution[]) =>

@@ -1,21 +1,13 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { pb } from "./pb";
 import type { PlatformRecord } from "./types";
 
 type Options = { sort?: string; expand?: string };
 
-// Generic CRUD bound to a PocketBase collection, wired to TanStack Query so
-// the list refreshes automatically after any mutation.
-export function useCollection<T extends { id: string }>(
-  name: string,
-  options: Options = {},
-) {
-  const qc = useQueryClient();
-  const key = [name, options.sort, options.expand];
-  const invalidate = () => qc.invalidateQueries({ queryKey: [name] });
-
-  const list = useQuery({
-    queryKey: key,
+// Every record of a collection, as a query: the same options share one cache.
+export const collectionQuery = <T>(name: string, options: Options = {}) =>
+  queryOptions({
+    queryKey: [name, options.sort, options.expand],
     queryFn: () =>
       pb.collection(name).getFullList<T>({
         sort: options.sort ?? "-created",
@@ -26,6 +18,17 @@ export function useCollection<T extends { id: string }>(
         requestKey: null,
       }),
   });
+
+// Generic CRUD bound to a PocketBase collection, wired to TanStack Query so
+// the list refreshes automatically after any mutation.
+export function useCollection<T extends { id: string }>(
+  name: string,
+  options: Options = {},
+) {
+  const qc = useQueryClient();
+  const invalidate = () => qc.invalidateQueries({ queryKey: [name] });
+
+  const list = useQuery(collectionQuery<T>(name, options));
 
   const create = useMutation({
     mutationFn: (data: Record<string, unknown>) => pb.collection(name).create<T>(data),

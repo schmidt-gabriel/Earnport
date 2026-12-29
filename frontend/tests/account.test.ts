@@ -246,6 +246,7 @@ test("the typed balance is compared with the statement of that moment", () => {
   assert.deepEqual(check("2026-10-02 12:00", 70.3), ["B", 0.2, true]);
   assert.deepEqual(check("2026-10-04 12:00", 60.1), ["C", -15, false]); // nothing later imported yet
   assert.deepEqual(check("2026-10-03 08:00", 75.1), ["C", 0, false]);
+  assert.deepEqual(check("2026-10-03 07:00", 60.1), ["B", -10, false]); // typed on the last day imported
   assert.deepEqual(check("2026-09-30 12:00", 50), [undefined, 0, true]); // typed before the statement starts
   assert.deepEqual(check("2026-10-02 12:00", 0), ["B", -70.1, true]); // a typed zero counts
 });

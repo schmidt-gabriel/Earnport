@@ -1,6 +1,15 @@
 // Bank account statement (Pessoa Física): CSV parsing, category inference and
 // the figures of the Conta page. Pure, no React/IO.
-import { OTHER, UNKNOWN, byPayee, categoryOptions, inferCategory, merchantKey } from "./card";
+import {
+  OTHER,
+  UNKNOWN,
+  byPayee,
+  categoryOptions,
+  inferCategory,
+  merchantKey,
+  type CardInvoice,
+  type CardTransaction,
+} from "./card";
 import { isPersonalDistribution } from "./types";
 import { serialToDate, type Cell } from "./xlsx";
 
@@ -253,7 +262,7 @@ export const balanceAt = (transactions: AccountTransaction[], moment: string) =>
 
 // The balance typed in by hand against the statement's at that same moment. With
 // none typed, `at` is "" and `statement` is its last transaction. `reached` tells
-// whether something later was imported: until then the difference may only be what
+// whether a later day was imported (the same one may be stored halfway): until then the difference may only be what
 // is not in the statement yet. Expects oldest first.
 export function balanceCheck(
   transactions: AccountTransaction[],
@@ -268,7 +277,7 @@ export function balanceCheck(
     typed,
     statement,
     difference: at && statement ? (cents(typed) - cents(statement.balance)) / 100 : 0,
-    reached: !!at && !!last && last.date > at,
+    reached: !!at && !!last && last.date.slice(0, 10) > at.slice(0, 10),
   };
 }
 
@@ -313,6 +322,35 @@ export function matchCardBills(
     return !near;
   });
   return { bills, unmatched };
+}
+
+export const cardBills = (transactions: AccountTransaction[], invoices: CardInvoice[], purchases: CardTransaction[]) =>
+  matchCardBills(
+    transactions,
+    invoices.map((i) => ({
+      month: i.month,
+      elsewhere: i.paid_elsewhere,
+      total: purchases.filter((p) => p.invoice === i.id).reduce((s, p) => s + p.amount, 0),
+    })),
+  );
+
+// The date a bill is listed under. With no payment to date it, it waits in the
+// latest month of the statement; one paid elsewhere goes back to its own month once
+// that is past.
+export const billDate = (b: BillMatch, latest: string) =>
+  b.paidAt || (b.elsewhere && b.month < latest ? b.month : latest);
+
+// Whether the statement should show the payment of a bill and does not: it covers the
+// due day (the month's last one when not set), which a weekend moves to Monday, and
+// goes on after it.
+export function billUnpaid(b: BillMatch, statement: { from: string; to: string }, dueDay = 0) {
+  if (b.paidAt || b.elsewhere || cents(b.total) <= 0) return false;
+  const [year, month] = b.month.split("-").map(Number);
+  const length = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const due = new Date(Date.UTC(year, month - 1, Math.min(dueDay || length, length)));
+  while (due.getUTCDay() % 6 === 0) due.setUTCDate(due.getUTCDate() + 1);
+  const day = due.toISOString().slice(0, 10);
+  return statement.from.slice(0, 10) <= day && statement.to.slice(0, 10) > day;
 }
 
 export interface ProfitRecord {
@@ -430,6 +468,13 @@ export interface TransferMatch {
   amount: number; // as the bank account sees it: negative when sent
   status: "ok" | "not-in-broker" | "not-in-bank" | "unknown";
 }
+
+export const TRANSFER_STATUS: Record<TransferMatch["status"], string> = {
+  ok: "", // only what does not match is worth a word
+  "not-in-broker": "Não chegou na corretora",
+  "not-in-bank": "Não está na conta",
+  unknown: "Sem extrato da corretora",
+};
 
 const TRANSFER_DAYS = 3;
 

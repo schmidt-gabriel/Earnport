@@ -42,7 +42,7 @@ export default function Forecast() {
   const profits = useCollection<ProfitDistribution>("profit_distributions", { sort: "month" });
   const settings = useCollection("settings_invest", { sort: "-updated" });
   const recurringRules = useCollection<RecurringRule>("recurring_rules_invest", { sort: "updated" });
-  const { today, periods } = usePersonalCoverage();
+  const { today, periods, ...coverage } = usePersonalCoverage();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -50,8 +50,8 @@ export default function Forecast() {
     transactions.list, accountRules.list, invoices.list, purchases.list, cardRules.list, profits.list,
     settings.list, recurringRules.list,
   ];
-  const ready = lists.every((l) => l.data);
-  const failed = lists.some((l) => l.isError);
+  const ready = coverage.ready && lists.every((l) => l.data);
+  const failed = coverage.failed || lists.some((l) => l.isError);
 
   const all = transactions.list.data ?? [];
   // Two spellings of a name may each have a rule: the latest one counts.

@@ -21,6 +21,7 @@ import CompanyAccount from "./pages/CompanyAccount";
 import BankAccount from "./pages/BankAccount";
 import CreditCard from "./pages/CreditCard";
 import Forecast from "./pages/Forecast";
+import Pending from "./pages/Pending";
 
 // Landing route. The CNPJ Dashboard owns "/", so a reload while the Pessoa
 // Física side was in use is bounced over to it. It has to be a component (not
@@ -50,6 +51,8 @@ export default function App() {
           <Route path="lucros" element={<ProfitDistributions />} />
           <Route path="impostos" element={<Taxes />} />
           <Route path="comparativo" element={<YearComparison />} />
+          <Route path="pendencias" element={<Pending />} />
+          <Route path="pf/pendencias" element={<Pending />} />
           <Route path="config/:section?" element={<Config />} />
 
           {/* Pessoa Física: geral, conta investimento, renda fixa, FIIs, conta, cartão e previsão. */}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
+import { useArrival } from "../lib/useArrival";
 import { useCollection } from "../lib/useCollection";
 import { brl, fromDateInput, num, pb } from "../lib/pb";
 import { BILLS, POWER, WATER } from "../lib/account";
@@ -328,6 +329,12 @@ export default function CreditCard() {
 
   const edit = (id: string) => setEditing(allTransactions.find((t) => t.id === id) ?? null);
   const ruleOf = (t: CardTransaction) => allRules.find((r) => r.merchant === merchantKey(t.merchant));
+
+  useArrival(ready, (p, id) => {
+    if (p) setPicked(p);
+    edit(id);
+    return allTransactions.some((t) => t.id === id);
+  });
 
   // Writes the purchase's own category on every installment already imported.
   async function setOwnCategory(target: CardTransaction, category: string) {
