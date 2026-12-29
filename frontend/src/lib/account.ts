@@ -340,16 +340,17 @@ export const cardBills = (transactions: AccountTransaction[], invoices: CardInvo
 export const billDate = (b: BillMatch, latest: string) =>
   b.paidAt || (b.elsewhere && b.month < latest ? b.month : latest);
 
-// Whether the statement should already show the payment of a bill and does not: it
-// goes on after the due day (the month's last one when not set), which a weekend
-// moves to Monday.
-export function billUnpaid(b: BillMatch, statementEnd: string, dueDay = 0) {
+// Whether the statement should show the payment of a bill and does not: it covers the
+// due day (the month's last one when not set), which a weekend moves to Monday, and
+// goes on after it.
+export function billUnpaid(b: BillMatch, statement: { from: string; to: string }, dueDay = 0) {
   if (b.paidAt || b.elsewhere || cents(b.total) <= 0) return false;
   const [year, month] = b.month.split("-").map(Number);
   const length = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const due = new Date(Date.UTC(year, month - 1, Math.min(dueDay || length, length)));
   while (due.getUTCDay() % 6 === 0) due.setUTCDate(due.getUTCDate() + 1);
-  return statementEnd.slice(0, 10) > due.toISOString().slice(0, 10);
+  const day = due.toISOString().slice(0, 10);
+  return statement.from.slice(0, 10) <= day && statement.to.slice(0, 10) > day;
 }
 
 export interface ProfitRecord {

@@ -28,7 +28,7 @@ export const createdDay = (created: string) => localDay(new Date(created.replace
 const importedOn = (rows: { created: string }[]) =>
   createdDay(rows.reduce((last, r) => (r.created > last ? r.created : last), ""));
 
-const monthsBetween = (first: string, last: string) => {
+export const monthsBetween = (first: string, last: string) => {
   const months: string[] = [];
   for (let m = first; m <= last; m = addMonths(m, 1)) months.push(m);
   return months;
@@ -125,7 +125,7 @@ export interface CoverageAlert {
 
 const EXPORT_DAYS = 90;
 
-const addDays = (day: string, count: number) =>
+export const addDays = (day: string, count: number) =>
   new Date(Date.parse(day) + count * 86_400_000).toISOString().slice(0, 10);
 
 // `exportable` is for the bank that only exports the last 90 days.

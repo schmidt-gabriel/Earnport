@@ -56,11 +56,10 @@ import { indexerOf, isTesouro, positionOf, ratesOf, type Investment, type Stored
 import type { Mode } from "./mode";
 import { fmtDate, monthLabel, monthYear } from "./period";
 import {
-  duePayments,
   expenseIsUsd,
   expenseLabel,
-  expenseMatchesService,
   irrfDivergences,
+  overduePayments,
   type Expense,
   type ImportRecord,
   type PlatformRecord,
@@ -77,7 +76,6 @@ export interface PendingItem {
   detail: string;
   amount?: number; // of a difference, how much it is
   usd?: boolean; // `amount` is in USD
-  count: number; // records behind the line
   to: string; // the page, on the right period, asked to show the item
 }
 
@@ -93,17 +91,17 @@ export const anchor = {
   balance: "balance",
 };
 
-type Line = Omit<PendingItem, "key" | "side" | "count" | "to"> & { count?: number; period?: string; item: string };
+type Line = Omit<PendingItem, "key" | "side" | "to"> & { period?: string; item: string };
 
 // Two rows may be alike (the same amount sent twice in a day), so the key counts them.
 function finish(side: Mode, lines: Line[]): PendingItem[] {
   const seen = new Map<string, number>();
-  return lines.map(({ period, item, count = 1, ...line }) => {
-    const base = `${line.page}:${line.kind}:${item}`;
+  return lines.map(({ period, item, ...line }) => {
+    const base = `${line.page}:${line.kind}:${period ?? ""}:${item}`;
     const nth = (seen.get(base) ?? 0) + 1;
     seen.set(base, nth);
     const query = new URLSearchParams({ ...(period && { p: period }), t: item });
-    return { ...line, key: nth > 1 ? `${base}#${nth}` : base, side, count, to: `${line.page}?${query}` };
+    return { ...line, key: nth > 1 ? `${base}#${nth}` : base, side, to: `${line.page}?${query}` };
   });
 }
 
@@ -144,7 +142,6 @@ function unidentified<T extends { id: string; amount: number }>(
       label: nameOf(last),
       detail: group.length > 1 ? entries(group.length) : fmtDate(dateOf(last)),
       amount: group.reduce((sum, row) => sum + cents(row.amount), 0) / 100,
-      count: group.length,
       period: monthOf(last),
       item: last.id,
     };
@@ -166,25 +163,16 @@ export interface CompanyData {
 
 // `today` is "YYYY-MM-DD".
 export function companyPending(data: CompanyData, today: string): PendingItem[] {
-  const late = duePayments(data.services, data.expenses, "", today).filter((d) => d.overdue);
-  const overdue = late
-    // A bill registered under the name of its service is the same payment.
-    .filter(
-      ({ service, date }) =>
-        !service ||
-        !late.some((o) => o.expense && o.date.slice(0, 7) === date.slice(0, 7) && expenseMatchesService(o.expense, service.name)),
-    )
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .map(({ date, service, expense }): Line => ({
-      page: "/despesas",
-      kind: "Atrasada",
-      label: expense ? expenseLabel(expense) : service!.name,
-      detail: fmtDate(date),
-      amount: (expense ? expense.amount : service!.default_amount) || undefined,
-      usd: !!expense && expenseIsUsd(expense),
-      period: date.slice(0, 7),
-      item: (expense ?? service!).id,
-    }));
+  const overdue = overduePayments(data.services, data.expenses, today).map(({ date, service, expense }): Line => ({
+    page: "/despesas",
+    kind: "Atrasada",
+    label: expense ? expenseLabel(expense) : service!.name,
+    detail: fmtDate(date),
+    amount: (expense ? expense.amount : service!.default_amount) || undefined,
+    usd: !!expense && expenseIsUsd(expense),
+    period: date.slice(0, 7),
+    item: (expense ?? service!).id,
+  }));
 
   const names = new Map(data.platforms.map((p) => [p.id, p.name]));
   const related = relateCompany({ ...data, platformName: (id) => names.get(id ?? "") ?? "" });
@@ -217,7 +205,6 @@ export function companyPending(data: CompanyData, today: string): PendingItem[] 
     label: monthYear(m.month),
     detail: entries(m.count),
     amount: m.amount,
-    count: m.count,
     period: m.month,
     item: anchor.personal(m),
   }));
@@ -293,7 +280,7 @@ function accountLines(data: PersonalData, settings: PersonalData["settings"][num
   const page = "/pf/conta";
   const rules = accountRuleMap(transactions, data.rules, profits);
   const of = (category: string) => transactions.filter((t) => accountCategoryOf(t, rules) === category);
-  const latest = transactions.at(-1)?.date ?? "";
+  const covered = { from: transactions[0]?.date ?? "", to: transactions.at(-1)?.date ?? "" };
   const months = new Set(transactions.map((t) => t.date.slice(0, 7)));
   // The page offers only months with something in them; the others show in the year.
   const periodOf = (date: string) => (months.has(date.slice(0, 7)) ? date.slice(0, 7) : date.slice(0, 4));
@@ -305,7 +292,7 @@ function accountLines(data: PersonalData, settings: PersonalData["settings"][num
     label: `Fatura ${monthLabel(b.month)}`,
     detail: b.paidAt && `Paga em ${fmtDate(b.paidAt)}`,
     amount,
-    period: periodOf(billDate(b, latest.slice(0, 7))),
+    period: periodOf(billDate(b, covered.to.slice(0, 7))),
     item: anchor.bill(b),
   });
   return [
@@ -336,7 +323,7 @@ function accountLines(data: PersonalData, settings: PersonalData["settings"][num
       .filter((b) => b.paidAt && cents(b.paid) !== cents(b.total))
       .map((b) => invoice(b, "Diferença", (cents(b.paid) - cents(b.total)) / 100)),
     ...bills
-      .filter((b) => billUnpaid(b, latest, settings.card_due_day))
+      .filter((b) => billUnpaid(b, covered, settings.card_due_day))
       .map((b) => invoice(b, "Sem pagamento no extrato", b.total)),
     ...unmatched.map((t): Line => ({
       page,
@@ -386,12 +373,11 @@ function titleLines(investments: Investment[], settings: StoredRates, today: str
       ...(inv.applied_at ? [] : [{ ...line, kind: "Sem data de aplicação", detail: "" }]),
     ];
   });
-  // The rates are shared by every title, so one line stands for them all.
-  const pending = all.filter((p) => !p.today).map((p) => p.investment);
-  if (pending.length) {
+  // The rates are shared by every title, so one line stands for all of a page.
+  for (const [page, pending] of groupBy(all.filter((p) => !p.today).map((p) => p.investment), titlePage)) {
     const missing = (indexer: string) => pending.some((inv) => indexerOf(inv) === indexer);
     lines.push({
-      page: titlePage(pending[0]),
+      page,
       kind: "Estimativa pendente",
       label: !missing("selic")
         ? "Informe IPCA estimado"
@@ -399,7 +385,6 @@ function titleLines(investments: Investment[], settings: StoredRates, today: str
           ? "Informe IPCA e Selic estimados"
           : "Informe Selic estimada",
       detail: `${pending.length} ${pending.length === 1 ? "título" : "títulos"}`,
-      count: pending.length,
       item: pending[0].id,
     });
   }

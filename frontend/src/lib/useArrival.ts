@@ -10,25 +10,28 @@ const PERIOD = /^\d{4}(-(0[1-9]|1[0-2]))?$/;
 // sight; with none there, as after a reimport, the period is all there is.
 export function useArrival(ready: boolean, arrive: (period: string, item: string) => boolean) {
   const [params, setParams] = useSearchParams();
-  const [target, setTarget] = useState<{ selector: string } | null>(null);
+  const [target, setTarget] = useState<{ opened: boolean; item: string } | null>(null);
   const period = params.get("p") ?? "";
   const item = params.get("t") ?? "";
 
   useEffect(() => {
     if (!ready || (!period && !item)) return;
     window.scrollTo(0, 0);
-    const opened = arrive(PERIOD.test(period) ? period : "", item);
-    setTarget({ selector: opened ? "[data-overlay] button" : `[data-item="${CSS.escape(item)}"]` });
+    setTarget({ opened: arrive(PERIOD.test(period) ? period : "", item), item });
     setParams({}, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, period, item]);
 
-  // By now the page shows the period, or the form.
+  // By now the page shows the period, or the form, whose first field (or title, with
+  // none) gets the focus.
   useEffect(() => {
-    const el = target && document.querySelector<HTMLElement>(target.selector);
+    if (!target) return;
+    const find = (selector: string) => document.querySelector<HTMLElement>(selector);
+    const field = target.opened ? find("[data-overlay] :is(input, select, textarea):enabled") : null;
+    const el = field ?? find(target.opened ? "[data-overlay] h2" : `[data-item="${CSS.escape(target.item)}"]`);
     if (!el) return;
-    if (!el.matches("button")) el.tabIndex = -1;
-    el.scrollIntoView({ block: "center" });
+    if (!field) el.tabIndex = -1;
+    if (!target.opened) el.scrollIntoView({ block: "center" });
     el.focus({ preventScroll: true });
   }, [target]);
 }

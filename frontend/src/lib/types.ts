@@ -1,4 +1,4 @@
-import { createdDay } from "./coverage";
+import { createdDay, monthsBetween } from "./coverage";
 import { isMonth } from "./period";
 
 // A platform reference is the id of a `platforms` record (a relation), so a
@@ -140,6 +140,24 @@ export function duePayments(
       .filter((e) => e.scheduled && e.date.startsWith(period))
       .map((expense) => ({ ...entry(expense.date.slice(0, 10), expensePaid(expense)), expense })),
   ];
+}
+
+// Everything late, of any month, oldest first. A service counts in every month from
+// the one it was added in, so a new one never brings up older months; when that is
+// not known, only in the current one. A bill entered in the month under the name of
+// its service is the same payment, even when it is not due yet.
+export function overduePayments(services: RecurringService[], expenses: Expense[], today: string): DuePayment[] {
+  const current = today.slice(0, 7);
+  const late = services.flatMap((service) => {
+    const own = expenses.filter((e) => expenseMatchesService(e, service.name));
+    const added = service.created ? createdDay(service.created).slice(0, 7) : current;
+    return monthsBetween(added, current)
+      .filter((month) => !own.some((e) => e.date.startsWith(month)))
+      .flatMap((month) => duePayments([service], [], month, today));
+  });
+  return [...late, ...duePayments([], expenses, "", today)]
+    .filter((d) => d.overdue)
+    .sort((a, b) => a.date.localeCompare(b.date));
 }
 
 export interface ProfitDistribution extends BaseRecord {

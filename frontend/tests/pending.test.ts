@@ -80,7 +80,7 @@ test("personal expenses wait for their distribution before 2026 only", () => {
 
 test("only what is overdue and unpaid, once per bill", () => {
   const service = (id: string, name: string, exp_day: number, default_amount = 100) =>
-    ({ id, name, exp_day, default_amount, created: "2026-01-01 12:00:00.000Z" });
+    ({ id, name, exp_day, default_amount, created: importedAt("2026-10-01 12:00") });
   const items = company({
     services: [service("s1", "Aluguel", 5), service("s2", "Internet", 9, 0), service("s3", "Contador", 15), service("s4", "Curso", 2)],
     expenses: [
@@ -98,6 +98,28 @@ test("only what is overdue and unpaid, once per bill", () => {
   ]);
   assert.deepEqual(items.map((i) => i.usd), [true, false, false]);
   assert.equal(items[2].to, "/despesas?p=2026-10&t=s2");
+});
+
+test("a service stays, a line per month, until each one is settled", () => {
+  const service = { id: "s", name: "Aluguel", exp_day: 31, default_amount: 100, created: importedAt("2026-07-20 12:00") };
+  const run = (expenses: Expense[] = [], more: object = {}) =>
+    company({ services: [{ ...service, ...more }], expenses }).map((i) => [i.detail, i.to]);
+  assert.deepEqual(run(), [
+    ["31/07/2026", "/despesas?p=2026-07&t=s"],
+    ["31/08/2026", "/despesas?p=2026-08&t=s"],
+    ["31/09/2026", "/despesas?p=2026-09&t=s"], // as Despesas writes it
+  ]);
+  assert.equal(new Set(company({ services: [service] }).map((i) => i.key)).size, 3);
+  // Neither an older expense nor an unknown date brings up older months.
+  assert.equal(run([expense("e", "2026-03-31", { payee: "Aluguel" })]).length, 3);
+  assert.deepEqual(run([], { created: undefined, exp_day: 5 }), [["05/10/2026", "/despesas?p=2026-10&t=s"]]);
+  assert.deepEqual(run([expense("e", "2026-08-02", { payee: "ALUGUEL" })]).map(([day]) => day), ["31/07/2026", "31/09/2026"]);
+  // The bill of the month stands for the service, late or not due yet.
+  assert.deepEqual(run([expense("e", "2026-08-02", { payee: "Aluguel", scheduled: true })]).map(([, to]) => to), [
+    "/despesas?p=2026-07&t=s", "/despesas?p=2026-08&t=e", "/despesas?p=2026-09&t=s",
+  ]);
+  const later = expense("e", "2026-10-28", { payee: "Aluguel", scheduled: true });
+  assert.deepEqual(run([later], { exp_day: 5, created: importedAt("2026-10-01 12:00") }), []);
 });
 
 test("an IRRF off the rule tells by how much", () => {
@@ -130,7 +152,7 @@ test("what nobody identified is one line per name, opening the latest", () => {
     ["/pf/conta", "Não identificado", "Fulano", "2 lançamentos", -25.1],
     ["/pf/conta", "Não identificado", "Fulano", "02/09/2026", 7],
   ]);
-  assert.deepEqual(items.map((i) => [i.count, i.to]), [[2, "/pf/conta?p=2026-10&t=t2"], [1, "/pf/conta?p=2026-09&t=t1"]]);
+  assert.deepEqual(items.map((i) => i.to), ["/pf/conta?p=2026-10&t=t2", "/pf/conta?p=2026-09&t=t1"]);
   const rules = [{ id: "r", party: "out:FULANO", category: "Não identificado" }];
   assert.equal(personal({ transactions, rules }).length, 1);
 });
@@ -204,6 +226,13 @@ test("invoices against their payments", () => {
   assert.equal(run("2026-10-13", { paid_elsewhere: true }).length, 1);
   assert.equal(run("2026-10-13", {}, 0).length, 1); // with no due day, once the month is over
 
+  // Due before the first day of the statement, which cannot tell.
+  const from = (first: string) =>
+    noImport(personal({ transactions: statement([first, "Saque", -1], ["2026-10-20", "Saque", -1]), invoices, purchases, settings: [{ card_due_day: 10 }] }))
+      .map((i) => i.label);
+  assert.deepEqual(from("2026-10-12"), ["Fatura Out/26"]);
+  assert.deepEqual(from("2026-10-13"), []);
+
   const unknown = statement(["2026-10-10", "Pagamento de fatura", -70]);
   assert.deepEqual(lines(personal({ transactions: unknown })), [
     ["/pf/conta", "Fatura não importada", "Cartão", "Paga em 10/10/2026", 70],
@@ -247,7 +276,8 @@ test("assets against the broker, and the titles themselves", () => {
   assert.deepEqual(lines(personal({ investments })), [
     ["/pf", "Vencido", "past", "14/10/2026", 100],
     ["/pf", "Sem data de aplicação", "undated", "", 100],
-    ["/pf", "Estimativa pendente", "Informe IPCA e Selic estimados", "2 títulos", undefined],
+    ["/pf", "Estimativa pendente", "Informe IPCA estimado", "1 título", undefined],
+    ["/pf/tesouro", "Estimativa pendente", "Informe Selic estimada", "1 título", undefined],
   ]);
   const settings = [{ ipca_rate: 0, ipca_rate_set: true }];
   const [, , rate] = personal({ investments, settings });

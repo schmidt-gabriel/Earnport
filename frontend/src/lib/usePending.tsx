@@ -8,6 +8,7 @@ import { localDay } from "./coverage";
 import type { FiiDividend, FiiHolding } from "./fiis";
 import type { Investment } from "./invest";
 import { moduleOf, savedMode, type Mode } from "./mode";
+import { pb } from "./pb";
 import { companyPending, personalPending, type CompanyData, type PendingItem, type PersonalData } from "./pending";
 import type { Expense, ImportRecord, PlatformRecord, ProfitDistribution, RecurringService } from "./types";
 import { collectionQuery } from "./useCollection";
@@ -37,9 +38,11 @@ const PERSONAL = {
   dividends: collectionQuery<FiiDividend>("fii_dividends_invest", { sort: "-payment_date" }),
 };
 
-// Every list here is always in use, so coming back to the tab would load all of them
-// each time. A change made in the app still reloads what it touched.
-const FRESH = 60_000;
+// Every list here is always in use, so coming back to the tab would load them all: that
+// is left to the lists of the page on screen. A change made in the app still reloads
+// what it touched.
+const OBSERVED = { staleTime: 60_000, refetchOnWindowFocus: false };
+const MINUTE = 60_000;
 
 export interface PendingSide {
   side: Mode;
@@ -47,8 +50,9 @@ export interface PendingSide {
   items: PendingItem[]; // empty unless ready, which is not the same as nothing pending
 }
 
+// A reload that fails keeps the complete list it had, which still counts.
 const combine = (results: UseQueryResult<unknown[]>[]) => ({
-  status: results.some((r) => r.isError)
+  status: results.some((r) => r.isError && !r.data)
     ? ("failed" as const)
     : results.every((r) => r.data)
       ? ("ready" as const)
@@ -60,17 +64,17 @@ function useSide<Data>(
   side: Mode,
   lists: Record<keyof Data, object>,
   itemsOf: (data: Data, today: string) => PendingItem[],
-  enabled: boolean,
+  { enabled, today, valid }: { enabled: boolean; today: string; valid: boolean },
 ): PendingSide {
-  const { status, data } = useQueries({
+  const { status: loaded, data } = useQueries({
     queries: Object.values(lists).map((query) => ({
       ...(query as ReturnType<typeof collectionQuery<unknown>>),
-      staleTime: FRESH,
+      ...OBSERVED,
       enabled,
     })),
     combine,
   });
-  const today = localDay(new Date());
+  const status = valid ? loaded : "failed";
   return useMemo(
     () => ({
       side,
@@ -98,6 +102,23 @@ const PendingContext = createContext<Pending | null>(null);
 
 export const usePending = () => useContext(PendingContext)!;
 
+// The day and whether the session still stands, both of which change with nothing
+// else happening. PocketBase answers an expired session with empty lists, not an error.
+function useNow() {
+  const read = () => ({ today: localDay(new Date()), valid: pb.authStore.isValid });
+  const [, refresh] = useState("");
+  useEffect(() => {
+    const check = () => refresh(JSON.stringify(read()));
+    const timer = window.setInterval(check, MINUTE);
+    const unsubscribe = pb.authStore.onChange(check);
+    return () => {
+      clearInterval(timer);
+      unsubscribe();
+    };
+  }, []);
+  return read();
+}
+
 // Mounted once, by the Layout: the sidebar is rendered twice.
 export function PendingProvider({ children }: { children: ReactNode }) {
   const client = useQueryClient();
@@ -113,8 +134,13 @@ export function PendingProvider({ children }: { children: ReactNode }) {
       clearTimeout(timer);
     };
   }, []);
-  const company = useSide<CompanyData>("pj", COMPANY, companyPending, painted || current === "pj");
-  const personal = useSide<PersonalData>("pf", PERSONAL, personalPending, painted || current === "pf");
+  const { today, valid } = useNow();
+  // Signed in again from another tab: what was loaded without a session is dropped.
+  useEffect(() => {
+    if (!valid) return () => void client.resetQueries();
+  }, [valid, client]);
+  const company = useSide<CompanyData>("pj", COMPANY, companyPending, { enabled: painted || current === "pj", today, valid });
+  const personal = useSide<PersonalData>("pf", PERSONAL, personalPending, { enabled: painted || current === "pf", today, valid });
 
   const value = useMemo((): Pending => {
     const sides = current === "pj" ? [company, personal] : [personal, company];
@@ -126,8 +152,12 @@ export function PendingProvider({ children }: { children: ReactNode }) {
       status,
       total: status === "ready" ? items.length : 0,
       countOf: (page) => items.filter((i) => i.page === page).length,
-      retry: () => client.refetchQueries({ type: "active", predicate: (q) => q.state.status === "error" }),
+      // Without a session, loading the app again leads to the login.
+      retry: () =>
+        valid
+          ? void client.refetchQueries({ type: "active", predicate: (q) => q.state.status === "error" })
+          : location.reload(),
     };
-  }, [company, personal, current, client]);
+  }, [company, personal, current, client, valid]);
   return <PendingContext.Provider value={value}>{children}</PendingContext.Provider>;
 }

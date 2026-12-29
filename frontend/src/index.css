@@ -51,7 +51,6 @@ html.dark body {
 
 /* The row a line of Pendências led to (lib/useArrival.ts), until something else is clicked. */
 [data-item]:focus {
-  border-radius: 0.5rem;
   outline: 2px solid #f59e0b;
 }
 

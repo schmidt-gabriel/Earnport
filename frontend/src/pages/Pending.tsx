@@ -59,7 +59,7 @@ function Side({ side, status, items, onRetry }: PendingSide & { onRetry: () => v
               </Button>
             </>
           ) : (
-            <p className="text-neutral-500 dark:text-neutral-400">Carregando...</p>
+            <p role="status" className="text-neutral-500 dark:text-neutral-400">Carregando...</p>
           )}
         </Card>
       )}

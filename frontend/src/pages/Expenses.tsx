@@ -3,7 +3,8 @@ import { useSearchParams } from "react-router-dom";
 import { useArrival } from "../lib/useArrival";
 import { useCollection } from "../lib/useCollection";
 import { confirmDelete } from "../lib/confirm";
-import { localDay } from "../lib/coverage";
+import { addMonths } from "../lib/card";
+import { addDays, localDay } from "../lib/coverage";
 import { useYear } from "../lib/year";
 import type { Expense, RecurringService } from "../lib/types";
 import {
@@ -92,16 +93,19 @@ export default function Expenses() {
   }
   // "Registrar" on an upcoming service row: opens the new-expense modal
   // pre-filled as paid today, which removes the pending row once saved.
-  function registerUpcoming(u: {
-    payee: string;
-    category: string;
-    notes: string;
-    amount: number;
-    payment_type: string;
-  }) {
+  function registerUpcoming(
+    u: {
+      payee: string;
+      category: string;
+      notes: string;
+      amount: number;
+      payment_type: string;
+    },
+    date = today,
+  ) {
     setEditing(null);
     setForm({
-      date: today,
+      date,
       payee: u.payee,
       category: u.category,
       amount: u.amount ? String(u.amount) : "",
@@ -175,7 +179,12 @@ export default function Expenses() {
     const expense = list.data?.find((x) => x.id === id);
     const service = upcomingIn(p || period).find((u) => u.key === id);
     if (expense) openEdit(expense);
-    else if (service) registerUpcoming(service);
+    else if (service) {
+      // Only an expense dated in its month settles it. The due day may not exist there.
+      const last = addDays(`${addMonths(service.date.slice(0, 7), 1)}-01`, -1);
+      const due = service.date < last ? service.date : last;
+      registerUpcoming(service, today.startsWith(due.slice(0, 7)) ? today : due);
+    }
     return !!expense || !!service;
   });
 

@@ -668,10 +668,13 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   the pages flag, of both sides and any period. `lib/pending.ts` (pure) turns it into lines, in the words of
   the pages; a new check on a page gets its line there. A count is of lines: entries that one name settles are a
   single line. Left out on purpose: the month or invoice still open, months the bank no longer
-  exports, what is not due yet, forecasts and limits, and recurring services of past months.
+  exports, what is not due yet, forecasts and limits. An unpaid recurring service stays, a line per month,
+  from the month it was added on (`overduePayments`); any expense of its name in the month takes its place, so
+  the list says nothing when Despesas shows both. Its line opens the form dated in that month.
   `PendingProvider` (`lib/usePending.tsx`), mounted once in `Layout`, feeds the sidebar, the chip in the top bar of a
   phone and the page. Nothing shows at zero or while loading, and a list that fails shows "!" and
-  "Não foi possível conferir", never a number; the counts by page stay for the side that did load. Its
+  "Não foi possível conferir", never a number; the counts by page stay for the side that did load. A reload that
+  fails keeps the list it had. An expired session counts as a failure, as PocketBase answers it with empty lists. Its
   queries use the sorts of the pages, to share their cache, and never include `/api/tax/compute`.
   A line opens its page with `?p=` (period) and `?t=` (record or `data-item` of a row), read once by
   `useArrival` (`lib/useArrival.ts`): the page sets the period and opens the record's form, else its row is
