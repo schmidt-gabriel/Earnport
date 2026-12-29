@@ -173,8 +173,16 @@ const MAX_DAYS = 10;
 const NEAR = 0.05; // how far a bill may be from its registered amount
 const MAX_PARTS = 12;
 
-export const daysApart = (a: string, b: string) =>
-  Math.abs(Date.parse(a.slice(0, 10)) - Date.parse(b.slice(0, 10))) / DAY;
+// Matching compares every transaction with every record, so each day is parsed once.
+const parsedDays = new Map<string, number>();
+function timeOf(date: string) {
+  const day = date.slice(0, 10);
+  let time = parsedDays.get(day);
+  if (time === undefined) parsedDays.set(day, (time = Date.parse(day)));
+  return time;
+}
+
+export const daysApart = (a: string, b: string) => Math.abs(timeOf(a) - timeOf(b)) / DAY;
 
 // null when they are too far apart to be the same thing.
 function distance(t: CompanyTransaction, r: CompanyRecord) {
@@ -293,19 +301,20 @@ export function matchCompany(
       });
   };
   pair((t, r) => {
+    // The amount rules out nearly every pair, so it comes before the dates.
+    const off = Math.min(...r.amounts.map((a) => Math.abs(cents(a) - cents(t.amount))));
+    // An expense typed from the assessment is not rounded as the DARF is.
+    if (off > 1 || (off > 0 && !(r.tax && isTaxPayment(t)))) return null;
     const sameMonth = r.kind === "expenses" && r.date.slice(0, 7) === t.date.slice(0, 7);
     const days = distance(t, r) ?? (sameMonth ? daysApart(t.date, r.date) : null);
     if (days === null) return null;
-    const off = Math.min(...r.amounts.map((a) => Math.abs(cents(a) - cents(t.amount))));
-    // An expense typed from the assessment is not rounded as the DARF is.
-    if (off > (r.tax && isTaxPayment(t) ? 1 : 0)) return null;
     return days + (sameName(t, r) ? 0 : 100) + off * 1000;
   });
   pair((t, r) => {
-    const days = distance(t, r);
     const [amount] = r.amounts;
-    if (r.kind !== "expenses" || days === null || !sameName(t, r)) return null;
-    return Math.abs(t.amount - amount) <= Math.abs(amount) * NEAR ? days : null;
+    if (r.kind !== "expenses" || !(Math.abs(t.amount - amount) <= Math.abs(amount) * NEAR)) return null;
+    const days = distance(t, r);
+    return days !== null && sameName(t, r) ? days : null;
   });
   for (const r of records) {
     const distribution = r.kind === "profit_distributions" && r.wholeMonth;
