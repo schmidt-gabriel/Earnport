@@ -16,6 +16,7 @@ import {
   MARK_LABEL,
   NO_FILTER,
   RELATION_LABEL,
+  absentRecords,
   companyKey,
   companyMeans,
   companyParty,
@@ -26,8 +27,10 @@ import {
   isMark,
   matchCompany,
   paidExpenses,
+  pendingMatches,
   personalMonths,
   personalUncovered,
+  problemOf,
   relationsOf,
   standingLink,
   taxExpense,
@@ -60,8 +63,6 @@ const IN = "var(--viz-s1)";
 const OUT = "var(--viz-s2)";
 const LINK_DAYS = 62; // records offered around a transaction
 
-const UNREGISTERED = RELATION_LABEL.unregistered;
-
 // "2026-03..." -> "Março/2026"
 const monthName = (date: string) => `${MONTHS[Number(date.slice(5, 7)) - 1]}/${date.slice(0, 4)}`;
 const recordDate = (r: CompanyRecord) => (r.wholeMonth ? monthName(r.date) : fmtDate(r.date));
@@ -69,10 +70,10 @@ const recordDate = (r: CompanyRecord) => (r.wholeMonth ? monthName(r.date) : fmt
 const sumSide = (list: CompanyMatch[], side: 1 | -1) =>
   list.reduce((s, { transaction: t }) => s + (t.amount * side > 0 ? t.amount * side : 0), 0);
 
+const isUnregistered = (m: CompanyMatch) => problemOf(m) === "unregistered";
 const noteOf = (m: CompanyMatch) => {
-  if (m.mark || m.refunded) return "";
-  if (!m.record) return UNREGISTERED;
-  return m.difference ? `Diferença ${brl(m.difference)}` : "";
+  if (isUnregistered(m)) return RELATION_LABEL.unregistered;
+  return problemOf(m) ? `Diferença ${brl(m.difference)}` : "";
 };
 
 function Movements({
@@ -96,7 +97,7 @@ function Movements({
           <li key={t.id} className="flex items-center @max-lg:flex-wrap">
             {selected && (
               <label className="w-6 shrink-0 max-lg:flex max-lg:w-10 max-lg:items-center">
-                {noteOf(m) === UNREGISTERED && (
+                {isUnregistered(m) && (
                   <input
                     type="checkbox"
                     aria-label={`Selecionar ${companyParty(t.description)}, ${fmtDate(t.date)}`}
@@ -127,7 +128,7 @@ function Movements({
             {onAdd && (
               // Empty on a wide screen, so the amounts stay lined up.
               <span className="w-26 shrink-0 text-right @max-lg:-mt-1 @max-lg:w-full @max-lg:empty:hidden">
-                {noteOf(m) === UNREGISTERED && (
+                {isUnregistered(m) && (
                   <Button
                     variant="ghost"
                     aria-label={`Adicionar ${t.amount < 0 ? "despesa" : "nota"}: ${companyParty(t.description)}, ${fmtDate(t.date)}`}
@@ -247,7 +248,7 @@ function PendingCard({
 }) {
   const [wholeName, setWholeName] = useState(false);
   const selection = useSelection(
-    matches.filter((m) => noteOf(m) === UNREGISTERED).map((m) => m.transaction),
+    matches.filter(isUnregistered).map((m) => m.transaction),
     (t) => t.id,
   );
   const { chosen, saving } = selection;
@@ -648,8 +649,8 @@ export default function CompanyAccount() {
   const { matches, missing } = matched;
   const inYear = (date: string) => date.startsWith(String(year));
   const current = matches.filter((m) => m.transaction.date.startsWith(period));
-  const pending = matches.filter((m) => inYear(m.transaction.date) && noteOf(m));
-  const absent = missing.filter((r) => inYear(r.date));
+  const pending = pendingMatches(matches, String(year));
+  const absent = absentRecords(missing, String(year));
   const income = sumSide(current, 1);
   const spending = sumSide(current, -1);
 
@@ -778,7 +779,7 @@ export default function CompanyAccount() {
               { label: isMonth(period) ? "Resultado do mês" : "Resultado do ano", value: income - spending, icon: "wallet" },
               {
                 label: "Sem registro",
-                value: current.reduce((s, m) => s + (noteOf(m) === UNREGISTERED ? Math.abs(m.transaction.amount) : 0), 0),
+                value: current.reduce((s, m) => s + (isUnregistered(m) ? Math.abs(m.transaction.amount) : 0), 0),
                 icon: "question",
               },
             ]}

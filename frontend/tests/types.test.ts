@@ -1,6 +1,20 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { expenseCategories, expenseCountsInBrl, irrfDueDate, isTaxExpense, notesAfterEdit, serviceStarted, suggestedIrrf, type Expense } from "../src/lib/types";
+import {
+  duePayments,
+  expenseCategories,
+  expenseCountsInBrl,
+  irrfDivergences,
+  irrfDiverges,
+  irrfDueDate,
+  irrfShare,
+  isTaxExpense,
+  notesAfterEdit,
+  serviceStarted,
+  suggestedIrrf,
+  type Expense,
+  type ProfitDistribution,
+} from "../src/lib/types";
 import { importedAt } from "./helpers";
 
 const expense = (date: string, more: Partial<Expense> = {}): Expense => ({ id: date, date, category: "Internet", amount: 1, ...more });
@@ -86,4 +100,82 @@ test("the forms suggest one name for taxes and leave the other categories in use
     expenseCategories(["Imposto", "IMPOSTO", " impostos ", "DARF INSS", "Coworking", "INTERNET", undefined]),
     [...known, "Coworking", "INTERNET", undefined],
   );
+});
+
+const TODAY = "2026-10-15";
+const service = (name: string, exp_day: number) => ({ id: name, name, exp_day, created: "2026-08-20 12:00:00.000Z" });
+const SERVICES = [service("Aluguel", 5), service("Internet Sol", 15), service("Contador", 31)];
+const due = (period: string, expenses: Expense[] = [], services = SERVICES) =>
+  duePayments(services, expenses, period, TODAY).map((d) => [
+    d.service?.name ?? d.expense?.id,
+    d.date,
+    d.paid ? "paid" : d.overdue ? "overdue" : "due",
+  ]);
+
+test("a payment is late from the day after it was due", () => {
+  assert.deepEqual(due("2026-10"), [
+    ["Aluguel", "2026-10-05", "overdue"],
+    ["Internet Sol", "2026-10-15", "due"],
+    ["Contador", "2026-10-31", "due"],
+  ]);
+  assert.ok(due("2026-09").every(([, , state]) => state === "overdue"));
+  assert.ok(due("2026-11").every(([, , state]) => state === "due"));
+});
+
+test("a service is paid by its expense of that month, once that one is paid", () => {
+  const aluguel = (more: Partial<Expense>) => due("2026-10", [expense("2026-10-09", { payee: "aluguel", ...more })], [SERVICES[0]])[0][2];
+  assert.equal(aluguel({}), "paid");
+  assert.equal(aluguel({ scheduled: true }), "overdue");
+  assert.equal(aluguel({ date: "2026-09-09" }), "overdue");
+});
+
+test("scheduled expenses are found in any month, services only in the current one", () => {
+  const expenses = [
+    expense("2025-12-10 12:00:00.000Z", { scheduled: true }),
+    expense("2026-02-10 12:00:00.000Z", { scheduled: true, paid: true }),
+    expense("2026-03-10 12:00:00.000Z"), // a regular one was never due
+    expense("2026-10-15 12:00:00.000Z", { scheduled: true }),
+  ];
+  const [old, settled, , now] = expenses.map((e) => e.id);
+  const inOctober = due("2026-10");
+  assert.deepEqual(due("", expenses), [
+    ...inOctober,
+    [old, "2025-12-10", "overdue"],
+    [settled, "2026-02-10", "paid"],
+    [now, "2026-10-15", "due"],
+  ]);
+  assert.deepEqual(due("2026", expenses), [
+    ...inOctober,
+    [settled, "2026-02-10", "paid"],
+    [now, "2026-10-15", "due"],
+  ]);
+  assert.deepEqual(due("2025", expenses), [[old, "2025-12-10", "overdue"]]);
+});
+
+const profit = (id: string, month: string, amount: number, irrf?: number): ProfitDistribution => ({ id, month, amount, irrf });
+
+test("each distribution owes its share of the month's IRRF", () => {
+  const stored = [profit("a", "2026-10-05", 40_000), profit("b", "2026-11-05", 90_000)];
+  assert.equal(irrfShare("2026-10-20", 20_000, stored), 2000); // new, over the limit with "a"
+  assert.equal(irrfShare("2026-10-05", 40_000, stored, "a"), 0); // itself is not another
+  assert.equal(irrfShare("2025-10-20", 90_000, stored), 0);
+  assert.equal(irrfShare("", 90_000, stored), 0);
+  assert.equal(irrfShare("2026-10-20", 0, stored), 0);
+});
+
+test("a stored IRRF that is not its share is told, whatever the year", () => {
+  const distributions = [
+    profit("right", "2026-10-05", 40_000, 4000),
+    profit("missing", "2026-10-20", 20_000),
+    profit("exempt", "2026-11-05", 30_000, 3000),
+    profit("next", "2027-01-05", 60_000, 5999.98),
+    profit("before", "2025-10-05", 90_000, 9000), // no such tax then
+  ];
+  assert.deepEqual(
+    irrfDivergences(distributions).map((x) => [x.distribution.id, x.expected]),
+    [["missing", 2000], ["exempt", 0], ["next", 6000]],
+  );
+  assert.ok(!irrfDiverges(6000, 6000.004, 2026));
+  assert.ok(irrfDiverges(6000, 6000.02, 2026));
+  assert.ok(!irrfDiverges(6000, 0, 2025));
 });

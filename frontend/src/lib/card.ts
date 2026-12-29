@@ -141,6 +141,11 @@ export function inferCategory(merchant: string): string {
 export const categoryOf = (t: CardTransaction, rules: Map<string, string>) =>
   t.category || rules.get(merchantKey(t.merchant)) || inferCategory(t.merchant);
 
+// Nobody said what it is: neither the inference nor the user, who may also have
+// picked "Não identificado" on purpose.
+export const purchaseUnidentified = (t: CardTransaction, rules: Map<string, string>) =>
+  !t.category && !rules.get(merchantKey(t.merchant)) && inferCategory(t.merchant) === UNKNOWN;
+
 // The same purchase seen again: the same row, or another installment of it on
 // another invoice (banks put the odd cents on one of the installments).
 export const samePurchase = (a: ParsedTransaction, b: ParsedTransaction) =>

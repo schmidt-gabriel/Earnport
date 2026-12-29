@@ -1,4 +1,5 @@
 import { createdDay } from "./coverage";
+import { isMonth } from "./period";
 
 // A platform reference is the id of a `platforms` record (a relation), so a
 // rename in Config reaches every record. Resolve it with usePlatforms().name.
@@ -104,6 +105,43 @@ export const serviceStarted = (service: RecurringService, expenses: Expense[], y
   createdDay(service.created).slice(0, 7) <= ym ||
   expenses.some((e) => e.date.slice(0, 7) <= ym && expenseMatchesService(e, service.name));
 
+// Due today is not late yet. `today` is "YYYY-MM-DD".
+export const isOverdue = (due: string, today: string) => due.slice(0, 10) < today;
+
+export interface DuePayment {
+  date: string; // "YYYY-MM-DD"
+  paid: boolean;
+  overdue: boolean;
+  service?: RecurringService; // one of the two
+  expense?: Expense;
+}
+
+// What is or was to be paid in a period: a month, a year or, with "", any time.
+// The expenses entered as "a pagar" are those due in it. A recurring service is due
+// every month, so a whole year or no period only has the current month's.
+export function duePayments(
+  services: RecurringService[],
+  expenses: Expense[],
+  period: string,
+  today: string,
+): DuePayment[] {
+  const ym = isMonth(period) ? period : today.slice(0, 7);
+  const entry = (date: string, paid: boolean) => ({ date, paid, overdue: !paid && isOverdue(date, today) });
+  return [
+    ...(ym.startsWith(period) ? services : [])
+      .filter((s) => serviceStarted(s, expenses, ym))
+      .map((service) => {
+        const paid = expenses.some(
+          (e) => expensePaid(e) && expenseMatchesService(e, service.name) && e.date.startsWith(ym),
+        );
+        return { ...entry(`${ym}-${String(service.exp_day).padStart(2, "0")}`, paid), service };
+      }),
+    ...expenses
+      .filter((e) => e.scheduled && e.date.startsWith(period))
+      .map((expense) => ({ ...entry(expense.date.slice(0, 10), expensePaid(expense)), expense })),
+  ];
+}
+
 export interface ProfitDistribution extends BaseRecord {
   month: string;
   amount: number;
@@ -138,6 +176,31 @@ export const notesAfterEdit = (before: Pick<ProfitDistribution, "month" | "notes
 // this, and it is what flags a stored value that diverges from the rule.
 export const suggestedIrrf = (monthTotal: number, year: number) =>
   year >= IRRF_START_YEAR && monthTotal > IRRF_MONTHLY_LIMIT ? monthTotal * IRRF_RATE : 0;
+
+// What one distribution owes: its share of what the law charges on its month, the
+// other records of the month included. `excludeId` is the record itself, when stored.
+export function irrfShare(month: string, amount: number, distributions: ProfitDistribution[], excludeId?: string) {
+  if (!month || !amount) return 0;
+  const ym = month.slice(0, 7);
+  const others = distributions
+    .filter((d) => d.id !== excludeId && d.month.slice(0, 7) === ym)
+    .reduce((s, d) => s + d.amount, 0);
+  const monthIrrf = suggestedIrrf(others + amount, Number(ym.slice(0, 4)));
+  return monthIrrf ? Math.round(((monthIrrf * amount) / (others + amount)) * 100) / 100 : 0;
+}
+
+// Whether the IRRF stored, of a record or added up, is not what the rule gives.
+export const irrfDiverges = (stored: number, expected: number, year: number) =>
+  year >= IRRF_START_YEAR && Math.abs(stored - expected) >= 0.01;
+
+// The distributions, of any year, whose stored IRRF is not their share of the month's.
+export const irrfDivergences = (distributions: ProfitDistribution[]) =>
+  distributions
+    .map((distribution) => {
+      const { id, month, amount } = distribution;
+      return { distribution, expected: irrfShare(month, amount, distributions, id) };
+    })
+    .filter(({ distribution: d, expected }) => irrfDiverges(d.irrf ?? 0, expected, Number(d.month.slice(0, 4))));
 
 // Easter Sunday, in days counted on from the start of March (35 is April 4th).
 // Carter's method, good from 1900 to 2099.

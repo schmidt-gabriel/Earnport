@@ -658,5 +658,10 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   next to a separator removes the neighbouring digit. The placeholder defaults to the
   formatted zero. Config → Taxas uses it for its rates too; the other rates, quantities and
   days stay native `type="number"` inputs.
+- **What a page flags as needing attention is decided in `src/lib/`**, never in the component, so any
+  list of what is pending agrees with the pages: `pendingMatches`/`absentRecords`
+  (`companyAccount.ts`), `assetDifferences` (`assets.ts`), `duePayments` and `irrfDivergences`
+  (`types.ts`), `balanceCheck` and `accountUnidentified` (`account.ts`), `purchaseUnidentified`
+  (`card.ts`). They take the whole data, and `today` when it matters.
 - Every delete asks first, naming the item: `confirmDelete` in `lib/confirm.ts`.
 - No em dashes in written output.
