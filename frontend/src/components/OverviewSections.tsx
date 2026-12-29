@@ -12,6 +12,7 @@ import {
   expensePaid,
   IRRF_MONTHLY_LIMIT,
   IRRF_START_YEAR,
+  irrfApplies,
   irrfDiverges,
   suggestedIrrf,
 } from "../lib/types";
@@ -280,7 +281,7 @@ export function DistributionMeter() {
   const irrf = sumMonth(dist.list.data, (r) => r.irrf ?? 0, ym, (r) => r.month);
   const expected = suggestedIrrf(distributed, year);
   const limited = year >= IRRF_START_YEAR; // the R$50k mark did not exist before
-  const taxed = limited && irrf > 0;
+  const taxed = irrfApplies(distributed, irrf, year);
   const diverges = irrfDiverges(irrf, expected, year);
   return (
     <Meter

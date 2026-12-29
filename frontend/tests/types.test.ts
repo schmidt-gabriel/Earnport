@@ -4,6 +4,7 @@ import {
   duePayments,
   expenseCategories,
   expenseCountsInBrl,
+  irrfApplies,
   irrfDivergences,
   irrfDiverges,
   irrfDueDate,
@@ -178,4 +179,13 @@ test("a stored IRRF that is not its share is told, whatever the year", () => {
   assert.ok(!irrfDiverges(6000, 6000.004, 2026));
   assert.ok(irrfDiverges(6000, 6000.02, 2026));
   assert.ok(!irrfDiverges(6000, 0, 2025));
+});
+
+test("a month above the limit is not exempt because nothing was stored", () => {
+  assert.ok(irrfApplies(60_000, 0, 2026));
+  assert.ok(irrfApplies(60_000, 6000, 2026));
+  assert.ok(irrfApplies(30_000, 3000, 2026)); // withheld all the same
+  assert.ok(!irrfApplies(50_000, 0, 2026));
+  assert.ok(!irrfApplies(0, 0, 2026));
+  assert.ok(!irrfApplies(90_000, 9000, 2025));
 });

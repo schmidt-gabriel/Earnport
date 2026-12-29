@@ -193,6 +193,11 @@ export function irrfShare(month: string, amount: number, distributions: ProfitDi
 export const irrfDiverges = (stored: number, expected: number, year: number) =>
   year >= IRRF_START_YEAR && Math.abs(stored - expected) >= 0.01;
 
+// Whether a month's distributions carry IRRF: some was stored, or the rule charges it
+// on their total and none was.
+export const irrfApplies = (monthTotal: number, stored: number, year: number) =>
+  year >= IRRF_START_YEAR && (stored > 0 || suggestedIrrf(monthTotal, year) > 0);
+
 // The distributions, of any year, whose stored IRRF is not their share of the month's.
 export const irrfDivergences = (distributions: ProfitDistribution[]) =>
   distributions
