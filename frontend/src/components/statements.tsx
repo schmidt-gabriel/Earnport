@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  TRANSFER_STATUS,
   parseBrokerRows,
   parseStatementCsv,
   statementGaps,
@@ -9,6 +10,7 @@ import {
 } from "../lib/account";
 import { parseCompanyCsv } from "../lib/companyAccount";
 import { brl, fmtDate, num, pb } from "../lib/pb";
+import { anchor } from "../lib/pending";
 import { isZip, readXlsx } from "../lib/xlsx";
 import { Button, Card, Field, Input, Modal } from "./ui";
 
@@ -129,13 +131,6 @@ export function ImportModal({
   );
 }
 
-const TRANSFER_STATUS: Record<TransferMatch["status"], string> = {
-  ok: "", // only what does not match is worth a word
-  "not-in-broker": "Não chegou na corretora",
-  "not-in-bank": "Não está na conta",
-  unknown: "Sem extrato da corretora",
-};
-
 export function InvestmentTransfers({
   title,
   totals,
@@ -156,7 +151,7 @@ export function InvestmentTransfers({
       </div>
       <ul className="mt-3 divide-y divide-neutral-100 dark:divide-neutral-800">
         {transfers.map((t, i) => (
-          <li key={`${t.date}-${i}`} className="flex items-center justify-between gap-4 py-2 text-sm tabular-nums max-sm:flex-wrap max-sm:gap-y-0">
+          <li key={`${t.date}-${i}`} data-item={anchor.transfer(t)} className="flex items-center justify-between gap-4 py-2 text-sm tabular-nums max-sm:flex-wrap max-sm:gap-y-0">
             <span className="text-neutral-500 dark:text-neutral-400">{fmtDate(t.date)}</span>
             <span className="w-20">{t.amount < 0 ? "Enviado" : "Resgatado"}</span>
             <span
@@ -177,7 +172,7 @@ export function InvestmentTransfers({
 // Days with no statement, told by a jump in the balance.
 export function GapWarnings({ transactions }: { transactions: StatementRow[] }) {
   return statementGaps(transactions).map((g) => (
-    <p key={g.to} role="status" className={`text-sm tabular-nums ${WARN}`}>
+    <p key={g.to} data-item={anchor.gap(g)} role="status" className={`text-sm tabular-nums ${WARN}`}>
       Faltam lançamentos entre {fmtDate(g.from)} e {fmtDate(g.to)} ({brl(g.amount)}).
     </p>
   ));

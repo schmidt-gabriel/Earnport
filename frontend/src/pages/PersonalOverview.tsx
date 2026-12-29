@@ -16,6 +16,7 @@ import { invoiceAlerts, statementAlerts } from "../lib/coverage";
 import { paidPurchases, spentByCategory, topSpent, type SpentRow } from "../lib/overview";
 import { brl, num } from "../lib/pb";
 import type { ProfitDistribution } from "../lib/types";
+import { useArrival } from "../lib/useArrival";
 import { useCollection } from "../lib/useCollection";
 import { usePersonalCoverage } from "../lib/usePersonalCoverage";
 import { currentOrLatestMonth, isMonth, periodOf } from "../lib/period";
@@ -50,6 +51,11 @@ export default function PersonalOverview() {
   const months = [...new Set(all.map((t) => t.date.slice(0, 7)))];
   const years = [...new Set(months.map((m) => m.slice(0, 4)))];
   const period = periodOf(picked, months, currentOrLatestMonth(months));
+
+  useArrival(ready, (p) => {
+    if (p) setPicked(p);
+    return false;
+  });
 
   const current = all.filter((t) => t.date.startsWith(period));
   const summary = accountSummary(current, rules);

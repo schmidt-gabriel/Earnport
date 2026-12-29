@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { useArrival } from "../lib/useArrival";
 import { useCollection } from "../lib/useCollection";
 import { confirmDelete } from "../lib/confirm";
 import { useYear } from "../lib/year";
@@ -116,7 +117,13 @@ export default function ProfitDistributions() {
     await syncMonth(monthOf(d.month), undefined, d.id);
   }
 
-  const { year } = useYear();
+  const { year, setPeriod } = useYear();
+  useArrival(!!list.data, (p, id) => {
+    if (p) setPeriod(p);
+    const found = list.data?.find((d) => d.id === id);
+    if (found) openEdit(found);
+    return !!found;
+  });
   const rows = (list.data ?? []).filter((d) => yearOf(d.month) === String(year));
 
   // Annual total of the selected year, for the R$600k quota.

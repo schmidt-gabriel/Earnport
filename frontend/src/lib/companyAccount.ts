@@ -2,6 +2,7 @@
 // to among the records of the CNPJ side. Pure, no React/IO.
 import { cents, type StatementRow } from "./account";
 import { merchantKey } from "./card";
+import { fmtDate, monthYear } from "./period";
 import {
   IRRF_START_YEAR,
   TAX_CATEGORY,
@@ -388,6 +389,23 @@ export function matchCompany(
   const missing = records.filter((r) => !used.has(r.key) && !r.elsewhere && !!first && covered(r));
   return { matches, missing };
 }
+
+// Everything stored of the company: its records and what each transaction relates to.
+export function relateCompany(stored: {
+  transactions: CompanyTransaction[];
+  rules: CompanyRule[];
+  imports: ImportRecord[];
+  expenses: Expense[];
+  profits: ProfitDistribution[];
+  platformName: (id?: string) => string;
+}) {
+  const records = companyRecords(stored.imports, paidExpenses(stored.expenses), stored.profits, stored.platformName);
+  const marks = new Map(stored.rules.map((r) => [r.party, r.mark]));
+  return { records, ...matchCompany(stored.transactions, records, marks) };
+}
+
+// The day of a record, or its month when it was registered for the month.
+export const recordDate = (r: CompanyRecord) => (r.wholeMonth ? monthYear(r.date) : fmtDate(r.date));
 
 export interface PersonalMonth {
   month: string; // "YYYY-MM"

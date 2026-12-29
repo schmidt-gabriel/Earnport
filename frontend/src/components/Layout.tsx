@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { pb } from "../lib/pb";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useCollection } from "../lib/useCollection";
 import { applyTheme } from "../lib/theme";
-import { modeHome, moduleOf, saveMode, type Mode, type Module } from "../lib/mode";
+import { modeHome, moduleOf, pendingRoute, saveMode, savedMode, type Mode, type Module } from "../lib/mode";
+import { num, pb } from "../lib/pb";
+import { CHECK_FAILED, PendingProvider, usePending } from "../lib/usePending";
 import { useNumberFormat } from "../lib/useNumberFormat";
 import { configGroups } from "../pages/Config";
 
@@ -55,28 +56,91 @@ const TITLES: Record<Module, string> = {
 type NavItem = { to: string; label: string; end?: boolean; newTo?: string };
 type NavGroup = { label?: string; items: NavItem[] };
 
-// Name of a page, for the top bar.
-const navAll: NavItem[] = [...navMonthly, ...navAnnual, ...[...navPF, ...navConfig].flatMap((g) => g.items)];
+const PENDING = "Pendências";
+
+const navAll: NavItem[] = [
+  ...navMonthly,
+  ...navAnnual,
+  ...[...navPF, ...navConfig].flatMap((g) => g.items),
+  ...(["pj", "pf"] as const).map((mode) => ({ to: pendingRoute(mode), label: PENDING })),
+];
+
+export const pageName = (path: string) => navAll.find((item) => item.to === path)?.label;
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
-  `block rounded-lg py-2 pl-3 pr-8 text-sm font-medium max-lg:py-2.5 max-lg:pr-12 ${
+  `flex items-center justify-between gap-2 rounded-lg py-2 pl-3 text-sm font-medium max-lg:py-2.5 ${
     isActive
       ? "bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900"
       : "text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800"
   }`;
 
+// How many items are pending, or "!" when that is not known.
+function PendingBadge({ failed = false, count, className = "" }: { failed?: boolean; count: number; className?: string }) {
+  return (
+    <span
+      className={`shrink-0 rounded-full px-1.5 text-xs/5 font-semibold tabular-nums ${
+        failed
+          ? "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-400"
+          : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-400"
+      } ${className}`}
+    >
+      <span aria-hidden="true">{failed ? "!" : num(count)}</span>
+      <span className="sr-only">
+        {failed ? CHECK_FAILED.toLowerCase() : `${num(count)} ${count === 1 ? "pendência" : "pendências"}`}
+      </span>
+    </span>
+  );
+}
+
+// What is pending on both sides. Absent when there is nothing or it is still loading.
+function PendingRow({ mode }: { mode: Module }) {
+  const { status, total } = usePending();
+  const failed = status === "failed";
+  if (!failed && !total) return null;
+  return (
+    <>
+      <NavLink
+        to={pendingRoute(mode === "config" ? savedMode() : mode)}
+        className={(state) => `${linkClass(state)} pr-2`}
+      >
+        {PENDING}
+        <PendingBadge failed={failed} count={total} />
+      </NavLink>
+      <div className="my-2 border-t border-neutral-200 dark:border-neutral-800" />
+    </>
+  );
+}
+
 // Each row that can create a record carries a "+" at its right edge. It is
 // hidden until the pointer is over the row (or the button takes keyboard
 // focus, so it stays reachable without a mouse) and goes solid on hover; a touch
-// screen always shows it. It sits beside the link, not inside it, so the two targets stay separate.
+// screen always shows it. The count of what is pending gives it its place, or stands
+// beside it where it always shows. It sits beside the link, not inside it, so the two targets stay separate.
 function NavRow({ item }: { item: NavItem }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const active = item.end ? pathname === item.to : pathname.startsWith(item.to);
+  const count = usePending().countOf(item.to);
   return (
     <div className="group relative">
-      <NavLink to={item.to} end={item.end} className={linkClass}>
+      <NavLink
+        to={item.to}
+        end={item.end}
+        className={(state) =>
+          `${linkClass(state)} ${count ? `pr-2 ${item.newTo ? "max-lg:pr-12 pointer-coarse:pr-9" : ""}` : "pr-8 max-lg:pr-12"}`
+        }
+      >
         {item.label}
+        {count > 0 && (
+          <PendingBadge
+            count={count}
+            className={
+              item.newTo
+                ? "lg:pointer-fine:group-hover:opacity-0 lg:pointer-fine:group-has-[button:focus-visible]:opacity-0"
+                : ""
+            }
+          />
+        )}
       </NavLink>
       {item.newTo && (
         <button
@@ -99,9 +163,12 @@ function NavRow({ item }: { item: NavItem }) {
 }
 
 // PJ / PF switch, at the very top of the page. It just navigates: the mode is
-// read back from the route (see lib/mode.ts). In Config neither is selected.
+// read back from the route (see lib/mode.ts). In Config neither is selected. A dot
+// marks the side not on screen that has something pending.
 function ModeSwitch({ mode }: { mode: Module }) {
   const navigate = useNavigate();
+  const { sides } = usePending();
+  const marked = (key: Mode) => mode !== key && sides.some((s) => s.side === key && s.items.length > 0);
   const options: { key: Mode; label: string }[] = [
     { key: "pj", label: "CNPJ" },
     { key: "pf", label: "Pessoa Física" },
@@ -121,13 +188,18 @@ function ModeSwitch({ mode }: { mode: Module }) {
             saveMode(o.key);
             navigate(modeHome(o.key));
           }}
-          className={`flex-1 whitespace-nowrap rounded-md px-1.5 py-1.5 text-[11px] font-medium transition-colors max-lg:py-2.5 max-lg:text-sm ${
+          className={`relative flex-1 whitespace-nowrap rounded-md px-1.5 py-1.5 text-[11px] font-medium transition-colors max-lg:py-2.5 max-lg:text-sm ${
             mode === o.key
               ? "bg-white text-neutral-900 shadow-sm dark:bg-neutral-900 dark:text-neutral-100"
               : "text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200"
           }`}
         >
           {o.label}
+          {marked(o.key) && (
+            <span className="absolute right-0.5 top-0.5 size-1.5 rounded-full bg-amber-500 max-lg:right-1.5 max-lg:top-1.5 max-lg:size-2">
+              <span className="sr-only">com pendências</span>
+            </span>
+          )}
         </button>
       ))}
     </div>
@@ -185,6 +257,7 @@ function Sidebar({ mode }: { mode: Module }) {
       </div>
       <div className="my-2 border-t border-neutral-200 dark:border-neutral-800" />
       <nav className="flex-1 space-y-1">
+        <PendingRow mode={mode} />
         {mode !== "pj" ? (
           (mode === "pf" ? navPF : navConfig).map((group, i) => (
             <div
@@ -217,7 +290,7 @@ function Sidebar({ mode }: { mode: Module }) {
       </nav>
 
       <div className="space-y-1 border-t border-neutral-200 pt-2 dark:border-neutral-800">
-        <NavLink to="/config" className={linkClass}>
+        <NavLink to="/config" className={(state) => `${linkClass(state)} pr-8`}>
           Config
         </NavLink>
         <div className="flex items-center justify-between">
@@ -275,7 +348,33 @@ function Drawer({ onClose, children }: { onClose: () => void; children: ReactNod
   );
 }
 
+// The same total in the top bar of a phone, a tap from the list. Not on the list itself.
+function PendingChip({ mode }: { mode: Module }) {
+  const { status, total } = usePending();
+  const { pathname } = useLocation();
+  const failed = status === "failed";
+  const to = pendingRoute(mode === "config" ? savedMode() : mode);
+  if ((!failed && !total) || pathname === to) return null;
+  return (
+    <Link
+      to={to}
+      className="ml-auto flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg px-2 text-sm text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800"
+    >
+      {PENDING}
+      <PendingBadge failed={failed} count={total} />
+    </Link>
+  );
+}
+
 export default function Layout() {
+  return (
+    <PendingProvider>
+      <Shell />
+    </PendingProvider>
+  );
+}
+
+function Shell() {
   // The formatters read the number format preference directly, so a change
   // remounts the page (keyed below) to re-render every number at once. The
   // query cache, the sidebar and the CNPJ period survive it.
@@ -293,7 +392,7 @@ export default function Layout() {
   // Closing the drawer gives the focus back to the button, which Safari then
   // outlines even when it was tapped. Only the keyboard should see that.
   const [tapped, setTapped] = useState(false);
-  const page = navAll.find((item) => item.to === pathname)?.label ?? TITLES[mode];
+  const page = pageName(pathname) ?? TITLES[mode];
   return (
     <div className="min-h-screen bg-neutral-50 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
       <header className="sticky top-0 z-30 flex h-14 items-center gap-1 border-b border-neutral-200 bg-white px-2 lg:hidden dark:border-neutral-800 dark:bg-neutral-900">
@@ -316,6 +415,7 @@ export default function Layout() {
           </svg>
         </button>
         <span className="min-w-0 truncate font-medium">{page}</span>
+        <PendingChip mode={mode} />
       </header>
       {menu && (
         <Drawer onClose={() => setMenu(false)}>
@@ -323,7 +423,7 @@ export default function Layout() {
         </Drawer>
       )}
       <div className="flex">
-        <aside className="sticky top-0 hidden h-screen w-56 flex-col border-r border-neutral-200 bg-white p-4 lg:flex dark:border-neutral-800 dark:bg-neutral-900">
+        <aside className="sticky top-0 hidden h-screen w-56 flex-col overflow-y-auto border-r border-neutral-200 bg-white p-4 lg:flex dark:border-neutral-800 dark:bg-neutral-900">
           <Sidebar mode={mode} />
         </aside>
 

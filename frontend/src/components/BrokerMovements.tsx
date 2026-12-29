@@ -10,7 +10,8 @@ import {
   type AccountTransaction,
   type BrokerTransaction,
 } from "../lib/account";
-import { assetDifferences, type AssetMatch } from "../lib/assets";
+import { assetDifferences, assetNote, type AssetMatch } from "../lib/assets";
+import { anchor } from "../lib/pending";
 import { isMonth, latestYear, periodOf } from "../lib/period";
 import { ColumnChart, LineChart } from "./charts";
 import { PeriodHeader, monthLabel } from "./spending";
@@ -23,12 +24,8 @@ const RECEIVED = "var(--viz-s1)";
 const APPLIED = "var(--viz-s2)";
 const CHART_MONTHS = 6;
 
-const noteOf = (m: AssetMatch) => {
-  if (m.status === "not-in-statement") return "Não está no extrato";
-  if (m.status === "different") return `Diferença ${brl(m.statement - m.registered)}`;
-  if (m.group === "Tesouro Direto" || m.group === "Renda Fixa") return `Não está em ${m.group}`;
-  return "Não está em Fundos Imobiliários";
-};
+const noteOf = (m: AssetMatch) =>
+  m.status === "different" ? `${assetNote(m)} ${brl(m.statement - m.registered)}` : assetNote(m);
 
 // Statement against what is registered: only what does not match, whatever the
 // period, and nothing at all when everything does.
@@ -40,7 +37,7 @@ export function AssetDifferences({ matches }: { matches: AssetMatch[] }) {
       <h2 className="font-semibold">Não bate com o extrato</h2>
       <ul className="mt-2 divide-y divide-neutral-100 dark:divide-neutral-800">
         {wrong.map((m, i) => (
-          <li key={i} className="flex items-center justify-between gap-4 py-2 text-sm tabular-nums">
+          <li key={i} data-item={anchor.asset(m)} className="flex items-center justify-between gap-4 py-2 text-sm tabular-nums">
             <div className="min-w-0">
               <p>{m.name}</p>
               <p className="text-xs text-neutral-500 dark:text-neutral-400">

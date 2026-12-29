@@ -25,4 +25,6 @@ export const savedMode = (): Mode => (localStorage.getItem(KEY) === "pf" ? "pf" 
 
 export const saveMode = (mode: Mode) => localStorage.setItem(KEY, mode);
 
+export const pendingRoute = (mode: Mode) => (mode === "pf" ? "/pf/pendencias" : "/pendencias");
+
 export const modeHome = (mode: Mode) => (mode === "pf" ? "/pf/geral" : "/");

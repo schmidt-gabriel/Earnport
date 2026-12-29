@@ -19,6 +19,7 @@ import {
 } from "../lib/invest";
 import { readSortPref } from "../lib/useSortPref";
 import { brl, fmtDate } from "../lib/pb";
+import { useArrival } from "../lib/useArrival";
 import { useCollection } from "../lib/useCollection";
 
 const resultTone = (value: number) =>
@@ -130,6 +131,8 @@ export default function InvestmentAccount() {
   const lists = [broker.list, bank.list, rules.list, investments.list, fiis.list, dividends.list];
   const failed = lists.some((l) => l.isError) || ratesError;
   const loading = lists.some((l) => l.isPending) || !ratesReady;
+
+  useArrival(!failed && !loading, () => false);
 
   if (failed) {
     return <p className="text-sm text-red-600">Não foi possível carregar a carteira.</p>;

@@ -2,6 +2,7 @@ import {
   useLayoutEffect,
   useRef,
   type ButtonHTMLAttributes,
+  type HTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
@@ -265,9 +266,10 @@ export function Field({ label, children }: { label: string; children: ReactNode 
   );
 }
 
-export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
+export function Card({ children, className = "", ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
+      {...props}
       className={`rounded-2xl bg-white shadow-sm ring-1 ring-neutral-200 dark:bg-neutral-900 dark:ring-neutral-800 ${className}`}
     >
       {children}

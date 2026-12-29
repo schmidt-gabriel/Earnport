@@ -22,6 +22,13 @@ export interface AssetMatch {
 export const assetDifferences = (matches: AssetMatch[]) =>
   matches.filter((m) => m.status !== "ok" && m.status !== "unknown");
 
+export const assetNote = (m: AssetMatch) => {
+  if (m.status === "not-in-statement") return "Não está no extrato";
+  if (m.status === "different") return "Diferença";
+  if (m.group === "Tesouro Direto" || m.group === "Renda Fixa") return `Não está em ${m.group}`;
+  return "Não está em Fundos Imobiliários";
+};
+
 interface Side {
   name: string;
   date: string;

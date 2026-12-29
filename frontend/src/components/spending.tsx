@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { merchantKey } from "../lib/card";
 import { brl, fmtDate, num, pct } from "../lib/pb";
-import { MONTHS, isMonth } from "../lib/period";
+import { MONTHS, isMonth, monthLabel } from "../lib/period";
 import { CardIcon, categoryIcon, type IconName } from "./cardIcons";
 import { Button, Card, Field, Input, Modal, PageHeader, Select } from "./ui";
 
@@ -27,9 +27,7 @@ export interface SpendingGroup {
   action?: ReactNode; // beside the row, apart from what opens it
 }
 
-// "2027-01" -> "Jan/27"
-export const monthLabel = (month: string) =>
-  `${MONTHS[Number(month.slice(5, 7)) - 1].slice(0, 3)}/${month.slice(2, 4)}`;
+export { monthLabel };
 
 // Row of options in a pill: the lists of the page header (PeriodHeader), whose
 // width sizes them, and the years of a card that filters only itself.

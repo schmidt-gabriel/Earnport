@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { anchor } from "../lib/pending";
+import { useArrival } from "../lib/useArrival";
 import { useCollection } from "../lib/useCollection";
 import { brl, fmtDate, num } from "../lib/pb";
 import type { ProfitDistribution } from "../lib/types";
@@ -13,10 +15,12 @@ import {
   accountCategoryOptions,
   accountRuleMap,
   accountSummary,
+  accountUnidentified,
   balanceCheck,
+  billDate,
+  cardBills,
   closingBalances,
   directionOf,
-  matchCardBills,
   matchProfits,
   matchTransfers,
   partyKey,
@@ -124,7 +128,7 @@ function BalanceCheck({
 }) {
   const { at, typed, statement, difference } = balanceCheck(transactions, settings);
   return (
-    <Card className="flex flex-wrap items-center gap-x-12 gap-y-4 p-4">
+    <Card data-item={anchor.balance} className="flex flex-wrap items-center gap-x-12 gap-y-4 p-4">
       <Figure
         label={statement ? `Extrato em ${fmtDate(statement.date)}` : "Extrato"}
         value={statement ? brl(statement.balance) : "-"}
@@ -178,7 +182,7 @@ function CardBills({
         {bills.map((b) => {
           const action = b.elsewhere ? "Desfazer" : "Paga de outra forma";
           return (
-            <li key={b.month} className={row}>
+            <li key={b.month} data-item={anchor.bill(b)} className={row}>
               <div>
                 <p className="text-sm">{monthLabel(b.month)}</p>
                 <p className="text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
@@ -206,7 +210,7 @@ function CardBills({
           );
         })}
         {unmatched.map((t) => (
-          <li key={t.id} className={row}>
+          <li key={t.id} data-item={t.id} className={row}>
             <div>
               <p className="text-sm">Fatura não importada</p>
               <p className="text-xs tabular-nums text-neutral-500 dark:text-neutral-400">Paga em {fmtDate(t.date)}</p>
@@ -243,7 +247,7 @@ function Profits({ items }: { items: ProfitMatch[] }) {
           </div>
           <ul className="mt-3 divide-y divide-neutral-100 dark:divide-neutral-800">
             {items.map((i, at) => (
-              <li key={`${i.date}-${at}`} className="flex items-center justify-between gap-4 py-2 text-sm tabular-nums">
+              <li key={`${i.date}-${at}`} data-item={anchor.profit(i)} className="flex items-center justify-between gap-4 py-2 text-sm tabular-nums">
                 <span className="text-neutral-500 dark:text-neutral-400">{fmtDate(i.date)}</span>
                 <span className={`flex-1 ${i.registered ? "text-neutral-500 dark:text-neutral-400" : WARN}`}>
                   {!i.registered ? "Sem registro no CNPJ" : !i.received ? "Outra conta" : ""}
@@ -325,19 +329,8 @@ export default function BankAccount() {
     values: [b.balance],
   }));
 
-  const { bills, unmatched } = matchCardBills(
-    all,
-    (invoices.list.data ?? []).map((i) => ({
-      month: i.month,
-      elsewhere: i.paid_elsewhere,
-      total: (purchases.list.data ?? []).filter((p) => p.invoice === i.id).reduce((s, p) => s + p.amount, 0),
-    })),
-  );
-
-  // With no payment to date it, a bill waits in the latest period; one paid
-  // elsewhere goes back to its own month once that is past.
+  const { bills, unmatched } = cardBills(all, invoices.list.data ?? [], purchases.list.data ?? []);
   const latest = months.at(-1) ?? "";
-  const billDate = (b: BillMatch) => b.paidAt || (b.elsewhere && b.month < latest ? b.month : latest);
 
   async function markBill(billMonth: string, elsewhere: boolean) {
     const invoice = invoices.list.data?.find((i) => i.month === billMonth);
@@ -355,6 +348,14 @@ export default function BankAccount() {
     all,
     broker,
   );
+
+  useArrival(ready, (p, id) => {
+    if (p) setPicked(p);
+    // A card payment is shown in its own list, not to be categorized.
+    const found = all.find((t) => t.id === id && accountUnidentified(t, rules));
+    if (found) setEditing(found);
+    return !!found;
+  });
 
   const edit = (id: string) => setEditing(all.find((t) => t.id === id) ?? null);
   const ruleOf = (t: AccountTransaction) => allRules.find((r) => r.party === partyKey(t));
@@ -457,7 +458,7 @@ export default function BankAccount() {
             <div className="space-y-4">
               <Profits items={profitMatches.filter((i) => i.date.startsWith(period))} />
               <CardBills
-                bills={bills.filter((b) => billDate(b).startsWith(period))}
+                bills={bills.filter((b) => billDate(b, latest).startsWith(period))}
                 unmatched={unmatched.filter((t) => t.date.startsWith(period))}
                 onMark={markBill}
               />

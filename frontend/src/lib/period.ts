@@ -10,6 +10,18 @@ export const MONTHS = [
 
 export const MONTH_SHORT = MONTHS.map((m) => m.slice(0, 3).toLowerCase());
 
+// "2026-11" -> "Nov/26" and, from any date in it, "Novembro/2026"
+export const monthLabel = (month: string) =>
+  `${MONTHS[Number(month.slice(5, 7)) - 1].slice(0, 3)}/${month.slice(2, 4)}`;
+export const monthYear = (date: string) => `${MONTHS[Number(date.slice(5, 7)) - 1]}/${date.slice(0, 4)}`;
+
+// "2026-06-26 ..." -> "26/06/2026" for display.
+export const fmtDate = (pbDate?: string) => {
+  if (!pbDate) return "";
+  const [y, m, d] = pbDate.slice(0, 10).split("-");
+  return `${d}/${m}/${y}`;
+};
+
 export const isMonth = (period: string) => period.length > 4;
 
 const ymOf = (year: number, index: number) => `${year}-${String(index + 1).padStart(2, "0")}`;

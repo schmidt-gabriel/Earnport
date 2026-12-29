@@ -11,6 +11,7 @@ export const pb = new PocketBase("/");
 // (lib/numberFormat.ts); symbols stay per currency. Never use them for values
 // sent to the backend or written to exports.
 export { num } from "./numberFormat";
+export { fmtDate } from "./period";
 
 export const brl = (v: number) => currency(v, "R$", true);
 
@@ -29,10 +30,3 @@ export const toDateInput = (pbDate?: string) => (pbDate ? pbDate.slice(0, 10) : 
 // "2026-06-26" -> ISO string PocketBase accepts (noon UTC avoids TZ drift).
 export const fromDateInput = (value: string) =>
   value ? `${value} 12:00:00.000Z` : "";
-
-// "2026-06-26 ..." -> "26/06/2026" for display.
-export const fmtDate = (pbDate?: string) => {
-  if (!pbDate) return "";
-  const [y, m, d] = pbDate.slice(0, 10).split("-");
-  return `${d}/${m}/${y}`;
-};
