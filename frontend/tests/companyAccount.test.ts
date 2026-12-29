@@ -244,6 +244,48 @@ test("only what the statement covers and was paid in BRL can be missing", () => 
   assert.deepEqual(match(transactions, { expenses: paidExpenses(expenses) }).missing, ["expenses:in"]);
 });
 
+test("an expense paid from another account is not missing, and hides no payment", () => {
+  const elsewhere = { paid_elsewhere: true };
+  // The exact amount, the same name within 5% and two payments that add up to it.
+  const payments = [
+    paid("1", "2026-10-05", "Pix enviado - Fulano", -100),
+    paid("2", "2026-10-06", "Boleto pago - Internet", -102),
+    paid("3", "2026-10-07", "Pix enviado - Loja", -30),
+    paid("4", "2026-10-08", "Pix enviado - Loja", -40),
+  ];
+  const expenses = (more: Partial<Expense>) => [
+    expense("a", "2026-10-05", "Fulano", 100, more),
+    expense("b", "2026-10-06", "Internet", 104, more),
+    expense("c", "2026-10-07", "Mercado", 70, more),
+  ];
+  const before = match(payments, { expenses: expenses({}) });
+  assert.deepEqual(before.ties.map(([key]) => key), ["expenses:a", "expenses:b", "expenses:c", "expenses:c"]);
+  const after = match(payments, { expenses: expenses(elsewhere) });
+  assert.deepEqual(after.ties.map(([key]) => key), [undefined, undefined, undefined, undefined]);
+  assert.deepEqual(after.missing, []);
+  // Without the mark it is told as missing.
+  const statement = [paid("0", "2026-10-01", "Y", -1), paid("9", "2026-10-31", "Z", -1)];
+  assert.deepEqual(match(statement, { expenses: expenses({}) }).missing, ["expenses:a", "expenses:b", "expenses:c"]);
+  assert.deepEqual(match(statement, { expenses: expenses(elsewhere) }).missing, []);
+});
+
+test("a pró-labore paid from another account settles no transfer", () => {
+  const profits = [{ id: "d", month: "2026-10-01", amount: 1000, irrf: 0 }];
+  const salary = expense("s", "2026-10-05", PRO_LABORE, 200, { paid_elsewhere: true });
+  const transfer = [paid("1", "2026-10-05", "Pix enviado - Fulano", -1200, "profit_distributions:d")];
+  assert.deepEqual(match(transfer, { profits, expenses: [salary] }).ties, [["profit_distributions:d", -200]]);
+});
+
+test("a link by hand finds an expense marked as paid from another account", () => {
+  const expenses = [expense("a", "2026-10-05", "Fulano", 100, { paid_elsewhere: true })];
+  const linked = match([paid("1", "2026-10-20", "Pix enviado - Beltrano", -90, "expenses:a")], { expenses });
+  assert.deepEqual(linked.ties, [["expenses:a", 10]]);
+  assert.deepEqual(linked.missing, []);
+  // Undone, the mark still stands and the payment has no record again.
+  const undone = match([paid("1", "2026-10-05", "Pix enviado - Fulano", -100)], { expenses });
+  assert.deepEqual([undone.ties, undone.missing], [[[undefined, 0]], []]);
+});
+
 test("a correction takes what the statement shows, for invoices and expenses only", () => {
   const given = { expenses: [expense("e", "2026-10-05", "Internet Sol", 100)], profits: [{ id: "p", month: "2026-10-01", amount: 900 }] };
   const [bill, profit] = records(given);

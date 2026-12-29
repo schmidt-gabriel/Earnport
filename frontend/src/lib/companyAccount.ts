@@ -133,6 +133,7 @@ export interface CompanyRecord {
   amounts: number[]; // signed as in the statement; any of them settles it
   personal?: boolean; // the distribution of its month's personal expenses
   tax?: boolean; // an expense under a tax category
+  elsewhere?: boolean; // an expense paid from another account: only a link by hand finds it
 }
 
 // The tax assessments are not here: they are a forecast. A tax the statement shows
@@ -151,7 +152,11 @@ export function companyRecords(
     ...imports.map((i) => make("imports", i.id, i.convert_day, `Nota ${platformName(i.platform)}`.trim(), i.amount_brl)),
     ...expenses
       .filter((e) => !expenseIsUsd(e))
-      .map((e) => ({ ...make("expenses", e.id, e.date, expenseLabel(e), -e.amount), tax: isTaxExpense(e) })),
+      .map((e) => ({
+        ...make("expenses", e.id, e.date, expenseLabel(e), -e.amount),
+        tax: isTaxExpense(e),
+        elsewhere: !!e.paid_elsewhere,
+      })),
     ...profits.map((p) =>
       isPersonalDistribution(p)
         ? { ...make("profit_distributions", p.id, p.month, "Distribuição · gastos pessoais", -p.amount), personal: true }
@@ -251,6 +256,7 @@ export interface CompanyMatch {
 // that changed a little; then a distribution or expense paid in parts within the month. What is left and came
 // back is a refund. The marks by name only apply to what nothing explains, and the
 // personal expenses left go to the personal distribution of their month, if any.
+// An expense paid from another account is only ever tied by hand.
 // `missing` are the records the statement should show and does not.
 export function matchCompany(
   transactions: CompanyTransaction[],
@@ -272,7 +278,7 @@ export function matchCompany(
 
   // Best pairs first, each side used once.
   const pair = (score: (t: CompanyTransaction, r: CompanyRecord) => number | null) => {
-    const free = records.filter((r) => !used.has(r.key) && !r.personal);
+    const free = records.filter((r) => !used.has(r.key) && !r.personal && !r.elsewhere);
     open()
       .flatMap((t) =>
         free.flatMap((r) => {
@@ -302,7 +308,7 @@ export function matchCompany(
   });
   for (const r of records) {
     const distribution = r.kind === "profit_distributions" && r.wholeMonth;
-    if (used.has(r.key) || r.personal || !(distribution || r.kind === "expenses")) continue;
+    if (used.has(r.key) || r.personal || r.elsewhere || !(distribution || r.kind === "expenses")) continue;
     // A tax is no part of what was distributed, not even the one withheld from it.
     const month = open().filter(
       (t) => t.amount < 0 && t.date.startsWith(r.date.slice(0, 7)) && !(distribution && isTaxPayment(t)),
@@ -353,6 +359,7 @@ export function matchCompany(
       (e) =>
         e.kind === "expenses" &&
         !used.has(e.key) &&
+        !e.elsewhere &&
         e.label === PRO_LABORE &&
         e.date.slice(0, 7) === r.date.slice(0, 7) &&
         cents(e.amounts[0]) === extra,
@@ -378,7 +385,7 @@ export function matchCompany(
   const last = transactions.at(-1)?.date.slice(0, 10) ?? "";
   const covered = (r: CompanyRecord) =>
     r.wholeMonth ? r.date.slice(0, 7) >= first.slice(0, 7) && r.date <= last : r.date >= first && r.date <= last;
-  const missing = records.filter((r) => !used.has(r.key) && !!first && covered(r));
+  const missing = records.filter((r) => !used.has(r.key) && !r.elsewhere && !!first && covered(r));
   return { matches, missing };
 }
 

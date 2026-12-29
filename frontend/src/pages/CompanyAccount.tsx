@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { ColumnChart } from "../components/charts";
@@ -43,6 +43,7 @@ import {
 } from "../lib/companyAccount";
 import { localDay, statementAlerts, statementPeriods } from "../lib/coverage";
 import {
+  PAID_ELSEWHERE,
   PERSONAL_NOTES,
   isPersonalDistribution,
   suggestedIrrf,
@@ -144,6 +145,91 @@ function Movements({
   );
 }
 
+// Rows picked by checkbox to be changed together. What is no longer offered leaves
+// the selection by itself, so after a failure only what is left stays selected.
+function useSelection<T>(items: T[], idOf: (item: T) => string) {
+  const [ids, setIds] = useState<Set<string>>(new Set());
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const chosen = items.filter((item) => ids.has(idOf(item)));
+
+  function toggle(id: string) {
+    const next = new Set(ids);
+    if (!next.delete(id)) next.add(id);
+    setIds(next);
+  }
+  async function save(change: (chosen: T[]) => Promise<unknown>) {
+    setSaving(true);
+    setError("");
+    try {
+      await change(chosen);
+      setIds(new Set());
+    } catch {
+      setError("Não foi possível salvar tudo.");
+    }
+    setSaving(false);
+  }
+  return {
+    ids,
+    chosen,
+    saving,
+    error,
+    toggle,
+    save,
+    all: items.length > 0 && chosen.length === items.length,
+    several: items.length > 1,
+    toggleAll: (on: boolean) => setIds(new Set(on ? items.map(idOf) : [])),
+  };
+}
+
+// The heading of a list with checkboxes and, once something is selected, what can be
+// done with it. `children` are the buttons, beside the total or, with `options` there, below.
+function SelectionHeader({
+  title,
+  selection,
+  total,
+  options,
+  children,
+}: {
+  title: string;
+  selection: ReturnType<typeof useSelection>;
+  total: number;
+  options?: ReactNode;
+  children: ReactNode;
+}) {
+  const { chosen, all, several, toggleAll, error } = selection;
+  return (
+    <>
+      <div className="flex items-center justify-between gap-4">
+        <h2 className="font-semibold">{title}</h2>
+        {several && (
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              aria-label={`Selecionar todos: ${title}`}
+              checked={all}
+              onChange={(e) => toggleAll(e.target.checked)}
+            />
+            Selecionar todos
+          </label>
+        )}
+      </div>
+      {chosen.length > 0 && (
+        <div className="sticky top-2 z-10 max-lg:top-16 mt-3 space-y-2 rounded-lg border border-neutral-200 bg-white p-3 text-sm dark:border-neutral-700 dark:bg-neutral-900">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <span className="tabular-nums">
+              {num(chosen.length, 0)} · {brl(total)}
+            </span>
+            {options ?? children}
+          </div>
+          {options && <div className="flex flex-wrap justify-end gap-2">{children}</div>}
+        </div>
+      )}
+      {error && <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p>}
+    </>
+  );
+}
+
 // The year's differences. What has no record can be marked several at a time; a
 // difference in amount is settled one by one, in "Relacionar".
 function PendingCard({
@@ -159,66 +245,97 @@ function PendingCard({
   onAdd: (t: CompanyTransaction) => void;
   onMark: (list: CompanyTransaction[], mark: Mark, wholeName: boolean) => Promise<unknown>;
 }) {
-  const [ids, setIds] = useState<Set<string>>(new Set());
   const [wholeName, setWholeName] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const markable = matches.filter((m) => noteOf(m) === UNREGISTERED).map((m) => m.transaction);
-  const chosen = markable.filter((t) => ids.has(t.id));
-
-  function toggle(id: string) {
-    const next = new Set(ids);
-    if (!next.delete(id)) next.add(id);
-    setIds(next);
-  }
-  async function mark(value: Mark) {
-    setSaving(true);
-    setError("");
-    try {
-      await onMark(chosen, value, wholeName);
-      setIds(new Set());
-    } catch {
-      setError("Não foi possível salvar tudo.");
-    }
-    setSaving(false);
-  }
+  const selection = useSelection(
+    matches.filter((m) => noteOf(m) === UNREGISTERED).map((m) => m.transaction),
+    (t) => t.id,
+  );
+  const { chosen, saving } = selection;
+  const mark = (value: Mark) => selection.save((list) => onMark(list, value, wholeName));
 
   return (
     <Card className="p-4">
-      <div className="flex items-center justify-between gap-4">
-        <h2 className="font-semibold">Não bate em {year}</h2>
-        {markable.length > 1 && (
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={chosen.length === markable.length}
-              onChange={(e) => setIds(new Set(e.target.checked ? markable.map((t) => t.id) : []))}
-            />
-            Selecionar todos
+      <SelectionHeader
+        title={`Não bate em ${year}`}
+        selection={selection}
+        total={chosen.reduce((s, t) => s + Math.abs(t.amount), 0)}
+        options={
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={wholeName} onChange={(e) => setWholeName(e.target.checked)} />
+            Todos com estes nomes
           </label>
+        }
+      >
+        <Button variant="ghost" disabled={saving} onClick={() => mark("none")}>{MARK_LABEL.none}</Button>
+        {chosen.every((t) => t.amount < 0) && (
+          <Button disabled={saving} onClick={() => mark("personal")}>{MARK_LABEL.personal}</Button>
         )}
-      </div>
-      {chosen.length > 0 && (
-        <div className="sticky top-2 z-10 max-lg:top-16 mt-3 space-y-2 rounded-lg border border-neutral-200 bg-white p-3 text-sm dark:border-neutral-700 dark:bg-neutral-900">
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <span className="tabular-nums">
-              {num(chosen.length, 0)} · {brl(chosen.reduce((s, t) => s + Math.abs(t.amount), 0))}
-            </span>
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={wholeName} onChange={(e) => setWholeName(e.target.checked)} />
-              Todos com estes nomes
-            </label>
-          </div>
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button variant="ghost" disabled={saving} onClick={() => mark("none")}>{MARK_LABEL.none}</Button>
-            {chosen.every((t) => t.amount < 0) && (
-              <Button disabled={saving} onClick={() => mark("personal")}>{MARK_LABEL.personal}</Button>
-            )}
-          </div>
-        </div>
-      )}
-      {error && <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p>}
-      <Movements matches={matches} onPick={onPick} onAdd={onAdd} selected={ids} onToggle={toggle} />
+      </SelectionHeader>
+      <Movements matches={matches} onPick={onPick} onAdd={onAdd} selected={selection.ids} onToggle={selection.toggle} />
+    </Card>
+  );
+}
+
+// The year's records the statement does not show. An expense may have been paid from
+// another account, which takes it off the list and changes nothing else.
+function AbsentCard({
+  year,
+  records,
+  onElsewhere,
+}: {
+  year: number;
+  records: CompanyRecord[];
+  onElsewhere: (list: CompanyRecord[]) => Promise<unknown>;
+}) {
+  const expenses = records.filter((r) => r.kind === "expenses");
+  const selection = useSelection(expenses, (r) => r.key);
+  return (
+    <Card className="p-4">
+      <SelectionHeader
+        title={`Fora do extrato em ${year}`}
+        selection={selection}
+        total={selection.chosen.reduce((s, r) => s + Math.abs(r.amounts[0]), 0)}
+      >
+        <Button disabled={selection.saving} onClick={() => selection.save(onElsewhere)}>
+          {PAID_ELSEWHERE}
+        </Button>
+      </SelectionHeader>
+      <ul className="mt-3 divide-y divide-neutral-100 dark:divide-neutral-800">
+        {records.map((r) => {
+          const isExpense = r.kind === "expenses";
+          // The whole row is the target of its checkbox.
+          const Row = isExpense ? "label" : "div";
+          return (
+            <li key={r.key}>
+              <Row
+                className={`flex items-center py-2 pr-2 text-sm tabular-nums ${expenses.length ? "" : "pl-2"} ${
+                  isExpense ? "cursor-pointer rounded-lg hover:bg-neutral-50 dark:hover:bg-neutral-800/50" : ""
+                }`}
+              >
+                {expenses.length > 0 && (
+                  // Empty beside the other kinds, so the names stay lined up.
+                  <span className="flex w-8 shrink-0 items-center max-lg:w-10">
+                    {isExpense && (
+                      <input
+                        type="checkbox"
+                        checked={selection.ids.has(r.key)}
+                        onChange={() => selection.toggle(r.key)}
+                      />
+                    )}
+                  </span>
+                )}
+                <span className="min-w-0 flex-1">
+                  <span className="block lg:truncate">{r.label}</span>
+                  <span className="block text-xs text-neutral-500 dark:text-neutral-400">
+                    {KIND_LABEL[r.kind]} · {recordDate(r)}
+                  </span>
+                </span>
+                <span className="ml-4 shrink-0 font-medium">{brl(r.amounts[0])}</span>
+              </Row>
+            </li>
+          );
+        })}
+      </ul>
     </Card>
   );
 }
@@ -422,7 +539,7 @@ function LinkModal({
                 <optgroup key={kind} label={KIND_LABEL[kind]}>
                   {list.map((r) => (
                     <option key={r.key} value={r.key}>
-                      {recordDate(r)} · {r.label} · {brl(Math.abs(r.amounts[0]))}
+                      {recordDate(r)} · {r.label} · {brl(Math.abs(r.amounts[0]))}{r.elsewhere && " · Outra conta"}
                     </option>
                   ))}
                 </optgroup>
@@ -488,8 +605,8 @@ function LinkModal({
 }
 
 // The company's bank statement against Notas Fiscais, Despesas and Distribuição de
-// Lucros. It only changes those records when asked to correct an amount,
-// and adds what is missing: an expense, an invoice or a month's personal distribution.
+// Lucros. It only changes those records when asked to correct an amount or to mark
+// an expense as paid from another account, and adds what is missing: an expense, an invoice or a month's personal distribution.
 export default function CompanyAccount() {
   const queryClient = useQueryClient();
   const { year, period, setPeriod } = useYear();
@@ -597,6 +714,16 @@ export default function CompanyAccount() {
     }
   }
 
+  async function markElsewhere(list: CompanyRecord[]) {
+    try {
+      for (const r of list) {
+        await pb.collection("expenses").update(r.key.split(":")[1], { paid_elsewhere: true }, { requestKey: null });
+      }
+    } finally {
+      await queryClient.invalidateQueries({ queryKey: ["expenses"] });
+    }
+  }
+
   // One personal distribution per month, one at a time. What is stored is read again
   // first, so trying again after a failure never adds a second one.
   async function savePersonal(list: PersonalMonth[]) {
@@ -670,7 +797,7 @@ export default function CompanyAccount() {
           <div className="grid items-start grid-cols-1 gap-4 lg:grid-cols-2">
             {pending.length > 0 && (
               <PendingCard
-                key={year}
+                key={`pending-${year}`}
                 year={year}
                 matches={pending}
                 onPick={(t) => setEditing(t.id)}
@@ -679,22 +806,7 @@ export default function CompanyAccount() {
               />
             )}
             {absent.length > 0 && (
-              <Card className="p-4">
-                <h2 className="font-semibold">Fora do extrato em {year}</h2>
-                <ul className="mt-3 divide-y divide-neutral-100 dark:divide-neutral-800">
-                  {absent.map((r) => (
-                    <li key={r.key} className="flex items-center justify-between gap-4 px-2 py-2 text-sm tabular-nums">
-                      <span className="min-w-0">
-                        <span className="block lg:truncate">{r.label}</span>
-                        <span className="block text-xs text-neutral-500 dark:text-neutral-400">
-                          {KIND_LABEL[r.kind]} · {recordDate(r)}
-                        </span>
-                      </span>
-                      <span className="shrink-0 font-medium">{brl(r.amounts[0])}</span>
-                    </li>
-                  ))}
-                </ul>
-              </Card>
+              <AbsentCard key={`absent-${year}`} year={year} records={absent} onElsewhere={markElsewhere} />
             )}
           </div>
           <ColumnChart

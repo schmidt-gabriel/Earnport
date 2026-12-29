@@ -151,6 +151,7 @@ erDiagram
         text category
         text payee
         select currency "BRL, USD"
+        bool paid_elsewhere
     }
     profit_distributions {
         text id PK
@@ -183,7 +184,7 @@ erDiagram
 
 | Collection | What it holds | Unique | On delete |
 |---|---|---|---|
-| `expenses` | Expenses, paid or still to pay | | |
+| `expenses` | Expenses, paid or still to pay. `paid_elsewhere` is set by hand when the money did not leave the company's account | | |
 | `recurring_services` | Services expected every month | | |
 | `profit_distributions` | Profit distributed. `irrf` is the record's share of the tax on its whole month. `other_account` is no longer used | | |
 | `account_transactions` | The company's bank statement. `position` is the order in the imported file | | |
@@ -198,7 +199,8 @@ Links made only in code:
   `link`, `matchCompany` (`frontend/src/lib/companyAccount.ts`) looks for the exact amount within 10 days
   (in the same month for an expense or a record dated on the 1st; a cent off for a tax), then an expense
   with a similar name within 5%, then several payments of the month that add up to a distribution dated on the 1st, or two to
-  an expense. This is worked out on display and never stored. USD expenses are left out.
+  an expense. This is worked out on display and never stored. USD expenses are left out, and one with
+  `paid_elsewhere` is only tied by a `link` and never listed as missing from the statement.
 - **Personal expenses to their distribution:** a `profit_distributions` record dated before 2026 whose
   `notes` is "Gastos pessoais" (`isPersonalDistribution` in `frontend/src/lib/types.ts`) stands for the
   personal expenses the company paid in that month. It is never matched by amount: `matchCompany` gives it

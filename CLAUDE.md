@@ -140,7 +140,7 @@ curl -s -X POST "http://localhost:8090/api/import/backup?mode=overwrite" \
 pay_frequency monthly|weekly, active), `platforms` (name, active),
 `remittances` (client→, platform→, amount_usd, pay_day), `imports` (platform→, amount_usd,
 convert_day, rate, amount_brl), `expenses` (date, payee, category free text, amount, notes,
-scheduled, paid, payment_type auto|manual, currency BRL|USD),
+scheduled, paid, payment_type auto|manual, currency BRL|USD, paid_elsewhere),
 `recurring_services` (name, category, exp_day, default_amount, payment_type auto|manual),
 `profit_distributions` (month, amount, irrf, other_account: no longer used),
 `tax_periods` (year, quarter, snapshot fields, locked), `account_transactions` (CNPJ bank
@@ -610,9 +610,13 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   editing the record there keeps it unless the new date is in 2026 or later. Pessoa Física ignores these records, as
   that money never arrived there. Several transactions may share a record. "Não bate" and "Fora do extrato" list the year's differences in
   both views. In "Não bate"
-  several payments without a record can be selected and marked at once. "Relacionar"
+  several payments without a record can be selected and marked at once. In "Fora do extrato" so can the
+  expenses, as "Paga por outra conta" (`expenses.paid_elsewhere`): a marked one leaves the list and is no
+  longer matched on its own, so it never hides a payment without a record, but a link by hand still ties
+  it. It counts in every total all the same; Despesas tags its row "Outra conta" and the checkbox in its
+  form there undoes it. Overwriting with a backup from before the field clears the marks. "Relacionar"
   asks whether to correct an invoice or expense to what the statement shows
-  (`correctionFor`); nothing else there changes a record.
+  (`correctionFor`); nothing else there changes a record's figures.
   What has no record can get one (`NewCompanyRecord`), from its row in "Não bate" or from
   "Relacionar", marked or not: an expense, or an invoice for money coming in, with the statement's
   date and amount, and the transaction is linked to it. Any other distribution is only created
