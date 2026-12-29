@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { matchAssets } from "../src/lib/assets";
+import { assetDifferences, matchAssets, type AssetMatch } from "../src/lib/assets";
 import type { Investment } from "../src/lib/invest";
 import { bank } from "./helpers";
 
@@ -42,4 +42,10 @@ test("earnings pair by fund, not only by amount", () => {
     dividends: [{ id: "d", fii: "b", payment_date: "2026-10-15", amount: 7 }],
   });
   assert.deepEqual(matches.map((m) => [m.name, m.status]), [["ABCD11", "not-registered"], ["WXYZ11", "not-in-statement"]]);
+});
+
+test("only what disagrees is a difference, not what the statement cannot tell", () => {
+  const statuses: AssetMatch["status"][] = ["ok", "not-registered", "unknown", "not-in-statement", "different"];
+  const matches = statuses.map((status): AssetMatch => ({ group: "Bolsa", name: status, date: "", statement: 1, registered: 1, status }));
+  assert.deepEqual(assetDifferences(matches).map((m) => m.name), ["not-registered", "not-in-statement", "different"]);
 });

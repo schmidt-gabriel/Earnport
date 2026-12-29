@@ -38,12 +38,12 @@ export default function PersonalOverview() {
   const profits = useCollection<ProfitDistribution>("profit_distributions", { sort: "month" });
   const [picked, setPicked] = useState("");
 
-  const { today, periods } = usePersonalCoverage();
+  const { today, periods, ...coverage } = usePersonalCoverage();
   const alerts = [...statementAlerts(periods.statement, today, true), ...invoiceAlerts(periods.invoices)];
 
   const lists = [transactions.list, accountRules.list, invoices.list, purchases.list, cardRules.list, profits.list];
-  const ready = lists.every((l) => l.data);
-  const failed = lists.some((l) => l.isError);
+  const ready = coverage.ready && lists.every((l) => l.data);
+  const failed = coverage.failed || lists.some((l) => l.isError);
 
   const all = transactions.list.data ?? [];
   const rules = accountRuleMap(all, accountRules.list.data ?? [], profits.list.data ?? []);

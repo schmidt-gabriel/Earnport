@@ -3,15 +3,18 @@ import { test } from "node:test";
 import {
   NO_FILTER,
   PRO_LABORE,
+  absentRecords,
   companyKey,
   companyRecords,
   correctionFor,
   filterMovements,
   matchCompany,
   paidExpenses,
+  pendingMatches,
   parseCompanyCsv,
   personalMonths,
   personalUncovered,
+  problemOf,
   relationsOf,
   standingLink,
   taxExpense,
@@ -423,4 +426,36 @@ test("the movements are filtered by side and relation together", () => {
   assert.deepEqual(ids({ relation: "personal" }), ["1", "5"]);
   assert.deepEqual(ids({ side: "in", relation: "expenses" }), []);
   assert.deepEqual(relationsOf(matches[0]), ["profit_distributions", "personal"]);
+});
+
+test("what needs attention is told for a year, a month or everything stored", () => {
+  const transactions = [
+    paid("old", "2025-11-05", "Pix enviado - Alguem", -70),
+    paid("bill", "2026-10-06", "Boleto pago - Internet Sol", -104),
+    paid("even", "2026-10-07", "Boleto pago - Contador", -300),
+    paid("none", "2026-10-08", "Pix enviado - Fulano", -50, "none"),
+    paid("mine", "2026-10-09", "Pix enviado - Loja", -60, "personal"),
+    paid("out", "2026-10-10", "Pix enviado - Beltrano", -80),
+    paid("back", "2026-10-12", "Pix recebido - Beltrano", 80),
+    paid("new", "2026-11-20", "Pix recebido - Ciclano", 90),
+  ];
+  const { matches, missing } = matchCompany(
+    transactions,
+    records({
+      expenses: [
+        expense("sol", "2026-10-05", "Internet Sol", 100),
+        expense("contador", "2026-10-07", "Contador", 300),
+        expense("lost", "2025-12-10", "Aluguel", 900),
+        expense("gone", "2026-10-20", "Curso", 40),
+        expense("card", "2026-10-21", "Hotel", 45, { paid_elsewhere: true }),
+      ],
+    }),
+  );
+  const pending = (period?: string) => pendingMatches(matches, period).map((m) => [m.transaction.id, problemOf(m)]);
+  assert.deepEqual(pending("2026"), [["bill", "difference"], ["new", "unregistered"]]);
+  assert.deepEqual(pending("2026-10"), [["bill", "difference"]]);
+  assert.deepEqual(pending(), [["old", "unregistered"], ["bill", "difference"], ["new", "unregistered"]]);
+  const absent = (period?: string) => absentRecords(missing, period).map((r) => r.key);
+  assert.deepEqual(absent("2026"), ["expenses:gone"]);
+  assert.deepEqual(absent(), ["expenses:lost", "expenses:gone"]);
 });

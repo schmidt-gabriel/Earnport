@@ -1,17 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCollection, usePlatforms } from "../lib/useCollection";
+import { localDay } from "../lib/coverage";
 import { MONTHS } from "../lib/period";
 import { useYear } from "../lib/year";
 import { yearFigures } from "../lib/yearFigures";
 import type { Client, Expense, ImportRecord, ProfitDistribution, RecurringService, Remittance } from "../lib/types";
 import {
+  duePayments,
   expenseCountsInBrl,
   expenseIsUsd,
-  expenseMatchesService,
   expensePaid,
   IRRF_MONTHLY_LIMIT,
   IRRF_START_YEAR,
-  serviceStarted,
+  irrfDiverges,
   suggestedIrrf,
 } from "../lib/types";
 import { pb, brl, usd, fmtDate, num, pct, quote } from "../lib/pb";
@@ -202,7 +203,7 @@ export function YearSummary() {
         hint={
           annualDist.taxable
             ? `IRRF ${brl(annualDist.irrf)} · ${num((distributed / ANNUAL_REFUND_LIMIT) * 100)}% da cota de R$600k${
-                Math.abs(annualDist.irrf - annualDist.expected) >= 0.01
+                irrfDiverges(annualDist.irrf, annualDist.expected, year)
                   ? ` · pela regra ${brl(annualDist.expected)}`
                   : ""
               }`
@@ -280,7 +281,7 @@ export function DistributionMeter() {
   const expected = suggestedIrrf(distributed, year);
   const limited = year >= IRRF_START_YEAR; // the R$50k mark did not exist before
   const taxed = limited && irrf > 0;
-  const diverges = limited && Math.abs(irrf - expected) >= 0.01;
+  const diverges = irrfDiverges(irrf, expected, year);
   return (
     <Meter
       label={`Distribuição de lucros · ${monthName}`}
@@ -349,59 +350,39 @@ export function UpcomingPayments() {
   const services = useCollection<RecurringService>("recurring_services", { sort: "exp_day" });
   const expenses = useCollection<Expense>("expenses", { sort: "-date" });
 
-  const now = new Date();
-  const currentYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-  // Effective day-of-month for the "atrasado" check: fully elapsed for past
-  // months, not started for future months, today for the current month.
-  const day = ym < currentYm ? 32 : ym > currentYm ? 0 : now.getDate();
-  const paidThisMonth = (name: string) =>
-    (expenses.list.data ?? []).some(
-      (e) => expensePaid(e) && expenseMatchesService(e, name) && e.date.slice(0, 7) === ym,
-    );
+  const today = localDay(new Date());
+  const day = Number(today.slice(8));
 
-  // One-off future expenses (despesas a pagar) due in the selected month;
-  // they keep showing here as "pago" after being marked as paid.
-  const monthScheduled = (expenses.list.data ?? []).filter(
-    (e) => e.scheduled && e.date.slice(0, 7) === ym,
+  // The recurring services and the one-off future expenses (despesas a pagar) of
+  // the selected month; they keep showing here as "pago" once paid.
+  const items = duePayments(services.list.data ?? [], expenses.list.data ?? [], ym, today).map(
+    ({ date, paid, overdue, service, expense: e }) => ({
+      key: service?.id ?? e?.id,
+      name: service?.name ?? (e?.payee?.trim() || e?.notes || e?.category),
+      day: Number(date.slice(8)),
+      amount: e?.amount ?? 0,
+      usd: !!e && expenseIsUsd(e),
+      paid,
+      overdue,
+      auto: service?.payment_type === "auto",
+    }),
   );
-
-  const items = [
-    ...(services.list.data ?? [])
-      .filter((s) => serviceStarted(s, expenses.list.data ?? [], ym))
-      .map((s) => ({
-        key: s.id,
-        name: s.name,
-        day: s.exp_day,
-        amount: 0,
-        usd: false,
-        paid: paidThisMonth(s.name),
-        auto: s.payment_type === "auto",
-      })),
-    ...monthScheduled.map((e) => ({
-      key: e.id,
-      name: e.payee?.trim() || e.notes || e.category,
-      day: Number(e.date.slice(8, 10)),
-      amount: e.amount,
-      usd: expenseIsUsd(e),
-      paid: !!e.paid,
-      auto: false,
-    })),
-  ];
+  type Item = (typeof items)[number];
 
   // Nearest due date first: overdue on top (most urgent), then upcoming by
   // days left, paid ones at the end.
-  const sortKey = (it: { day: number; paid: boolean }) => {
+  const sortKey = (it: Item) => {
     if (it.paid) return 1000 + it.day;
-    if (day > it.day) return -100 + it.day;
+    if (it.overdue) return -100 + it.day;
     return it.day - day;
   };
   items.sort((a, b) => sortKey(a) - sortKey(b));
 
-  const status = (it: { day: number; paid: boolean }) => {
+  const status = (it: Item) => {
     if (it.paid) return { text: "pago", cls: "text-emerald-600 dark:text-emerald-400" };
-    if (ym > currentYm)
+    if (ym > today.slice(0, 7))
       return { text: `dia ${it.day}`, cls: "text-neutral-500 dark:text-neutral-400" };
-    if (day > it.day)
+    if (it.overdue)
       return {
         text: `atrasado · venceu dia ${it.day}`,
         cls: "font-medium text-red-600 dark:text-red-400",
@@ -428,12 +409,11 @@ export function UpcomingPayments() {
       <div className="grid auto-rows-min grid-cols-1 gap-px bg-neutral-100 dark:bg-neutral-800">
         {items.map((it) => {
           const st = status(it);
-          const overdue = !it.paid && ym <= currentYm && day > it.day;
           return (
             <div
               key={it.key}
               className={`flex items-center justify-between gap-3 px-4 py-1.5 ${
-                overdue ? "bg-red-50 dark:bg-red-950/30" : "bg-white dark:bg-neutral-900"
+                it.overdue ? "bg-red-50 dark:bg-red-950/30" : "bg-white dark:bg-neutral-900"
               }`}
             >
               <p className="text-sm lg:truncate font-medium text-neutral-900 dark:text-neutral-100">

@@ -4,7 +4,8 @@ import { invoicePeriods, localDay, statementPeriods, type CardDays } from "./cov
 import { useCollection } from "./useCollection";
 
 // What is stored of the PF statement and invoices, month by month. The sorts are
-// the pages' own, so the lists are shared with them. Empty while loading.
+// the pages' own, so the lists are shared with them. Until `ready` the periods are
+// empty, which is not the same as nothing missing.
 export function usePersonalCoverage() {
   const transactions = useCollection<AccountTransaction>("account_transactions_invest", { sort: "date,position" }).list;
   const invoiceList = useCollection<CardInvoice>("card_invoices_invest", { sort: "-month" }).list;
@@ -17,5 +18,11 @@ export function usePersonalCoverage() {
     invoiceList.data && purchases.data && settings.data
       ? invoicePeriods(invoiceList.data, purchases.data, settings.data[0] ?? {}, today)
       : [];
-  return { today, periods: { statement, invoices } };
+  const lists = [transactions, invoiceList, purchases, settings];
+  return {
+    today,
+    periods: { statement, invoices },
+    ready: lists.every((l) => l.data),
+    failed: lists.some((l) => l.isError),
+  };
 }

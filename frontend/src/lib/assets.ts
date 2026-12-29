@@ -18,6 +18,10 @@ export interface AssetMatch {
   status: "ok" | "not-registered" | "not-in-statement" | "different" | "unknown";
 }
 
+// What the statement and the records disagree on.
+export const assetDifferences = (matches: AssetMatch[]) =>
+  matches.filter((m) => m.status !== "ok" && m.status !== "unknown");
+
 interface Side {
   name: string;
   date: string;

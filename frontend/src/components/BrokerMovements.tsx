@@ -10,7 +10,7 @@ import {
   type AccountTransaction,
   type BrokerTransaction,
 } from "../lib/account";
-import type { AssetMatch } from "../lib/assets";
+import { assetDifferences, type AssetMatch } from "../lib/assets";
 import { isMonth, latestYear, periodOf } from "../lib/period";
 import { ColumnChart, LineChart } from "./charts";
 import { PeriodHeader, monthLabel } from "./spending";
@@ -33,7 +33,7 @@ const noteOf = (m: AssetMatch) => {
 // Statement against what is registered: only what does not match, whatever the
 // period, and nothing at all when everything does.
 export function AssetDifferences({ matches }: { matches: AssetMatch[] }) {
-  const wrong = matches.filter((m) => m.status !== "ok" && m.status !== "unknown");
+  const wrong = assetDifferences(matches);
   if (!wrong.length) return null;
   return (
     <Card className="p-4">

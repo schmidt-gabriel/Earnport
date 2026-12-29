@@ -14,6 +14,7 @@ import {
   parseCardCsv,
   payeeOf,
   projection,
+  purchaseUnidentified,
   samePurchase,
   topMerchants,
 } from "../src/lib/card";
@@ -155,4 +156,13 @@ test("the next invoices are the installments plus the average cash of the last 3
     { month: "2027-03", installments: 0, cash: 100 },
   ]);
   assert.deepEqual(projection([]).months, []);
+});
+
+test("unidentified is what nobody named, not what was left so by hand", () => {
+  const p = purchase("XYZ 123", 10);
+  const none = new Map<string, string>();
+  assert.ok(purchaseUnidentified(p, none));
+  assert.ok(!purchaseUnidentified(purchase("PADARIA X", 10), none));
+  assert.ok(!purchaseUnidentified({ ...p, category: "Não identificado" }, none));
+  assert.ok(!purchaseUnidentified(p, new Map([[merchantKey("XYZ 123"), "Não identificado"]])));
 });

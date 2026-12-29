@@ -458,6 +458,21 @@ export function relationsOf(m: CompanyMatch): Relation[] {
   ];
 }
 
+// What a transaction still needs: a record, or an amount that agrees with it. ""
+// when nothing: a mark or a refund settles it.
+export function problemOf(m: CompanyMatch): "" | "unregistered" | "difference" {
+  if (m.mark || m.refunded) return "";
+  if (!m.record) return "unregistered";
+  return m.difference ? "difference" : "";
+}
+
+// "Não bate" and "Fora do extrato": in a year ("2026"), a month or, with no
+// period, everything stored.
+export const pendingMatches = (matches: CompanyMatch[], period = "") =>
+  matches.filter((m) => m.transaction.date.startsWith(period) && problemOf(m));
+export const absentRecords = (missing: CompanyRecord[], period = "") =>
+  missing.filter((r) => r.date.startsWith(period));
+
 export interface MovementFilter {
   side: "" | "in" | "out";
   relation: "" | Relation;

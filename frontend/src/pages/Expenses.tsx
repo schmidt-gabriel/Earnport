@@ -2,18 +2,18 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useCollection } from "../lib/useCollection";
 import { confirmDelete } from "../lib/confirm";
-import { currentMonth, isMonth } from "../lib/period";
+import { localDay } from "../lib/coverage";
 import { useYear } from "../lib/year";
 import type { Expense, RecurringService } from "../lib/types";
 import {
   PAID_ELSEWHERE,
+  duePayments,
   expenseCategories,
   expenseIsUsd,
   expenseLabel,
-  expenseMatchesService,
   expensePaid,
+  isOverdue,
   paymentLabel,
-  serviceStarted,
 } from "../lib/types";
 import { brl, usd, fmtDate, toDateInput, fromDateInput } from "../lib/pb";
 import CompanyHeader from "../components/CompanyHeader";
@@ -39,7 +39,7 @@ export default function Expenses() {
   // Recurring services show as "a pagar" rows until their expense exists,
   // mirroring the Overview "Próximos pagamentos" card.
   const services = useCollection<RecurringService>("recurring_services", { sort: "exp_day" });
-  const { year, period, periodName } = useYear();
+  const { period, periodName } = useYear();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Expense | null>(null);
   const [form, setForm] = useState<Record<string, string>>(empty);
@@ -140,33 +140,31 @@ export default function Expenses() {
     setOpen(false);
   }
 
-  const today = (() => {
-    const n = new Date();
-    return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`;
-  })();
+  const today = localDay(new Date());
   const rows = (list.data ?? []).filter((x) => x.date.startsWith(period));
 
   // Recurring services without an expense in the selected month yet. Each gets
   // a "Registrar" shortcut that creates the matching expense. A whole year only
   // offers those of the current month, so a past year offers none.
-  const ym = isMonth(period) ? period : currentMonth();
-  const servicePaid = (name: string) =>
-    (list.data ?? []).some(
-      (x) => expensePaid(x) && expenseMatchesService(x, name) && x.date.startsWith(ym),
-    );
-  const upcoming = (ym.startsWith(String(year)) ? (services.list.data ?? []) : [])
-    .filter((s) => !servicePaid(s.name) && serviceStarted(s, list.data ?? [], ym))
-    .map((s) => ({
-      key: `svc-${s.id}`,
-      date: `${ym}-${String(s.exp_day).padStart(2, "0")}`,
-      payee: s.name,
-      // A service without its own category names the category after itself,
-      // which is what expenses did before they had a payee.
-      category: s.category?.trim() || s.name,
-      notes: "",
-      amount: s.default_amount ?? 0,
-      payment_type: s.payment_type === "auto" ? "auto" : "manual",
-    }))
+  const upcoming = duePayments(services.list.data ?? [], list.data ?? [], period, today)
+    .flatMap(({ service: s, date, paid, overdue }) =>
+      !s || paid
+        ? []
+        : [
+            {
+              key: `svc-${s.id}`,
+              date,
+              overdue,
+              payee: s.name,
+              // A service without its own category names the category after itself,
+              // which is what expenses did before they had a payee.
+              category: s.category?.trim() || s.name,
+              notes: "",
+              amount: s.default_amount ?? 0,
+              payment_type: s.payment_type === "auto" ? "auto" : "manual",
+            },
+          ],
+    )
     .sort((a, b) => (a.date < b.date ? -1 : 1));
 
   // USD expenses never mix into the BRL totals; they get their own lines.
@@ -225,12 +223,12 @@ export default function Expenses() {
                 {u.payee}
                 <span
                   className={`ml-2 rounded-full px-2 py-0.5 text-xs font-medium ${
-                    u.date < today
+                    u.overdue
                       ? "bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-400"
                       : "bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400"
                   }`}
                 >
-                  {u.date < today ? "atrasada" : "a pagar"}
+                  {u.overdue ? "atrasada" : "a pagar"}
                 </span>
               </td>
               <td className="px-4 py-3 text-neutral-500 dark:text-neutral-400">{u.category}</td>
@@ -256,12 +254,12 @@ export default function Expenses() {
                 {!expensePaid(x) && (
                   <span
                     className={`ml-2 rounded-full px-2 py-0.5 text-xs font-medium ${
-                      x.date.slice(0, 10) < today
+                      isOverdue(x.date, today)
                         ? "bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-400"
                         : "bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400"
                     }`}
                   >
-                    {x.date.slice(0, 10) < today ? "atrasada" : "a pagar"}
+                    {isOverdue(x.date, today) ? "atrasada" : "a pagar"}
                   </span>
                 )}
                 {x.paid_elsewhere && (

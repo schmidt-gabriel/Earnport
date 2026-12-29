@@ -13,7 +13,7 @@ import {
   accountCategoryOptions,
   accountRuleMap,
   accountSummary,
-  balanceAt,
+  balanceCheck,
   closingBalances,
   directionOf,
   matchCardBills,
@@ -122,10 +122,7 @@ function BalanceCheck({
   settings?: InvestSettings;
   onEdit: () => void;
 }) {
-  const at = settings?.account_balance_at || "";
-  const typed = settings?.account_balance ?? 0;
-  const statement = at ? balanceAt(transactions, at) : transactions.at(-1);
-  const difference = statement ? typed - statement.balance : 0;
+  const { at, typed, statement, difference } = balanceCheck(transactions, settings);
   return (
     <Card className="flex flex-wrap items-center gap-x-12 gap-y-4 p-4">
       <Figure
@@ -135,7 +132,7 @@ function BalanceCheck({
       {at && (
         <>
           <Figure label={`Saldo atual em ${fmtDate(at)}`} value={brl(typed)} />
-          {statement && !same(difference, 0) && <Figure label="Diferença" value={brl(difference)} tone={WARN} />}
+          {difference !== 0 && <Figure label="Diferença" value={brl(difference)} tone={WARN} />}
         </>
       )}
       <Button variant="ghost" className="ml-auto" onClick={onEdit}>

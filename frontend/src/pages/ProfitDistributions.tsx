@@ -4,7 +4,15 @@ import { useCollection } from "../lib/useCollection";
 import { confirmDelete } from "../lib/confirm";
 import { useYear } from "../lib/year";
 import type { ProfitDistribution } from "../lib/types";
-import { IRRF_MONTHLY_LIMIT, IRRF_START_YEAR, isPersonalDistribution, notesAfterEdit, suggestedIrrf } from "../lib/types";
+import {
+  IRRF_MONTHLY_LIMIT,
+  IRRF_START_YEAR,
+  irrfDivergences,
+  irrfShare,
+  isPersonalDistribution,
+  notesAfterEdit,
+  suggestedIrrf,
+} from "../lib/types";
 import { brl, fmtDate, num, toDateInput, fromDateInput } from "../lib/pb";
 import CompanyHeader from "../components/CompanyHeader";
 import { Button, Card, Field, Input, Modal, MoneyInput, TableCard } from "../components/ui";
@@ -36,19 +44,6 @@ export default function ProfitDistributions() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
-
-  // What one record owes: the law taxes the month as a whole, so 10% is applied
-  // over the other records of that month plus this amount, and this record is
-  // charged its own share of it.
-  function irrfFor(monthInput: string, amount: number, excludeId?: string) {
-    if (!monthInput || !amount) return 0;
-    const ym = monthInput.slice(0, 7);
-    const others = (list.data ?? [])
-      .filter((d) => d.id !== excludeId && monthOf(d.month) === ym)
-      .reduce((s, d) => s + d.amount, 0);
-    const monthIrrf = suggestedIrrf(others + amount, Number(ym.slice(0, 4)));
-    return monthIrrf === 0 ? 0 : round2((monthIrrf * amount) / (others + amount));
-  }
 
   // The withholding belongs to the month, not to the record, so touching one
   // record changes every other record's share of it. After any write, rewrite
@@ -100,7 +95,7 @@ export default function ProfitDistributions() {
     const data = {
       month: fromDateInput(form.month),
       amount,
-      irrf: irrfFor(form.month, amount, editing?.id),
+      irrf: irrfShare(form.month, amount, list.data ?? [], editing?.id),
       notes: editing ? notesAfterEdit(editing, form.month, form.notes) : form.notes,
     };
     const saved = editing
@@ -138,8 +133,12 @@ export default function ProfitDistributions() {
     byMonth[monthOf(d.month)] = (byMonth[monthOf(d.month)] ?? 0) + d.amount;
   });
 
+  // The stored value is what we report; flag it when it does not match the 10%
+  // rule so a stale or missing one is visible.
+  const divergent = new Map(irrfDivergences(list.data ?? []).map((x) => [x.distribution.id, x.expected]));
+
   // What the rule charges for what is currently typed in the form.
-  const formIrrf = irrfFor(form.month, Number(form.amount), editing?.id);
+  const formIrrf = irrfShare(form.month, Number(form.amount), list.data ?? [], editing?.id);
 
   return (
     <div className="space-y-6">
@@ -207,10 +206,7 @@ export default function ProfitDistributions() {
             const cota = IRRF_MONTHLY_LIMIT - monthTotal;
             const negative = applies && cota < 0;
             const irrf = d.irrf ?? 0;
-            // The stored value is what we report; flag it when it does not
-            // match the 10% rule so a stale or missing one is visible.
-            const expected = irrfFor(d.month, d.amount, d.id);
-            const diverges = applies && Math.abs(irrf - expected) >= 0.01;
+            const expected = divergent.get(d.id);
             return (
               <tr key={d.id} className="border-t border-neutral-100 dark:border-neutral-800">
                 <td data-cell="main" className="px-4 py-3 font-medium">
@@ -239,7 +235,7 @@ export default function ProfitDistributions() {
                       >
                         {brl(irrf)}
                       </span>
-                      {diverges && (
+                      {expected !== undefined && (
                         <span className="block text-xs text-neutral-400 dark:text-neutral-500">
                           regra: {brl(expected)}
                         </span>
