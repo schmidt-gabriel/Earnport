@@ -64,7 +64,13 @@ export interface Expense extends BaseRecord {
   // paid from USD received and not yet converted: it stays out of every BRL
   // total and only reduces the USD balance ("A trazer").
   currency?: "BRL" | "USD" | "";
+  // Not paid from the company's account, marked by hand. It only matters to the
+  // statement check: the expense counts in every total all the same.
+  paid_elsewhere?: boolean;
 }
+
+// Label of the `paid_elsewhere` mark.
+export const PAID_ELSEWHERE = "Paga por outra conta";
 
 // Human label for a payment_type; empty defaults to manual.
 export const paymentLabel = (t?: "auto" | "manual") =>

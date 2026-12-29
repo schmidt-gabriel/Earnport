@@ -6,6 +6,7 @@ import { currentMonth, isMonth } from "../lib/period";
 import { useYear } from "../lib/year";
 import type { Expense, RecurringService } from "../lib/types";
 import {
+  PAID_ELSEWHERE,
   expenseCategories,
   expenseIsUsd,
   expenseLabel,
@@ -45,6 +46,8 @@ export default function Expenses() {
   // "Já paga" checkbox; unchecked creates a future expense (a pagar) whose
   // date is the due date, shown in the Overview "Próximos pagamentos" card.
   const [paga, setPaga] = useState(true);
+  // Paid, but not from the company's account: Conta does not look for it there.
+  const [elsewhere, setElsewhere] = useState(false);
   // True when the modal was opened from an upcoming row's "Registrar": the
   // expense is necessarily paid, so the checkbox is hidden and the submit
   // button reads "Registrar".
@@ -66,6 +69,7 @@ export default function Expenses() {
     setEditing(null);
     setForm(empty);
     setPaga(true);
+    setElsewhere(false);
     setRegistering(false);
     setOpen(true);
   }
@@ -81,6 +85,7 @@ export default function Expenses() {
       payment_type: x.payment_type || "manual",
     });
     setPaga(expensePaid(x));
+    setElsewhere(!!x.paid_elsewhere);
     setRegistering(false);
     setOpen(true);
   }
@@ -105,11 +110,15 @@ export default function Expenses() {
       payment_type: u.payment_type,
     });
     setPaga(true);
+    setElsewhere(false);
     setRegistering(true);
     setOpen(true);
   }
+  // What the company's statement could show: it has no USD, nor what is still to pay.
+  const canBeElsewhere = paga && form.currency !== "USD";
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    const marked = canBeElsewhere && elsewhere;
     const data = {
       date: fromDateInput(form.date),
       payee: form.payee,
@@ -122,6 +131,9 @@ export default function Expenses() {
       // in the Overview card instead of vanishing from it.
       scheduled: (editing?.scheduled ?? false) || !paga,
       paid: paga,
+      // Only when it changes, so a form left open does not undo a mark made on
+      // Conta meanwhile. What the statement cannot show never keeps one.
+      ...(marked !== !!editing?.paid_elsewhere || (editing && !canBeElsewhere) ? { paid_elsewhere: marked } : {}),
     };
     if (editing) await update.mutateAsync({ id: editing.id, data });
     else await create.mutateAsync(data);
@@ -250,6 +262,11 @@ export default function Expenses() {
                     }`}
                   >
                     {x.date.slice(0, 10) < today ? "atrasada" : "a pagar"}
+                  </span>
+                )}
+                {x.paid_elsewhere && (
+                  <span className="ml-2 inline-block whitespace-nowrap rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400">
+                    Outra conta
                   </span>
                 )}
               </td>
@@ -410,6 +427,17 @@ export default function Expenses() {
                   </p>
                 )}
               </div>
+            )}
+            {canBeElsewhere && (
+              <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-neutral-700 dark:text-neutral-300">
+                <input
+                  type="checkbox"
+                  checked={elsewhere}
+                  onChange={(e) => setElsewhere(e.target.checked)}
+                  className="h-4 w-4 cursor-pointer accent-neutral-900 dark:accent-neutral-100"
+                />
+                {PAID_ELSEWHERE}
+              </label>
             )}
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
