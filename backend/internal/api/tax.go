@@ -2,6 +2,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strconv"
@@ -51,24 +52,40 @@ func Register(app core.App) {
 	// post their monthly expense, and expenses the user scheduled as automatic
 	// get marked paid. The same pass announces fixed-income positions close to
 	// maturity on the investment webhook. Catch up once at startup, then check daily.
-	runAutoRegister := func() (created int, paid int, notified int) {
-		var err error
-		if created, err = autoRegisterAutoServices(app); err != nil {
+	// The weekly count of what is pending comes last, in the background, so that it
+	// sees what was just registered.
+	stopping, stop := context.WithCancel(context.Background())
+	weekly := &pendingNotifier{app: app, client: webhookClient, timeout: pendingTimeout, ctx: stopping}
+	app.OnTerminate().BindFunc(func(e *core.TerminateEvent) error {
+		stop()
+		// A notice being delivered still has to be recorded.
+		weekly.running.Lock()
+		weekly.running.Unlock()
+		return e.Next()
+	})
+	var routine sync.Mutex // startup, cron and "Rodar agora" take turns
+	runAutoRegister := func() {
+		routine.Lock()
+		defer routine.Unlock()
+		if _, err := autoRegisterAutoServices(app); err != nil {
 			app.Logger().Warn("auto-register services failed", "err", err)
 		}
-		if paid, err = autoPayScheduledAutoExpenses(app); err != nil {
+		if _, err := autoPayScheduledAutoExpenses(app); err != nil {
 			app.Logger().Warn("auto-pay expenses failed", "err", err)
 		}
-		if notified, err = notifyUpcomingMaturities(app, webhookClient, time.Now()); err != nil {
+		if _, err := notifyUpcomingMaturities(app, webhookClient, time.Now()); err != nil {
 			app.Logger().Warn("maturity notices failed", "err", err)
 		}
-		return created, paid, notified
+		if _, err := weekly.start(time.Now()); err != nil {
+			app.Logger().Warn("pending notice failed", "err", err)
+		}
 	}
 	app.OnServe().BindFunc(func(e *core.ServeEvent) error {
 		runAutoRegister()
 		return e.Next()
 	})
-	app.Cron().MustAdd("autoRegister", "0 6 * * *", func() { runAutoRegister() })
+	app.Cron().SetTimezone(time.Local) // it is UTC otherwise
+	app.Cron().MustAdd("autoRegister", "0 6 * * *", runAutoRegister)
 
 	app.OnServe().Bind(&hook.Handler[*core.ServeEvent]{
 		Func: func(e *core.ServeEvent) error {
@@ -92,9 +109,12 @@ func Register(app core.App) {
 			// POST /api/maintenance/auto-register
 			// Runs the auto-register routine on demand (same as the daily cron):
 			// posts expenses for any due auto-debited service, marks due
-			// scheduled auto expenses as paid and sends pending maturity notices.
-			// Returns {created, paid, notified}.
+			// scheduled auto expenses as paid, sends pending maturity notices and
+			// starts the weekly check of what is pending, if still to be made.
+			// Returns {created, paid, notified, checking}.
 			e.Router.POST("/api/maintenance/auto-register", func(re *core.RequestEvent) error {
+				routine.Lock()
+				defer routine.Unlock()
 				created, err := autoRegisterAutoServices(app)
 				if err != nil {
 					return apis.NewApiError(http.StatusInternalServerError, "auto-register failed", err)
@@ -107,20 +127,25 @@ func Register(app core.App) {
 				if err != nil {
 					return apis.NewApiError(http.StatusBadGateway, "maturity notices failed", err)
 				}
-				return re.JSON(http.StatusOK, map[string]any{"created": created, "paid": paid, "notified": notified})
+				checking, err := weekly.start(time.Now())
+				if err != nil {
+					return apis.NewApiError(http.StatusInternalServerError, "pending notice failed", err)
+				}
+				return re.JSON(http.StatusOK, map[string]any{"created": created, "paid": paid, "notified": notified, "checking": checking})
 			}).Bind(apis.RequireAuth())
 
-			// POST /api/invest/notifications/test {url}
+			// POST /api/invest/notifications/test {url, app_url}
 			// Sends a sample notice to the given webhook URL (the one typed in
 			// Notificações, saved or not) and reports whether it was accepted.
 			e.Router.POST("/api/invest/notifications/test", func(re *core.RequestEvent) error {
 				var body struct {
-					URL string `json:"url"`
+					URL    string `json:"url"`
+					AppURL string `json:"app_url"`
 				}
 				if err := json.NewDecoder(re.Request.Body).Decode(&body); err != nil {
 					return apis.NewBadRequestError("invalid body", err)
 				}
-				if err := sendTestNotice(webhookClient, strings.TrimSpace(body.URL)); err != nil {
+				if err := sendTestNotice(webhookClient, strings.TrimSpace(body.URL), body.AppURL); err != nil {
 					return apis.NewApiError(http.StatusBadGateway, err.Error(), err)
 				}
 				return re.NoContent(http.StatusNoContent)

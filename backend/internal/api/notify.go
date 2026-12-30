@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -89,15 +90,12 @@ func maturityText(inv noticeInvestment, days int) string {
 // empty webhook URL disables it. A failed delivery is not recorded, so the next
 // run retries it. Returns how many notices were delivered.
 func notifyUpcomingMaturities(app core.App, client *http.Client, today time.Time) (int, error) {
-	settings, err := app.FindFirstRecordByFilter("settings_invest", "id != ''")
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, nil
-	}
-	if err != nil {
+	settings, err := notificationSettings(app)
+	if err != nil || settings == nil {
 		return 0, err
 	}
-	url := strings.TrimSpace(settings.GetString("notification_webhook_url"))
-	if url == "" {
+	webhook := webhookURL(settings)
+	if webhook == "" {
 		return 0, nil
 	}
 
@@ -144,7 +142,7 @@ func notifyUpcomingMaturities(app core.App, client *http.Client, today time.Time
 			DaysUntilMaturity: days,
 			Investment:        info,
 		}
-		if err := postWebhook(client, url, notice); err != nil {
+		if err := postWebhook(client, webhook, notice); err != nil {
 			return sent, fmt.Errorf("maturity notice for %q: %w", info.Name, err)
 		}
 
@@ -160,20 +158,25 @@ func notifyUpcomingMaturities(app core.App, client *http.Client, today time.Time
 	return sent, nil
 }
 
-func postWebhook(client *http.Client, url string, body any) error {
+func postWebhook(client *http.Client, address string, body any) error {
 	payload, err := json.Marshal(body)
 	if err != nil {
 		return err
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(payload))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, address, bytes.NewReader(payload))
 	if err != nil {
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	res, err := client.Do(req)
 	if err != nil {
+		// Without the address, which may carry a secret and ends up in the logs.
+		var failed *url.Error
+		if errors.As(err, &failed) {
+			return failed.Err
+		}
 		return err
 	}
 	defer res.Body.Close()
@@ -184,13 +187,14 @@ func postWebhook(client *http.Client, url string, body any) error {
 }
 
 // sendTestNotice POSTs a sample notice so the user can check the webhook from
-// the Notificações page, before or after saving the URL. It is not logged.
-func sendTestNotice(client *http.Client, url string) error {
-	if !strings.HasPrefix(url, "http://") && !strings.HasPrefix(url, "https://") {
+// the Notificações page, before or after saving the URL: the weekly notice of what is
+// pending, linking to `appURL`. It is not logged.
+func sendTestNotice(client *http.Client, webhook, appURL string) error {
+	if !strings.HasPrefix(webhook, "http://") && !strings.HasPrefix(webhook, "https://") {
 		return errors.New("webhook URL must be http(s)")
 	}
-	return postWebhook(client, url, map[string]string{
+	return postWebhook(client, webhook, map[string]string{
 		"event": "test",
-		"text":  "Teste do webhook do Earnport: os avisos da carteira chegarão aqui.",
+		"text":  "Teste do webhook, com números inventados.\n" + newPendingNotice(samplePending, appURL).Text,
 	})
 }

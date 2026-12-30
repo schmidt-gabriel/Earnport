@@ -208,10 +208,12 @@ func TestSendTestNotice(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	if err := sendTestNotice(srv.Client(), srv.URL); err != nil {
+	if err := sendTestNotice(srv.Client(), srv.URL, "https://app.example.com"); err != nil {
 		t.Fatal(err)
 	}
-	if got["event"] != "test" || got["text"] == "" {
+	want := "Teste do webhook, com números inventados.\nEarnport: 12 pendências.\n" +
+		"CNPJ · Despesas: 7\nCNPJ · Conta: 4\nCPF · Geral: 1\nhttps://app.example.com/pj/pendencias"
+	if got["event"] != "test" || got["text"] != want {
 		t.Errorf("unexpected payload %v", got)
 	}
 }
@@ -222,10 +224,10 @@ func TestSendTestNoticeReportsFailure(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	if err := sendTestNotice(srv.Client(), srv.URL); err == nil {
+	if err := sendTestNotice(srv.Client(), srv.URL, "https://app.example.com"); err == nil {
 		t.Error("expected an error from a webhook answering 404")
 	}
-	if err := sendTestNotice(srv.Client(), "ftp://example.com"); err == nil {
+	if err := sendTestNotice(srv.Client(), "ftp://example.com", ""); err == nil {
 		t.Error("expected an error for a non-http URL")
 	}
 }
