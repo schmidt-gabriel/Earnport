@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  BROKER_COLUMNS,
+  STATEMENT_EXAMPLE,
   accountCategoryOf,
   accountCategoryOptions,
   accountRuleMap,
@@ -23,6 +25,14 @@ import { bank } from "./helpers";
 
 const HEADER = "Data;Hora;Descricao;Valor;Saldo";
 const csv = (...lines: string[]) => [HEADER, ...lines].join("\r\n");
+
+test("the import shows what it accepts", () => {
+  assert.deepEqual(parseStatementCsv(STATEMENT_EXAMPLE), [
+    { date: "2026-03-01 09:15:00.000Z", description: "Pix recebido de Fulano", amount: 500, balance: 1500 },
+    { date: "2026-03-02 18:40:12.000Z", description: "Pix enviado para Padaria Sol", amount: -35.9, balance: 1464.1 },
+  ]);
+  assert.equal(parseBrokerRows([BROKER_COLUMNS, [46370, "TED RECEBIDA", 10, 10]]).length, 1);
+});
 
 test("reads the statement oldest first, whatever the order of the file", () => {
   const lines = [

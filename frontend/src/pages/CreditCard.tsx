@@ -6,6 +6,7 @@ import { useCollection } from "../lib/useCollection";
 import { brl, fromDateInput, num, pb } from "../lib/pb";
 import { BILLS, POWER, WATER } from "../lib/account";
 import {
+  CARD_EXAMPLE,
   barParts,
   categoryOf,
   categoryOptions,
@@ -28,7 +29,7 @@ import {
 import { latestMonth, periodOf } from "../lib/period";
 import { usePicked } from "../lib/usePicked";
 import { ColumnChart } from "../components/charts";
-import { ImportButton } from "../components/importing";
+import { ImportButton, ImportExample } from "../components/importing";
 import {
   CategoryBreakdown,
   CategoryModal,
@@ -142,6 +143,7 @@ function ImportModal({
         <Field label="Arquivo CSV">
           <Input type="file" accept=".csv,text/csv" onChange={(e) => readFile(e.target.files?.[0])} />
         </Field>
+        {!parsed && <ImportExample csv={CARD_EXAMPLE}>Estornos com sinal de menos.</ImportExample>}
         {parsed && (
           <>
             <Field label="Mês da fatura">

@@ -644,6 +644,8 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   can be registered as "Pró-labore", an expense that settles exactly that difference.
   "Movimentação" has its own filters (`filterMovements`): side and relation. They change
   nothing else on the page and survive a change of period.
+- **An import dialog shows the file it expects** (`ImportExample`): a CSV of two invented rows, or the columns of the
+  broker's spreadsheet. Each lives beside its parser in `lib/` and a test feeds it to the parser, so they change together.
 - **Config → Dados** holds everything about the data itself: backup JSON, CSV per
   collection and the link to the PocketBase Admin (`/_/`).
 - **Charts** are hand-rolled SVG in `components/charts.tsx` (columns grouped/stacked,

@@ -162,6 +162,11 @@ export const monthFromFilename = (name: string) => {
 
 const HEADERS = ["DATA", "ESTABELECIMENTO", "PORTADOR", "VALOR", "PARCELA"];
 
+// What the import shows as the expected file.
+export const CARD_EXAMPLE = `Data;Estabelecimento;Portador;Valor;Parcela
+05/03/2026;PADARIA SOL;FULANO;R$ 35,90;-
+06/03/2026;LOJA LUA;FULANO;R$ 120,00;2 de 6`;
+
 // Reads the bank's CSV (Data;Estabelecimento;Portador;Valor;Parcela). The
 // payment of the previous invoice is left out: it is not spending. Throws a
 // message ready for the user when the file is not what it should be, so a
