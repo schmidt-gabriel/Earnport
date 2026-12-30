@@ -66,6 +66,10 @@ export const rateLabel = (inv: Investment) => {
 export const liquidityLabel = (l?: Liquidity) =>
   l === "maturity" ? "No vencimento" : l === "market" ? "Mercado" : "Diária";
 
+/** Datas do formulário, "YYYY-MM-DD" ou vazias: um título não vence antes de ser aplicado. */
+export const maturesTooSoon = (appliedAt: string, maturity: string) =>
+  !!appliedAt && !!maturity && maturity < appliedAt;
+
 const fromPct = (v: number) => v / 100;
 
 // ---------------------------------------------------------------------------

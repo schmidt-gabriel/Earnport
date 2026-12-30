@@ -58,6 +58,7 @@ export function usePlatforms() {
   const all = list.data ?? [];
   const names = new Map(all.map((p) => [p.id, p.name]));
   return {
+    list,
     options: (selected?: string) => all.filter((p) => p.active !== false || p.id === selected),
     name: (id?: string) => (id ? (names.get(id) ?? "") : ""),
   };

@@ -28,7 +28,7 @@ export function useRates() {
     await save({ [`${indexer}_rate`]: value ?? 0, [`${indexer}_rate_set`]: value !== null });
   }
 
-  return { rates, ready: !!list.data, error: list.isError, saveReference };
+  return { list, rates, saveReference };
 }
 
 function Badge({

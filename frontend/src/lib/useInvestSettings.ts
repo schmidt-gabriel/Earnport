@@ -24,5 +24,5 @@ export function useInvestSettings() {
     else await create.mutateAsync(data);
   }
 
-  return { list, record: list.data?.[0], save, saving: create.isPending || update.isPending };
+  return { list, record: list.data?.[0], save };
 }

@@ -2,6 +2,8 @@ import { ColumnChart } from "../components/charts";
 import { CategoryBreakdown, PeriodHeader, StatCards, TopSpending, monthLabel } from "../components/spending";
 import StatementAlerts from "../components/StatementAlerts";
 import { GapWarnings } from "../components/statements";
+import { LoadCard } from "../components/loading";
+import { loadOf } from "../lib/load";
 import { Card } from "../components/ui";
 import {
   accountRuleMap,
@@ -58,8 +60,8 @@ export default function PersonalOverview() {
   const alerts = [...statementAlerts(periods.statement, today, true), ...invoiceAlerts(periods.invoices)];
 
   const lists = [transactions.list, accountRules.list, invoices.list, purchases.list, cardRules.list, profits.list];
-  const ready = coverage.ready && lists.every((l) => l.data);
-  const failed = coverage.failed || lists.some((l) => l.isError);
+  const load = loadOf(...lists, ...coverage.lists);
+  const ready = load.status === "ready";
 
   const all = transactions.list.data ?? [];
   const rules = accountRuleMap(all, accountRules.list.data ?? [], profits.list.data ?? []);
@@ -112,9 +114,11 @@ export default function PersonalOverview() {
 
       {ready && <StatementAlerts items={alerts} />}
 
-      {!ready || !all.length ? (
+      {load.status !== "ready" ? (
+        <LoadCard load={load} what="os dados" />
+      ) : !all.length ? (
         <Card className="p-10 text-center text-sm text-neutral-500 dark:text-neutral-400">
-          {failed ? "Não foi possível carregar os dados." : ready ? "Nenhum extrato importado." : "Carregando..."}
+          Nenhum extrato importado.
         </Card>
       ) : (
         <>

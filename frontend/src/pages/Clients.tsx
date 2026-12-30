@@ -1,9 +1,12 @@
 import { useState } from "react";
 import { useCollection, usePlatforms } from "../lib/useCollection";
 import { confirmDelete, deleteError } from "../lib/confirm";
+import { loadOf } from "../lib/load";
+import { useSubmit } from "../lib/useSubmit";
 import type { Client } from "../lib/types";
 import { usd } from "../lib/pb";
-import { Button, Field, Input, Modal, MoneyInput, Select, TableCard } from "../components/ui";
+import { LoadCard } from "../components/loading";
+import { Button, ErrorText, Field, FormActions, Input, Modal, MoneyInput, Select, TableCard } from "../components/ui";
 
 const empty = {
   name: "",
@@ -31,14 +34,17 @@ export default function Clients() {
     sort: "name",
   });
   const platforms = usePlatforms();
+  // Saving the form, and deleting a row.
+  const saving = useSubmit();
+  const deleting = useSubmit();
   const [editing, setEditing] = useState<Client | null>(null);
   const [open, setOpen] = useState(false);
-  const [error, setError] = useState("");
   const [form, setForm] = useState<Record<string, unknown>>(empty);
 
   function openNew() {
     setEditing(null);
     setForm(empty);
+    saving.setError("");
     setOpen(true);
   }
   function openEdit(c: Client) {
@@ -51,6 +57,7 @@ export default function Clients() {
       pay_frequency: c.pay_frequency || "monthly",
       active: c.active ?? true,
     });
+    saving.setError("");
     setOpen(true);
   }
   async function submit(e: React.FormEvent) {
@@ -59,77 +66,80 @@ export default function Clients() {
       ...form,
       monthly_amount: form.monthly_amount === "" ? 0 : Number(form.monthly_amount),
     };
-    if (editing) await update.mutateAsync({ id: editing.id, data });
-    else await create.mutateAsync(data);
-    setOpen(false);
+    const done = await saving.run(
+      () => (editing ? update.mutateAsync({ id: editing.id, data }) : create.mutateAsync(data)),
+      "Não foi possível salvar o cliente.",
+    );
+    if (done) setOpen(false);
   }
   // A client with remittances cannot be deleted.
-  async function removeClient(c: Client) {
-    if (!confirmDelete(c.name)) return;
-    setError("");
-    try {
-      await remove.mutateAsync(c.id);
-    } catch (e) {
-      setError(deleteError(e));
-    }
+  function removeClient(c: Client) {
+    if (confirmDelete(c.name)) deleting.run(() => remove.mutateAsync(c.id), deleteError);
   }
+
+  const load = loadOf(list, platforms.list);
 
   return (
     <div className="space-y-6">
       <div className="flex justify-end">
-        <Button onClick={openNew}>+ Adicionar</Button>
+        <Button disabled={load.status !== "ready"} onClick={openNew}>+ Adicionar</Button>
       </div>
-      {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      <ErrorText>{deleting.error}</ErrorText>
 
-      <TableCard>
-        <thead className="bg-neutral-50 text-neutral-500 dark:bg-neutral-800/50 dark:text-neutral-400">
-          <tr>
-            <th className="px-4 py-3 text-left">Nome</th>
-            <th className="px-4 py-3 text-left">Plataforma padrão</th>
-            <th className="px-4 py-3 text-left">Cobrança</th>
-            <th className="px-4 py-3 text-left">Pagamento</th>
-            <th className="px-4 py-3 text-right">Valor de referência mensal</th>
-            <th className="px-4 py-3 text-left">Ativo</th>
-            <th className="px-4 py-3" />
-          </tr>
-        </thead>
-        <tbody>
-          {list.data?.map((c) => (
-            <tr key={c.id} className="border-t border-neutral-100 dark:border-neutral-800">
-              <td data-cell="main" className="px-4 py-3 font-medium">{c.name}</td>
-              <td className="px-4 py-3 text-neutral-600 dark:text-neutral-400">{platforms.name(c.default_platform) || "—"}</td>
-              <td data-label="Cobrança:" className="px-4 py-3 text-neutral-600 dark:text-neutral-400">{BILLING_LABEL[c.billing_type ?? ""] ?? "—"}</td>
-              <td data-label="Pagamento:" className="px-4 py-3 text-neutral-600 dark:text-neutral-400">{FREQ_LABEL[c.pay_frequency ?? ""] ?? "—"}</td>
-              <td data-cell="value" className="px-4 py-3 text-right">
-                {c.monthly_amount ? usd(monthlyReference(c)) : "—"}
-              </td>
-              <td data-label="Ativo:" className="px-4 py-3">{c.active ? "Sim" : "Não"}</td>
-              <td data-cell="actions" className="px-4 py-3 text-right whitespace-nowrap">
-                <Button variant="ghost" onClick={() => openEdit(c)}>
-                  Editar
-                </Button>
-                <Button variant="danger" onClick={() => removeClient(c)}>
-                  Excluir
-                </Button>
-              </td>
-            </tr>
-          ))}
-          {list.data?.length === 0 && (
+      {load.status !== "ready" ? (
+        <LoadCard load={load} what="os clientes" />
+      ) : (
+        <TableCard>
+          <thead className="bg-neutral-50 text-neutral-500 dark:bg-neutral-800/50 dark:text-neutral-400">
             <tr>
-              <td colSpan={7} className="px-4 py-8 text-center text-neutral-400 dark:text-neutral-500">
-                Nenhum cliente cadastrado.
-              </td>
+              <th className="px-4 py-3 text-left">Nome</th>
+              <th className="px-4 py-3 text-left">Plataforma padrão</th>
+              <th className="px-4 py-3 text-left">Cobrança</th>
+              <th className="px-4 py-3 text-left">Pagamento</th>
+              <th className="px-4 py-3 text-right">Valor de referência mensal</th>
+              <th className="px-4 py-3 text-left">Ativo</th>
+              <th className="px-4 py-3" />
             </tr>
-          )}
-        </tbody>
-      </TableCard>
+          </thead>
+          <tbody>
+            {list.data?.map((c) => (
+              <tr key={c.id} className="border-t border-neutral-100 dark:border-neutral-800">
+                <td data-cell="main" className="px-4 py-3 font-medium">{c.name}</td>
+                <td className="px-4 py-3 text-neutral-600 dark:text-neutral-400">{platforms.name(c.default_platform) || "—"}</td>
+                <td data-label="Cobrança:" className="px-4 py-3 text-neutral-600 dark:text-neutral-400">{BILLING_LABEL[c.billing_type ?? ""] ?? "—"}</td>
+                <td data-label="Pagamento:" className="px-4 py-3 text-neutral-600 dark:text-neutral-400">{FREQ_LABEL[c.pay_frequency ?? ""] ?? "—"}</td>
+                <td data-cell="value" className="px-4 py-3 text-right">
+                  {c.monthly_amount ? usd(monthlyReference(c)) : "—"}
+                </td>
+                <td data-label="Ativo:" className="px-4 py-3">{c.active ? "Sim" : "Não"}</td>
+                <td data-cell="actions" className="px-4 py-3 text-right whitespace-nowrap">
+                  <Button variant="ghost" onClick={() => openEdit(c)}>
+                    Editar
+                  </Button>
+                  <Button variant="danger" onClick={() => removeClient(c)}>
+                    Excluir
+                  </Button>
+                </td>
+              </tr>
+            ))}
+            {list.data?.length === 0 && (
+              <tr>
+                <td colSpan={7} className="px-4 py-8 text-center text-neutral-400 dark:text-neutral-500">
+                  Nenhum cliente cadastrado.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </TableCard>
+      )}
 
       {open && (
-        <Modal title={editing ? "Editar cliente" : "Novo cliente"} onClose={() => setOpen(false)}>
+        <Modal title={editing ? "Editar cliente" : "Novo cliente"} busy={saving.saving} onClose={() => setOpen(false)}>
           <form onSubmit={submit} className="space-y-4">
             <Field label="Nome">
               <Input
                 required
+                maxLength={200}
                 value={form.name as string}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
               />
@@ -193,12 +203,7 @@ export default function Clients() {
               />
               Ativo
             </label>
-            <div className="flex justify-end gap-2 pt-2">
-              <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
-                Cancelar
-              </Button>
-              <Button type="submit">Salvar</Button>
-            </div>
+            <FormActions saving={saving.saving} error={saving.error} onCancel={() => setOpen(false)} />
           </form>
         </Modal>
       )}

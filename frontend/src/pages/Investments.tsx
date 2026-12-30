@@ -3,12 +3,15 @@ import { useSearchParams } from "react-router-dom";
 import { useArrival } from "../lib/useArrival";
 import { useCollection } from "../lib/useCollection";
 import { confirmDelete } from "../lib/confirm";
+import { loadOf } from "../lib/load";
+import { useSubmit } from "../lib/useSubmit";
 import { brl, fromDateInput, toDateInput } from "../lib/pb";
 import {
   contractedRateOf,
   indexerOf,
   indexersFor,
   isTesouro,
+  maturesTooSoon,
   portfolioTotals,
   positions,
   type Indexer,
@@ -16,7 +19,8 @@ import {
   type InvestKind,
 } from "../lib/invest";
 import { NoInvestments, PositionCard, useRates } from "../components/invest";
-import { Button, Field, Input, Modal, MoneyInput, PageHeader, Select, SortSelect } from "../components/ui";
+import { LoadCard } from "../components/loading";
+import { Button, ErrorText, Field, FormActions, Input, Modal, MoneyInput, PageHeader, Select, SortSelect } from "../components/ui";
 import { useSortPref } from "../lib/useSortPref";
 
 const empty = {
@@ -57,7 +61,10 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
     "investments_invest",
     { sort: "name" },
   );
-  const { rates, saveReference } = useRates();
+  const { list: settings, rates, saveReference } = useRates();
+  // Saving the form, and deleting a row.
+  const saving = useSubmit();
+  const deleting = useSubmit();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Investment | null>(null);
   const [form, setForm] = useState<Record<string, string>>(empty);
@@ -82,6 +89,7 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
   function openNew() {
     setEditing(null);
     setForm(tesouro ? emptyTesouro : empty);
+    saving.setError("");
     setOpen(true);
   }
 
@@ -99,6 +107,7 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
       liquidity: inv.liquidity ?? "maturity",
       maturity: toDateInput(inv.maturity),
     });
+    saving.setError("");
     setOpen(true);
   }
 
@@ -109,6 +118,8 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (maturesTooSoon(form.applied_at, form.maturity))
+      return saving.setError("O vencimento é antes da aplicação.");
     const data = {
       name: form.name,
       broker: form.broker,
@@ -124,15 +135,25 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
       liquidity: form.liquidity,
       maturity: form.maturity ? fromDateInput(form.maturity) : "",
     };
-    if (editing) await update.mutateAsync({ id: editing.id, data });
-    else await create.mutateAsync(data);
-    if (form.indexer === "ipca" || form.indexer === "selic") {
-      const typed = form[`${form.indexer}_rate`];
-      if (typed !== undefined) await saveReference(form.indexer, typed === "" ? null : Number(typed));
-    }
-    setOpen(false);
+    // The reference first: tried again after a failure, it adds nothing twice.
+    const done = await saving.run(async () => {
+      if (form.indexer === "ipca" || form.indexer === "selic") {
+        const typed = form[`${form.indexer}_rate`];
+        if (typed !== undefined) await saveReference(form.indexer, typed === "" ? null : Number(typed));
+      }
+      if (editing) await update.mutateAsync({ id: editing.id, data });
+      else await create.mutateAsync(data);
+    }, "Não foi possível salvar o investimento.");
+    if (done) setOpen(false);
   }
 
+  function removeOne(inv: Investment) {
+    if (!confirmDelete(inv.name)) return;
+    deleting.run(() => remove.mutateAsync(inv.id), "Não foi possível excluir o investimento.");
+  }
+
+  // The estimates need the reference rates.
+  const load = loadOf(list, settings);
   const carteira = positions(
     (list.data ?? []).filter((i) => isTesouro(i) === tesouro),
     rates,
@@ -147,14 +168,17 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
 
   return (
     <div className="space-y-6">
-      <PageHeader title={tesouro ? "Tesouro Direto" : "Renda Fixa"} subtitle={`${brl(total.amount)} aplicados`}>
+      <PageHeader title={tesouro ? "Tesouro Direto" : "Renda Fixa"} subtitle={load.status === "ready" && `${brl(total.amount)} aplicados`}>
         <div className="flex items-center gap-3 max-sm:flex-wrap">
           <SortSelect value={sort} onChange={setSort} dateLabel="Data de aplicação" />
-          <Button onClick={openNew}>+ Adicionar</Button>
+          <Button disabled={load.status !== "ready"} onClick={openNew}>+ Adicionar</Button>
         </div>
       </PageHeader>
 
-      {carteira.length === 0 ? (
+      <ErrorText>{deleting.error}</ErrorText>
+      {load.status !== "ready" ? (
+        <LoadCard load={load} what="os investimentos" />
+      ) : carteira.length === 0 ? (
         <NoInvestments onAdd={openNew} />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -167,10 +191,7 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
                   <Button variant="ghost" onClick={() => openEdit(p.investment)}>
                     Editar
                   </Button>
-                  <Button
-                    variant="danger"
-                    onClick={() => confirmDelete(p.investment.name) && remove.mutate(p.investment.id)}
-                  >
+                  <Button variant="danger" onClick={() => removeOne(p.investment)}>
                     Excluir
                   </Button>
                 </>
@@ -183,12 +204,14 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
       {open && (
         <Modal
           title={editing ? "Editar investimento" : "Novo investimento"}
+          busy={saving.saving}
           onClose={() => setOpen(false)}
         >
           <form onSubmit={submit} className="space-y-4">
             <Field label="Nome">
               <Input
                 required
+                maxLength={100}
                 placeholder="Nome"
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
@@ -197,6 +220,7 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
             <Field label="Corretora">
               <Input
                 list="invest-brokers"
+                maxLength={100}
                 placeholder="XP"
                 value={form.broker}
                 onChange={(e) => setForm({ ...form, broker: e.target.value })}
@@ -302,12 +326,7 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
                 onChange={(e) => setForm({ ...form, maturity: e.target.value })}
               />
             </Field>
-            <div className="flex justify-end gap-2 pt-2">
-              <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
-                Cancelar
-              </Button>
-              <Button type="submit">Salvar</Button>
-            </div>
+            <FormActions saving={saving.saving} error={saving.error} onCancel={() => setOpen(false)} />
           </form>
         </Modal>
       )}

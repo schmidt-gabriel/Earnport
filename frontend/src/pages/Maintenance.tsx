@@ -1,28 +1,24 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { pb } from "../lib/pb";
-import { Button, Card } from "../components/ui";
+import { useSubmit } from "../lib/useSubmit";
+import { Button, Card, ErrorText } from "../components/ui";
 
 // Manual trigger for the background routines that also run on the daily cron
 // (06:00) and at startup. Handy to post auto-debited service expenses right
 // away instead of waiting for the schedule.
 export default function Maintenance() {
   const qc = useQueryClient();
-  const [running, setRunning] = useState(false);
+  const { saving: running, error, run } = useSubmit();
   const [msg, setMsg] = useState("");
-  const [error, setError] = useState("");
 
-  async function runAutoRegister() {
-    setRunning(true);
+  function runAutoRegister() {
     setMsg("");
-    setError("");
-    try {
-      const res = await fetch("/api/maintenance/auto-register", {
-        method: "POST",
-        headers: { Authorization: pb.authStore.token },
-      });
-      if (!res.ok) throw new Error();
-      const data = (await res.json()) as { created: number; paid: number; notified: number; checking: boolean };
+    run(async () => {
+      const data = await pb.send<{ created: number; paid: number; notified: number; checking: boolean }>(
+        "/api/maintenance/auto-register",
+        { method: "POST" },
+      );
       // Refresh expenses so any newly posted/paid ones show up immediately.
       qc.invalidateQueries({ queryKey: ["expenses"] });
       const parts: string[] = [];
@@ -36,11 +32,7 @@ export default function Maintenance() {
           ? `${parts.join(" · ")}.`
           : "Nada a fazer: nenhum pagamento automático vencido em aberto nem aviso pendente.",
       );
-    } catch {
-      setError("Não foi possível rodar a rotina.");
-    } finally {
-      setRunning(false);
-    }
+    }, "Não foi possível rodar a rotina.");
   }
 
   return (
@@ -67,7 +59,7 @@ export default function Maintenance() {
       </Card>
 
       {msg && <p className="text-sm text-emerald-600 dark:text-emerald-400">{msg}</p>}
-      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      <ErrorText>{error}</ErrorText>
     </div>
   );
 }

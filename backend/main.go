@@ -38,9 +38,12 @@ func main() {
 	// EARNPORT_MASTER_PASSWORD) so a fresh deploy can log in without the pbinstall step,
 	// and a default settings record so /api/tax/* works before any import.
 	app.OnServe().BindFunc(func(e *core.ServeEvent) error {
-		ensureMasterUser(app)
+		api.EnsureMasterUser(app,
+			envWithLegacy("EARNPORT_MASTER_EMAIL", "FABE_MASTER_EMAIL"),
+			envWithLegacy("EARNPORT_MASTER_PASSWORD", "FABE_MASTER_PASSWORD"))
 		ensureSettings(app)
 		ensureInvestSettings(app)
+		api.RefuseDeadSessions(e)
 		return e.Next()
 	})
 
@@ -72,35 +75,6 @@ func envWithLegacy(primary, legacy string) string {
 		return value
 	}
 	return os.Getenv(legacy)
-}
-
-// ensureMasterUser upserts a superuser from EARNPORT_MASTER_EMAIL/EARNPORT_MASTER_PASSWORD when
-// both are set, keeping the password in sync on every startup. A no-op when
-// the vars are absent.
-func ensureMasterUser(app core.App) {
-	email := strings.TrimSpace(envWithLegacy("EARNPORT_MASTER_EMAIL", "FABE_MASTER_EMAIL"))
-	password := envWithLegacy("EARNPORT_MASTER_PASSWORD", "FABE_MASTER_PASSWORD")
-	if email == "" || password == "" {
-		return
-	}
-
-	superusers, err := app.FindCollectionByNameOrId(core.CollectionNameSuperusers)
-	if err != nil {
-		log.Printf("master user: %v", err)
-		return
-	}
-
-	record, err := app.FindAuthRecordByEmail(superusers, email)
-	if err != nil {
-		record = core.NewRecord(superusers)
-	}
-	record.SetEmail(email)
-	record.SetPassword(password)
-	if err := app.Save(record); err != nil {
-		log.Printf("master user: %v", err)
-		return
-	}
-	log.Printf("master user ready: %s", email)
 }
 
 // ensureSettings seeds the singleton settings record (Lucro Presumido tax

@@ -3,7 +3,6 @@ import { useQueries, useQueryClient, type UseQueryResult } from "@tanstack/react
 import { useLocation } from "react-router-dom";
 import { localDay } from "./coverage";
 import { moduleOf, savedMode, type Mode } from "./mode";
-import { pb } from "./pb";
 import { companyPending, personalPending, type CompanyData, type PendingItem, type PersonalData } from "./pending";
 import { LISTS, type StoredList } from "./pendingLists";
 import { collectionQuery } from "./useCollection";
@@ -41,9 +40,9 @@ function useSide<Data>(
   side: Mode,
   lists: ReturnType<typeof queriesOf>,
   itemsOf: (data: Data, today: string) => PendingItem[],
-  { enabled, today, valid }: { enabled: boolean; today: string; valid: boolean },
+  { enabled, today }: { enabled: boolean; today: string },
 ): PendingSide {
-  const { status: loaded, data } = useQueries({
+  const { status, data } = useQueries({
     queries: Object.values(lists).map((query) => ({
       ...query,
       ...OBSERVED,
@@ -51,7 +50,6 @@ function useSide<Data>(
     })),
     combine,
   });
-  const status = valid ? loaded : "failed";
   return useMemo(
     () => ({
       side,
@@ -79,21 +77,14 @@ const PendingContext = createContext<Pending | null>(null);
 
 export const usePending = () => useContext(PendingContext)!;
 
-// The day and whether the session still stands, both of which change with nothing
-// else happening. PocketBase answers an expired session with empty lists, not an error.
-function useNow() {
-  const read = () => ({ today: localDay(new Date()), valid: pb.authStore.isValid });
+// The day changes with nothing else happening.
+function useToday() {
   const [, refresh] = useState("");
   useEffect(() => {
-    const check = () => refresh(JSON.stringify(read()));
-    const timer = window.setInterval(check, MINUTE);
-    const unsubscribe = pb.authStore.onChange(check);
-    return () => {
-      clearInterval(timer);
-      unsubscribe();
-    };
+    const timer = window.setInterval(() => refresh(localDay(new Date())), MINUTE);
+    return () => clearInterval(timer);
   }, []);
-  return read();
+  return localDay(new Date());
 }
 
 // Mounted once, by the Layout: the sidebar is rendered twice.
@@ -111,13 +102,9 @@ export function PendingProvider({ children }: { children: ReactNode }) {
       clearTimeout(timer);
     };
   }, []);
-  const { today, valid } = useNow();
-  // Signed in again from another tab: what was loaded without a session is dropped.
-  useEffect(() => {
-    if (!valid) return () => void client.resetQueries();
-  }, [valid, client]);
-  const company = useSide<CompanyData>("pj", COMPANY, companyPending, { enabled: painted || current === "pj", today, valid });
-  const personal = useSide<PersonalData>("pf", PERSONAL, personalPending, { enabled: painted || current === "pf", today, valid });
+  const today = useToday();
+  const company = useSide<CompanyData>("pj", COMPANY, companyPending, { enabled: painted || current === "pj", today });
+  const personal = useSide<PersonalData>("pf", PERSONAL, personalPending, { enabled: painted || current === "pf", today });
 
   const value = useMemo((): Pending => {
     const sides = current === "pj" ? [company, personal] : [personal, company];
@@ -129,12 +116,8 @@ export function PendingProvider({ children }: { children: ReactNode }) {
       status,
       total: status === "ready" ? items.length : 0,
       countOf: (page) => items.filter((i) => i.page === page).length,
-      // Without a session, loading the app again leads to the login.
-      retry: () =>
-        valid
-          ? void client.refetchQueries({ type: "active", predicate: (q) => q.state.status === "error" })
-          : location.reload(),
+      retry: () => void client.refetchQueries({ type: "active", predicate: (q) => q.state.status === "error" }),
     };
-  }, [company, personal, current, client, valid]);
+  }, [company, personal, current, client]);
   return <PendingContext.Provider value={value}>{children}</PendingContext.Provider>;
 }
