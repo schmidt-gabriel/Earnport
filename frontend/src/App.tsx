@@ -26,13 +26,12 @@ import Pending from "./pages/Pending";
 
 const { pj, pf } = ROUTES;
 
-// An address without a page of its own: "/", a bare side, or one that moved. Outside
+// An address without a page of its own: "/", a bare side, one that moved or none. Outside
 // the Layout, which would remember the wrong side. It has to be a component, as an
 // element built by App would be frozen at the side of its first render.
 function Elsewhere() {
   const { pathname, search, hash } = useLocation();
-  const to = redirectOf(pathname, search, savedMode());
-  return to ? <Navigate to={{ pathname: to, search, hash }} replace /> : null;
+  return <Navigate to={{ pathname: redirectOf(pathname, search, savedMode()), search, hash }} replace />;
 }
 
 export default function App() {

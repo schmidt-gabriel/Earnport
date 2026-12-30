@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { applyTheme } from "../lib/theme";
 import { MODULE_NAME, moduleOf, saveMode, savedMode, type Mode, type Module } from "../lib/mode";
 import { num, pb } from "../lib/pb";
-import { ROUTES } from "../lib/routes";
+import { ROUTES, cleanPath } from "../lib/routes";
 import { readCollapsed, saveCollapsed } from "../lib/sidebar";
 import { CHECK_FAILED, PendingProvider, usePending } from "../lib/usePending";
 import { useNumberFormat } from "../lib/useNumberFormat";
@@ -430,7 +430,12 @@ function PendingChip({ mode }: { mode: Module }) {
   );
 }
 
+// The router takes "/PF/geral/" for "/pf/geral", so the address is put right first and
+// everything below compares it as it is.
 export default function Layout() {
+  const { pathname, search, hash } = useLocation();
+  const path = cleanPath(pathname);
+  if (path !== pathname) return <Navigate to={{ pathname: path, search, hash }} replace />;
   return (
     <PendingProvider>
       <Shell />

@@ -213,7 +213,7 @@ reload: `/` leads to the Geral of the side last used.
 there, never as a literal. A page lives at `/pj/<name>` or `/pf/<name>`, in Portuguese, lowercase and without accents,
 after its name in the menu or the short form of it (`lucros`, `tesouro`, `fiis`). The CNPJ pages used to be at the root
 and Renda Fixa at `/pf`: `redirectOf` maps the old addresses, and `Elsewhere` (`App.tsx`) replaces them, keeping query and
-hash. A page that moves again gets a line there. The sidebar
+hash; an unknown address leads to Geral. A page that moves again gets a line there. The sidebar
 of both sides lists **Geral** first and the other pages in titled groups (`NAV` in `Layout.tsx`): on CNPJ **Financeiro**
 (Remessas, Notas Fiscais, Despesas, Conta) and **Resultados** (Distribuição de Lucros, Impostos, Comparativo), on CPF
 **Investimentos** (Conta investimento, Renda Fixa, Tesouro Direto, Fundos Imobiliários) and **Conta** (Conta, Cartão, Previsão).

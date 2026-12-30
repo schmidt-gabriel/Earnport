@@ -43,14 +43,15 @@ const MOVED: Record<string, string> = {
   "/pendencias": pj.pending,
 };
 
-// The page an address without one of its own leads to, or undefined when there is
-// none. "/" is the landing page of `side`.
-export function redirectOf(pathname: string, search: string, side: Mode): string | undefined {
-  // The router ignores the case and a slash at the end too.
-  const path = pathname.toLowerCase().replace(/\/+$/, "");
-  if (!path) return ROUTES[side].overview;
+// An address as the pages compare it: the router ignores the case and slashes at the end.
+export const cleanPath = (pathname: string) => pathname.toLowerCase().replace(/\/+$/, "");
+
+// Where an address without a page of its own leads: "/" and an unknown one, to the
+// landing page of `side`.
+export function redirectOf(pathname: string, search: string, side: Mode): string {
+  const path = cleanPath(pathname);
   // Renda Fixa used to be at "/pf": what asks to show or add a title is still for it.
   const params = new URLSearchParams(search);
   if (path === "/pf" && (params.has("t") || params.has("new"))) return pf.fixedIncome;
-  return MOVED[path];
+  return MOVED[path] ?? ROUTES[side].overview;
 }
