@@ -254,10 +254,10 @@ export function personalPending(data: PersonalData, today: string): PendingItem[
 
   return finish("pf", [
     ...toImport(alerts, ROUTES.pf.overview, today),
-    ...brokerLines(data),
-    ...titleLines(data.investments, settings, today),
     ...accountLines(data, settings),
     ...cardLines(data),
+    ...brokerLines(data),
+    ...titleLines(data.investments, settings, today),
   ]);
 }
 

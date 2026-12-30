@@ -50,8 +50,8 @@ const navAccount: NavItem[] = [
 ];
 const navPF: NavGroup[] = [
   { items: [{ to: pf.overview, label: "Geral", icon: "grid" }] },
-  { label: "Investimentos", items: navInvestments },
   { label: "Conta", items: navAccount },
+  { label: "Investimentos", items: navInvestments },
 ];
 
 // Config: a module of its own, belonging to neither side.

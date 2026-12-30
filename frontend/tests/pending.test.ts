@@ -283,3 +283,16 @@ test("assets against the broker, and the titles themselves", () => {
   const [, , rate] = personal({ investments, settings });
   assert.deepEqual([rate.label, rate.to], ["Informe Selic estimada", "/pf/tesouro?t=selic"]);
 });
+
+test("the pages come in the order of the menu", () => {
+  const transactions = statement(["2026-10-01", "Pix enviado para Fulano", -5]);
+  const invoices = [{ id: "oct", month: "2026-10" }];
+  const purchases = [purchase("Xyz 1", 30, { invoice: "oct" })];
+  const broker = [{ id: "x", date: "2026-10-01 12:00:00.000Z", description: "COMPRA | CDB UM", amount: -90, balance: 0 }];
+  const title = { name: "Vencido", indexer: "cdi", rate_pct: 100, amount: 100, applied_at: "2026-09-01 12:00:00.000Z", maturity: "2026-10-01 12:00:00.000Z" } as const;
+  const investments: Investment[] = [{ ...title, id: "t", kind: "tesouro" }, { ...title, id: "c", kind: "cdb" }];
+  const pages = personal({ transactions, invoices, purchases, broker, investments }).map((i) => i.page);
+  assert.deepEqual([...new Set(pages)].filter((page) => page !== "/pf/geral"), [
+    "/pf/conta", "/pf/cartao", "/pf/conta-investimento", "/pf/renda-fixa", "/pf/tesouro",
+  ]);
+});

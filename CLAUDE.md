@@ -216,7 +216,7 @@ and Renda Fixa at `/pf`: `redirectOf` maps the old addresses, and `Elsewhere` (`
 hash; an unknown address leads to Geral. A page that moves again gets a line there. The sidebar
 of both sides lists **Geral** first and the other pages in titled groups (`NAV` in `Layout.tsx`): on CNPJ **Financeiro**
 (Remessas, Notas Fiscais, Despesas, Conta) and **Resultados** (Distribuição de Lucros, Impostos, Comparativo), on CPF
-**Investimentos** (Conta investimento, Renda Fixa, Tesouro Direto, Fundos Imobiliários) and **Conta** (Conta, Cartão, Previsão).
+**Conta** (Conta, Cartão, Previsão) and **Investimentos** (Conta investimento, Renda Fixa, Tesouro Direto, Fundos Imobiliários).
 
 The period is picked at the top of each page with `PeriodHeader` (`components/spending.tsx`),
 never in the sidebar: two lists, the years and the months of the selected one, on the same line, centred
