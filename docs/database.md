@@ -4,7 +4,7 @@ The schema after every migration in `backend/migrations`: 23 collections of the 
 (SQLite). PocketBase adds its own system collections (`_superusers` for the login, `_mfas`, `_otps`,
 `_externalAuths`, `_authOrigins`), which are not drawn here.
 
-The two sides of the app share the database. Collections of Pessoa Física end in `_invest`.
+The two sides of the app share the database. Collections of the CPF side end in `_invest`.
 
 **How to read the diagrams**
 
@@ -72,7 +72,6 @@ erDiagram
     settings {
         text id PK
         text company_name
-        text cnpj
         number irpj_presumption_reduced
         number irpj_presumption_standard
         number irpj_reduced_annual_limit
@@ -212,7 +211,7 @@ Links made only in code:
   (`expenseMatchesService` in `frontend/src/lib/types.ts`). `autoRegisterAutoServices`
   (`backend/internal/api/autoregister.go`) creates that expense for the automatic ones.
 
-## Pessoa Física
+## CPF
 
 Two diagrams, joined by the statements. A box without fields is described in the other one.
 

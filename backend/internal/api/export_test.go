@@ -1,11 +1,64 @@
 package api
 
 import (
+	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
 )
+
+// A backup from before `settings.cnpj` was dropped still loads, without it.
+func TestImportIgnoresDroppedCNPJ(t *testing.T) {
+	const backup = `{"settings": [{"id": "oldsettings0001", "company_name": "Empresa Exemplo LTDA",
+		"cnpj": "00.000.000/0001-00", "irpj_rate": 0.13, "inss_monthly": 712.33}]}`
+	for _, mode := range []string{"overwrite", "append"} {
+		t.Run(mode, func(t *testing.T) {
+			app := newTestApp(t)
+			load := func() {
+				t.Helper()
+				res := httptest.NewRecorder()
+				re := &core.RequestEvent{App: app}
+				re.Request = httptest.NewRequest("POST", "/api/import/backup?mode="+mode, strings.NewReader(backup))
+				re.Response = res
+				if err := importBackup(app, re); err != nil {
+					t.Fatal(err)
+				}
+				if res.Code != 200 {
+					t.Fatalf("status %d: %s", res.Code, res.Body)
+				}
+			}
+			load()
+			load() // over what is already there
+
+			records, err := app.FindAllRecords("settings")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(records) != 1 {
+				t.Fatalf("%d settings records, want 1", len(records))
+			}
+			r := records[0]
+			if r.GetString("company_name") != "Empresa Exemplo LTDA" || r.GetFloat("irpj_rate") != 0.13 || r.GetFloat("inss_monthly") != 712.33 {
+				t.Errorf("settings not restored: %v", r.PublicExport())
+			}
+			// What /api/export/backup and the CSV write.
+			json, err := r.MarshalJSON()
+			if err != nil {
+				t.Fatal(err)
+			}
+			csv, err := collectionToCSV(app, "settings")
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, out := range []string{string(json), string(csv)} {
+				if strings.Contains(out, "cnpj") || strings.Contains(out, "00.000.000") {
+					t.Errorf("the number is still exported: %s", out)
+				}
+			}
+		})
+	}
+}
 
 func TestCSVWritesRelationNames(t *testing.T) {
 	app := newTestApp(t)

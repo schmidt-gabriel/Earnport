@@ -1,42 +1,43 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { useCollection } from "../lib/useCollection";
 import { applyTheme } from "../lib/theme";
-import { modeHome, moduleOf, pendingRoute, saveMode, savedMode, type Mode, type Module } from "../lib/mode";
+import { MODULE_NAME, modeHome, moduleOf, pendingRoute, saveMode, savedMode, type Mode, type Module } from "../lib/mode";
 import { num, pb } from "../lib/pb";
+import { readCollapsed, saveCollapsed } from "../lib/sidebar";
 import { CHECK_FAILED, PendingProvider, usePending } from "../lib/usePending";
 import { useNumberFormat } from "../lib/useNumberFormat";
 import { configGroups } from "../pages/Config";
+import { CardIcon, type IconName } from "./cardIcons";
 
 // Pages with a year or month period, separated from the annual ones.
-const navMonthly = [
-  { to: "/", label: "Dashboard", end: true },
-  { to: "/remessas", label: "Remessas", newTo: "/remessas?new=1" },
-  { to: "/importacoes", label: "Notas Fiscais", newTo: "/importacoes?new=1" },
-  { to: "/despesas", label: "Despesas", newTo: "/despesas?new=1" },
-  { to: "/conta", label: "Conta", newTo: "/conta?new=1" },
+const navMonthly: NavItem[] = [
+  { to: "/", label: "Geral", icon: "grid", end: true },
+  { to: "/remessas", label: "Remessas", icon: "globe", newTo: "/remessas?new=1" },
+  { to: "/importacoes", label: "Notas Fiscais", icon: "file", newTo: "/importacoes?new=1" },
+  { to: "/despesas", label: "Despesas", icon: "arrowOut", newTo: "/despesas?new=1" },
+  { to: "/conta", label: "Conta", icon: "bank", newTo: "/conta?new=1" },
 ];
-const navAnnual = [
-  { to: "/lucros", label: "Distribuição de Lucros", newTo: "/lucros?new=1" },
-  { to: "/impostos", label: "Impostos" },
-  { to: "/comparativo", label: "Comparativo" },
+const navAnnual: NavItem[] = [
+  { to: "/lucros", label: "Distribuição de Lucros", icon: "pie", newTo: "/lucros?new=1" },
+  { to: "/impostos", label: "Impostos", icon: "percent" },
+  { to: "/comparativo", label: "Comparativo", icon: "bars" },
 ];
 
-// Pessoa Física: a separate app sharing the same DB (collections suffixed
+// CPF: a separate app sharing the same DB (collections suffixed
 // `_invest`).
-const navInvestments = [
-  { to: "/pf/conta-investimento", label: "Conta investimento", end: true, newTo: "/pf/conta-investimento?new=1" },
-  { to: "/pf", label: "Renda Fixa", end: true, newTo: "/pf?new=1" },
-  { to: "/pf/tesouro", label: "Tesouro Direto", end: true, newTo: "/pf/tesouro?new=1" },
-  { to: "/pf/fiis", label: "Fundos Imobiliários", end: true, newTo: "/pf/fiis?new=1" },
+const navInvestments: NavItem[] = [
+  { to: "/pf/conta-investimento", label: "Conta investimento", icon: "wallet", end: true, newTo: "/pf/conta-investimento?new=1" },
+  { to: "/pf", label: "Renda Fixa", icon: "trend", end: true, newTo: "/pf?new=1" },
+  { to: "/pf/tesouro", label: "Tesouro Direto", icon: "shield", end: true, newTo: "/pf/tesouro?new=1" },
+  { to: "/pf/fiis", label: "Fundos Imobiliários", icon: "building", end: true, newTo: "/pf/fiis?new=1" },
 ];
-const navAccount = [
-  { to: "/pf/conta", label: "Conta", end: true, newTo: "/pf/conta?new=1" },
-  { to: "/pf/cartao", label: "Cartão", end: true, newTo: "/pf/cartao?new=1" },
-  { to: "/pf/previsao", label: "Previsão", end: true },
+const navAccount: NavItem[] = [
+  { to: "/pf/conta", label: "Conta", icon: "bank", end: true, newTo: "/pf/conta?new=1" },
+  { to: "/pf/cartao", label: "Cartão", icon: "card", end: true, newTo: "/pf/cartao?new=1" },
+  { to: "/pf/previsao", label: "Previsão", icon: "calendar", end: true },
 ];
 const navPF: NavGroup[] = [
-  { items: [{ to: "/pf/geral", label: "Geral", end: true }] },
+  { items: [{ to: "/pf/geral", label: "Geral", icon: "grid", end: true }] },
   { label: "Investimentos", items: navInvestments },
   { label: "Conta", items: navAccount },
 ];
@@ -44,16 +45,12 @@ const navPF: NavGroup[] = [
 // Config: a module of its own, belonging to neither side.
 const navConfig: NavGroup[] = configGroups.map((g) => ({
   label: g.label,
-  items: g.sections.map((s) => ({ to: `/config/${s.key}`, label: s.label, end: true })),
+  items: g.sections.map((s) => ({ to: `/config/${s.key}`, label: s.label, icon: s.icon, end: true })),
 }));
 
-const TITLES: Record<Module, string> = {
-  pj: "Earnport · CNPJ",
-  pf: "Earnport · PF",
-  config: "Earnport · Config",
-};
+const titleOf = (mode: Module) => `Earnport · ${MODULE_NAME[mode]}`;
 
-type NavItem = { to: string; label: string; end?: boolean; newTo?: string };
+type NavItem = { to: string; label: string; icon: IconName; end?: boolean; newTo?: string };
 type NavGroup = { label?: string; items: NavItem[] };
 
 const PENDING = "Pendências";
@@ -62,29 +59,57 @@ const navAll: NavItem[] = [
   ...navMonthly,
   ...navAnnual,
   ...[...navPF, ...navConfig].flatMap((g) => g.items),
-  ...(["pj", "pf"] as const).map((mode) => ({ to: pendingRoute(mode), label: PENDING })),
+  ...(["pj", "pf"] as const).map((mode) => ({ to: pendingRoute(mode), label: PENDING, icon: "checklist" as const })),
 ];
 
 export const pageName = (path: string) => navAll.find((item) => item.to === path)?.label;
 
-const linkClass = ({ isActive }: { isActive: boolean }) =>
-  `flex items-center justify-between gap-2 rounded-lg py-2 pl-3 text-sm font-medium max-lg:py-2.5 ${
-    isActive
-      ? "bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900"
-      : "text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800"
+// Collapsed, a row is its icon alone.
+const rowClass = (collapsed: boolean) =>
+  `flex items-center gap-2 rounded-lg py-2 text-sm font-medium max-lg:py-2.5 ${
+    collapsed ? "relative min-h-9 justify-center" : "pl-2.5"
+  }`;
+const idleClass = "text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800";
+const linkClass = (isActive: boolean, collapsed: boolean) =>
+  `${rowClass(collapsed)} ${
+    isActive ? "bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900" : idleClass
   }`;
 
+// Icon and name of a row. Collapsed, the name is left to screen readers and to the
+// tooltip of the row.
+function RowLabel({ icon, label, collapsed }: { icon: IconName; label: string; collapsed: boolean }) {
+  return (
+    <>
+      <CardIcon name={icon} className="" />
+      <span className={collapsed ? "sr-only" : "min-w-0 flex-1"}>{label}</span>
+    </>
+  );
+}
+
 // How many items are pending, or "!" when that is not known.
-function PendingBadge({ failed = false, count, className = "" }: { failed?: boolean; count: number; className?: string }) {
+// `corner`: over the icon of a collapsed row, where only two digits fit.
+function PendingBadge({
+  failed = false,
+  count,
+  corner = false,
+  className = "",
+}: {
+  failed?: boolean;
+  count: number;
+  corner?: boolean;
+  className?: string;
+}) {
   return (
     <span
-      className={`shrink-0 rounded-full px-1.5 text-xs/5 font-semibold tabular-nums ${
+      className={`shrink-0 rounded-full font-semibold tabular-nums ${
+        corner ? "absolute -right-1 -top-1 min-w-4 px-1 text-center text-[10px]/4" : "px-1.5 text-xs/5"
+      } ${
         failed
           ? "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-400"
           : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-400"
       } ${className}`}
     >
-      <span aria-hidden="true">{failed ? "!" : num(count)}</span>
+      <span aria-hidden="true">{failed ? "!" : corner && count > 99 ? "99+" : num(count)}</span>
       <span className="sr-only">
         {failed ? CHECK_FAILED.toLowerCase() : `${num(count)} ${count === 1 ? "pendência" : "pendências"}`}
       </span>
@@ -93,7 +118,7 @@ function PendingBadge({ failed = false, count, className = "" }: { failed?: bool
 }
 
 // What is pending on both sides. Absent when there is nothing or it is still loading.
-function PendingRow({ mode }: { mode: Module }) {
+function PendingRow({ mode, collapsed }: { mode: Module; collapsed: boolean }) {
   const { status, total } = usePending();
   const failed = status === "failed";
   if (!failed && !total) return null;
@@ -101,10 +126,11 @@ function PendingRow({ mode }: { mode: Module }) {
     <>
       <NavLink
         to={pendingRoute(mode === "config" ? savedMode() : mode)}
-        className={(state) => `${linkClass(state)} pr-2`}
+        title={collapsed ? PENDING : undefined}
+        className={({ isActive }) => `${linkClass(isActive, collapsed)} ${collapsed ? "" : "pr-2"}`}
       >
-        {PENDING}
-        <PendingBadge failed={failed} count={total} />
+        <RowLabel icon="checklist" label={PENDING} collapsed={collapsed} />
+        <PendingBadge failed={failed} count={total} corner={collapsed} />
       </NavLink>
       <div className="my-2 border-t border-neutral-200 dark:border-neutral-800" />
     </>
@@ -115,34 +141,42 @@ function PendingRow({ mode }: { mode: Module }) {
 // hidden until the pointer is over the row (or the button takes keyboard
 // focus, so it stays reachable without a mouse) and goes solid on hover; a touch
 // screen always shows it. The count of what is pending gives it its place, or stands
-// beside it where it always shows. It sits beside the link, not inside it, so the two targets stay separate.
-function NavRow({ item }: { item: NavItem }) {
+// beside it where it always shows. With a mouse, a name that needs the place of the "+" is cut
+// only while it shows. It sits beside the link, not inside it, so the two targets stay separate.
+// Collapsed, there is no "+".
+function NavRow({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const active = item.end ? pathname === item.to : pathname.startsWith(item.to);
   const count = usePending().countOf(item.to);
+  const create = item.newTo && !collapsed;
+  const space = count
+    ? `pr-2 ${create ? "max-lg:pr-12 pointer-coarse:pr-9" : ""}`
+    : create
+      ? "pr-8 max-lg:pr-12 lg:pointer-fine:pr-2 lg:pointer-fine:group-hover:pr-8 lg:pointer-fine:group-has-[button:focus-visible]:pr-8 lg:pointer-fine:[&>span]:truncate"
+      : "pr-2";
   return (
     <div className="group relative">
       <NavLink
         to={item.to}
         end={item.end}
-        className={(state) =>
-          `${linkClass(state)} ${count ? `pr-2 ${item.newTo ? "max-lg:pr-12 pointer-coarse:pr-9" : ""}` : "pr-8 max-lg:pr-12"}`
-        }
+        title={collapsed ? item.label : undefined}
+        className={({ isActive }) => `${linkClass(isActive, collapsed)} ${collapsed ? "" : space}`}
       >
-        {item.label}
+        <RowLabel icon={item.icon} label={item.label} collapsed={collapsed} />
         {count > 0 && (
           <PendingBadge
             count={count}
+            corner={collapsed}
             className={
-              item.newTo
+              create
                 ? "lg:pointer-fine:group-hover:opacity-0 lg:pointer-fine:group-has-[button:focus-visible]:opacity-0"
                 : ""
             }
           />
         )}
       </NavLink>
-      {item.newTo && (
+      {create && (
         <button
           onClick={() => navigate(item.newTo!)}
           aria-label={`Novo registro em ${item.label}`}
@@ -162,40 +196,40 @@ function NavRow({ item }: { item: NavItem }) {
   );
 }
 
-// PJ / PF switch, at the very top of the page. It just navigates: the mode is
+// CNPJ / CPF switch, at the top of the sidebar, collapsed or not. It just navigates: the mode is
 // read back from the route (see lib/mode.ts). In Config neither is selected. A dot
-// marks the side not on screen that has something pending.
-function ModeSwitch({ mode }: { mode: Module }) {
+// marks the side not on screen that has something pending. Collapsed, it is all that names
+// the side, so the selected one stands out like the page in the menu.
+function ModeSwitch({ mode, collapsed }: { mode: Module; collapsed: boolean }) {
   const navigate = useNavigate();
   const { sides } = usePending();
   const marked = (key: Mode) => mode !== key && sides.some((s) => s.side === key && s.items.length > 0);
-  const options: { key: Mode; label: string }[] = [
-    { key: "pj", label: "CNPJ" },
-    { key: "pf", label: "Pessoa Física" },
-  ];
   return (
     <div
       role="tablist"
       aria-label="Modalidade"
-      className="flex gap-1 rounded-lg bg-neutral-100 p-1 dark:bg-neutral-800"
+      aria-orientation={collapsed ? "vertical" : undefined}
+      className={`flex gap-1 rounded-lg bg-neutral-100 p-1 dark:bg-neutral-800 ${collapsed ? "flex-col" : "min-w-0 flex-1"}`}
     >
-      {options.map((o) => (
+      {(["pj", "pf"] as const).map((key) => (
         <button
-          key={o.key}
+          key={key}
           role="tab"
-          aria-selected={mode === o.key}
+          aria-selected={mode === key}
           onClick={() => {
-            saveMode(o.key);
-            navigate(modeHome(o.key));
+            saveMode(key);
+            navigate(modeHome(key));
           }}
-          className={`relative flex-1 whitespace-nowrap rounded-md px-1.5 py-1.5 text-[11px] font-medium transition-colors max-lg:py-2.5 max-lg:text-sm ${
-            mode === o.key
-              ? "bg-white text-neutral-900 shadow-sm dark:bg-neutral-900 dark:text-neutral-100"
+          className={`relative flex-1 whitespace-nowrap rounded-md py-1.5 text-xs font-medium transition-colors max-lg:py-2.5 max-lg:text-sm ${
+            mode === key
+              ? collapsed
+                ? "bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900"
+                : "bg-white text-neutral-900 shadow-sm dark:bg-neutral-900 dark:text-neutral-100"
               : "text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200"
           }`}
         >
-          {o.label}
-          {marked(o.key) && (
+          {MODULE_NAME[key]}
+          {marked(key) && (
             <span className="absolute right-0.5 top-0.5 size-1.5 rounded-full bg-amber-500 max-lg:right-1.5 max-lg:top-1.5 max-lg:size-2">
               <span className="sr-only">com pendências</span>
             </span>
@@ -215,7 +249,7 @@ function ThemeToggle() {
       onClick={toggle}
       aria-label="Alternar tema"
       title="Alternar tema"
-      className="w-fit rounded-lg p-2 text-neutral-500 max-lg:p-3 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800"
+      className="flex justify-center rounded-lg p-2 text-neutral-500 max-lg:p-3 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800"
     >
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <g className="hidden dark:block">
@@ -228,80 +262,80 @@ function ThemeToggle() {
   );
 }
 
-// The whole menu: a fixed column from lg up, a drawer below it.
-function Sidebar({ mode }: { mode: Module }) {
+const Divider = () => <div className="my-2 border-t border-neutral-200 dark:border-neutral-800" />;
+
+// The whole menu: a fixed column from lg up, which collapses to its icons, and a drawer
+// below it. `toggle` is the button that closes the drawer or collapses the column.
+function Sidebar({ mode, collapsed = false, toggle }: { mode: Module; collapsed?: boolean; toggle: ReactNode }) {
   // Re-render when the auth record changes (e.g. email edited in Config →
   // Usuário) so the sidebar shows the current email.
   const [, setAuthTick] = useState(0);
   useEffect(() => pb.authStore.onChange(() => setAuthTick((t) => t + 1)), []);
 
-  // settings is a singleton and has no `created` field, so override the default
-  // sort (-created would 400).
-  const settings = useCollection<{ id: string; cnpj?: string }>("settings", {
-    sort: "-updated",
-  });
-  const cnpj = settings.list.data?.[0]?.cnpj;
   return (
     <>
-      <div className="px-1 pb-2 pt-1">
-        <ModeSwitch mode={mode} />
+      <div className={`flex gap-1 ${collapsed ? "flex-col" : "items-center"}`}>
+        {toggle}
+        <ModeSwitch mode={mode} collapsed={collapsed} />
       </div>
-      <div className="px-2 pb-3 pt-1">
-        <h1 className="text-lg font-semibold">{TITLES[mode]}</h1>
-        {mode === "pj" && cnpj && (
-          <p className="text-xs text-neutral-500 dark:text-neutral-400">{cnpj}</p>
-        )}
-        <p className="text-xs text-neutral-400 dark:text-neutral-500">
-          {pb.authStore.record?.email}
-        </p>
+      <div className={collapsed ? "sr-only" : "px-2 pb-1 pt-3"}>
+        <h1 className="text-lg font-semibold">{titleOf(mode)}</h1>
+        <p className="truncate text-xs text-neutral-400 dark:text-neutral-500">{pb.authStore.record?.email}</p>
       </div>
-      <div className="my-2 border-t border-neutral-200 dark:border-neutral-800" />
+      <Divider />
       <nav className="flex-1 space-y-1">
-        <PendingRow mode={mode} />
+        <PendingRow mode={mode} collapsed={collapsed} />
         {mode !== "pj" ? (
           (mode === "pf" ? navPF : navConfig).map((group, i) => (
             <div
               key={group.label ?? "geral"}
               role="group"
               aria-label={group.label}
-              className={`space-y-1 pb-2 ${i ? "border-t border-neutral-200 pt-3 dark:border-neutral-800" : ""}`}
+              className={`space-y-1 pb-2 ${
+                i ? `border-t border-neutral-200 dark:border-neutral-800 ${collapsed ? "pt-2" : "pt-3"}` : ""
+              }`}
             >
-              {group.label && (
-                <p className="px-3 pb-1 text-xs font-medium text-neutral-400 dark:text-neutral-500">
+              {group.label && !collapsed && (
+                <p className="px-2.5 pb-1 text-xs font-medium text-neutral-400 dark:text-neutral-500">
                   {group.label}
                 </p>
               )}
               {group.items.map((item) => (
-                <NavRow key={item.to} item={item} />
+                <NavRow key={item.to} item={item} collapsed={collapsed} />
               ))}
             </div>
           ))
         ) : (
           <>
             {navMonthly.map((item) => (
-              <NavRow key={item.to} item={item} />
+              <NavRow key={item.to} item={item} collapsed={collapsed} />
             ))}
-            <div className="my-2 border-t border-neutral-200 dark:border-neutral-800" />
+            <Divider />
             {navAnnual.map((item) => (
-              <NavRow key={item.to} item={item} />
+              <NavRow key={item.to} item={item} collapsed={collapsed} />
             ))}
           </>
         )}
       </nav>
 
-      <div className="space-y-1 border-t border-neutral-200 pt-2 dark:border-neutral-800">
-        <NavLink to="/config" className={(state) => `${linkClass(state)} pr-8`}>
-          Config
+      <div className="mt-2 space-y-1 border-t border-neutral-200 pt-2 dark:border-neutral-800">
+        <NavLink
+          to="/config"
+          title={collapsed ? MODULE_NAME.config : undefined}
+          className={({ isActive }) => linkClass(isActive, collapsed)}
+        >
+          <RowLabel icon="gear" label={MODULE_NAME.config} collapsed={collapsed} />
         </NavLink>
-        <div className="flex items-center justify-between">
+        <div className={`flex gap-1 ${collapsed ? "flex-col" : "items-center justify-between"}`}>
           <button
             onClick={() => {
               pb.authStore.clear();
               location.reload();
             }}
-            className="rounded-lg px-3 py-2 text-left text-sm text-neutral-500 max-lg:py-2.5 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800"
+            title={collapsed ? "Sair" : undefined}
+            className={`${rowClass(collapsed)} ${idleClass} ${collapsed ? "" : "pr-3 text-left"}`}
           >
-            Sair
+            <RowLabel icon="exit" label="Sair" collapsed={collapsed} />
           </button>
           <ThemeToggle />
         </div>
@@ -311,8 +345,10 @@ function Sidebar({ mode }: { mode: Module }) {
 }
 
 // The sidebar over the page, below lg. A native dialog: it holds the focus, gives
-// it back to the menu button, and closes on Escape.
-function Drawer({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+// it back to the menu button, and closes on Escape, on the backdrop, on navigation and on
+// its own button, which stands where the menu button was. Both keep clear of the rounded
+// corner of a phone's screen: 14px from the left and 10px from the top, plus the safe area.
+function Drawer({ mode, onClose }: { mode: Module; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   // Changes on every navigation, even to the page already on screen.
   const { key } = useLocation();
@@ -341,9 +377,23 @@ function Drawer({ onClose, children }: { onClose: () => void; children: ReactNod
         // The backdrop belongs to the dialog itself.
         if (e.target === e.currentTarget) ref.current!.close();
       }}
-      className="m-0 h-dvh max-h-none w-72 max-w-[85vw] overflow-y-auto overscroll-contain bg-white text-inherit outline-none backdrop:bg-black/40 dark:bg-neutral-900"
+      className="m-0 h-dvh max-h-none w-[calc(18rem+env(safe-area-inset-left))] max-w-[85vw] overflow-y-auto overscroll-contain bg-white text-inherit outline-none backdrop:bg-black/40 dark:bg-neutral-900"
     >
-      <div className="flex min-h-full flex-col p-4">{children}</div>
+      <div className="flex min-h-full flex-col pb-3 pl-[calc(0.75rem+env(safe-area-inset-left))] pr-3 pt-[calc(0.5rem+env(safe-area-inset-top))]">
+        <Sidebar
+          mode={mode}
+          toggle={
+            <button
+              type="button"
+              onClick={() => ref.current!.close()}
+              aria-label="Fechar menu"
+              className={`ml-0.5 flex size-11 shrink-0 items-center justify-center rounded-lg ${idleClass}`}
+            >
+              <CardIcon name="arrowLeft" size={22} className="" />
+            </button>
+          }
+        />
+      </div>
     </dialog>
   );
 }
@@ -385,28 +435,37 @@ function Shell() {
   const mode = moduleOf(pathname);
   useEffect(() => {
     if (mode !== "config") saveMode(mode);
-    document.title = TITLES[mode];
+    document.title = titleOf(mode);
   }, [mode]);
+
+  const [collapsed, setCollapsed] = useState(readCollapsed);
+  const collapse = () => {
+    setCollapsed(!collapsed);
+    saveCollapsed(!collapsed);
+  };
 
   const [menu, setMenu] = useState(false);
   // Closing the drawer gives the focus back to the button, which Safari then
   // outlines even when it was tapped. Only the keyboard should see that.
   const [tapped, setTapped] = useState(false);
-  const page = pageName(pathname) ?? TITLES[mode];
+  const page = pageName(pathname) ?? "Earnport";
   return (
     <div className="min-h-screen bg-neutral-50 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
-      <header className="sticky top-0 z-30 flex h-14 items-center gap-1 border-b border-neutral-200 bg-white px-2 lg:hidden dark:border-neutral-800 dark:bg-neutral-900">
+      <header className="sticky top-0 z-30 flex h-[calc(4rem+env(safe-area-inset-top))] items-center gap-1 border-b border-neutral-200 bg-white pl-[calc(0.875rem+env(safe-area-inset-left))] pr-2 pt-[env(safe-area-inset-top)] lg:hidden dark:border-neutral-800 dark:bg-neutral-900">
         <button
           type="button"
           onClick={(e) => {
             setTapped(e.detail > 0); // 0 from the keyboard
+            // Safari does not focus a tapped button, and the drawer gives the focus
+            // back to what had it.
+            e.currentTarget.focus();
             setMenu(true);
           }}
           onBlur={() => !menu && setTapped(false)}
           aria-label="Abrir menu"
           aria-haspopup="dialog"
           aria-expanded={menu}
-          className={`rounded-lg p-2.5 text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800 ${
+          className={`-mr-1 flex size-11 shrink-0 items-center justify-center rounded-lg text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800 ${
             tapped ? "outline-none" : ""
           }`}
         >
@@ -414,17 +473,38 @@ function Shell() {
             <path d="M4 7h16M4 12h16M4 17h16" />
           </svg>
         </button>
-        <span className="min-w-0 truncate font-medium">{page}</span>
+        {/* The menu is closed: which side this is goes with the page's name. */}
+        <div className="min-w-0">
+          <p className="w-fit rounded bg-neutral-200 px-1.5 text-[11px]/4 font-semibold dark:bg-neutral-700">
+            {MODULE_NAME[mode]}
+          </p>
+          <p className="truncate font-medium leading-6">{page}</p>
+        </div>
         <PendingChip mode={mode} />
       </header>
-      {menu && (
-        <Drawer onClose={() => setMenu(false)}>
-          <Sidebar mode={mode} />
-        </Drawer>
-      )}
+      {menu && <Drawer mode={mode} onClose={() => setMenu(false)} />}
       <div className="flex">
-        <aside className="sticky top-0 hidden h-screen w-56 flex-col overflow-y-auto border-r border-neutral-200 bg-white p-4 lg:flex dark:border-neutral-800 dark:bg-neutral-900">
-          <Sidebar mode={mode} />
+        <aside
+          className={`sticky top-0 hidden h-screen shrink-0 flex-col overflow-y-auto border-r border-neutral-200 bg-white lg:flex dark:border-neutral-800 dark:bg-neutral-900 ${
+            collapsed ? "w-16 p-2 [scrollbar-width:none]" : "w-56 p-3"
+          }`}
+        >
+          <Sidebar
+            mode={mode}
+            collapsed={collapsed}
+            toggle={
+              <button
+                type="button"
+                onClick={collapse}
+                aria-label="Menu lateral"
+                aria-expanded={!collapsed}
+                title={collapsed ? "Expandir menu" : "Recolher menu"}
+                className={`flex h-9 shrink-0 items-center justify-center rounded-lg ${collapsed ? "" : "w-9"} ${idleClass}`}
+              >
+                <CardIcon name="panel" className="" />
+              </button>
+            }
+          />
         </aside>
 
         <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">

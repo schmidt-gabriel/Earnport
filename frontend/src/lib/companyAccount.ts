@@ -30,7 +30,7 @@ export interface CompanyTransaction {
 // Instead of a record: nothing to relate, or an expense of the owner's paid by
 // the company, which counts as distributed profit.
 export type Mark = "none" | "personal";
-export const MARK_LABEL: Record<Mark, string> = { none: "Não relacionar", personal: "Gasto pessoal (PF)" };
+export const MARK_LABEL: Record<Mark, string> = { none: "Não relacionar", personal: "Gasto pessoal" };
 export const isMark = (link?: string): link is Mark => link === "none" || link === "personal";
 
 // The mark of everything with a name.
