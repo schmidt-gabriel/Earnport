@@ -354,10 +354,7 @@ function Sidebar({
         </Link>
         <div className={`flex gap-1 ${collapsed ? "flex-col" : "items-center justify-between"}`}>
           <button
-            onClick={() => {
-              pb.authStore.clear();
-              location.reload();
-            }}
+            onClick={() => pb.authStore.clear()}
             title={collapsed ? "Sair" : undefined}
             className={`${rowClass(collapsed)} ${idleClass} ${collapsed ? "" : "pr-3 text-left"}`}
           >

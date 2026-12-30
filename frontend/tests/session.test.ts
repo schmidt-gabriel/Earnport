@@ -1,0 +1,20 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { endsSession, refreshDue } from "../src/lib/session";
+
+const MINUTE = 60_000;
+
+test("the login is renewed on load, on coming back and now and then", () => {
+  assert.equal(refreshDue(0, 100 * MINUTE, true), true);
+  assert.equal(refreshDue(100 * MINUTE, 100.5 * MINUTE, true), false);
+  assert.equal(refreshDue(100 * MINUTE, 102 * MINUTE, true), true);
+  assert.equal(refreshDue(100 * MINUTE, 102 * MINUTE, false), false);
+  assert.equal(refreshDue(100 * MINUTE, 110 * MINUTE, false), true);
+});
+
+test("only the refusal of the token in use ends the session", () => {
+  assert.equal(endsSession(401, "a", "a"), true);
+  assert.equal(endsSession(401, "old", "a"), false);
+  assert.equal(endsSession(401, undefined, ""), false);
+  for (const status of [200, 400, 403, 502]) assert.equal(endsSession(status, "a", "a"), false);
+});
