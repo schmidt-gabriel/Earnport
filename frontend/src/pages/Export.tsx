@@ -230,7 +230,7 @@ function Copies() {
       <h2 className="font-semibold">Cópia automática</h2>
       <p className="text-sm text-neutral-500 dark:text-neutral-400">
         Do banco inteiro, todo dia às 05:00 e antes de atualizar ou sobrescrever. Por padrão fica no mesmo disco do app: baixe
-        também o JSON e guarde em outro lugar.
+        também o JSON e guarde em outro lugar. Restaurar uma cópia volta também a senha daquele dia.
       </p>
       {status.data && (
         <div className="space-y-1 text-sm tabular-nums">

@@ -215,7 +215,12 @@ webhook address included, so keep that folder private.
 
 ### Restoring a copy
 
-A restore replaces the whole database, the login included. With the app running, open the PocketBase Admin (`/_/`),
+A restore replaces the whole database, **the login included: the password is again the one of the day of the copy**, and
+open sessions end if it was changed since. If `EARNPORT_MASTER_PASSWORD` has a value newer than the copy, that one is
+applied instead. Do not remember it? Set a new value there and restart. (Importing the JSON, even with Sobrescrever, does
+not touch the login.)
+
+With the app running, open the PocketBase Admin (`/_/`),
 **Settings → Backups**, and restore the copy: the backend restarts by itself. When the app does not start:
 
 ```bash

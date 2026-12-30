@@ -129,7 +129,8 @@ during migration. The backend creates that superuser on the first start and appl
 restart with the same values touches nothing. Sessions stay, and an email or password changed in Config > Usuário is
 not undone. **Way back in after a lost password:** put a new value in `EARNPORT_MASTER_PASSWORD` and restart; a value
 already applied does nothing. The first start of a version without that mark still applies the values if they differ
-from the login. Leave them unset to disable.
+from the login. Leave them unset to disable. Importing a JSON backup touches neither the login nor that mark. Restoring a
+copy (zip) brings back both as they were: the password of that day, or the environment's when its value is newer.
 
 A login lasts 24 hours from its last renewal. `useSession` (`lib/useSession.ts`) renews it on load, every 10 minutes
 in use and on coming back to the app, and goes to Login when the token is dead, in every tab. Only an answer 401 ends a session,

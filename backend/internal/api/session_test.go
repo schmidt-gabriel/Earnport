@@ -92,6 +92,26 @@ func TestMasterUserNewValueRecoversTheLogin(t *testing.T) {
 	}
 }
 
+// A backup file has neither the login nor the mark of the value applied, so replacing
+// everything with one leaves both, and the session, as they were.
+func TestOverwriteKeepsTheLogin(t *testing.T) {
+	app := newTestApp(t)
+	EnsureMasterUser(app, testEmail, testPassword)
+	record := superuser(t, app, testEmail)
+	record.SetPassword("typed-in-config")
+	save(t, app, record)
+	token, _ := record.NewAuthToken()
+
+	mustImport(t, app, "overwrite", `{"platforms": [{"id": "platform0000001", "name": "Deel"}]}`)
+	EnsureMasterUser(app, testEmail, testPassword)
+	if _, err := app.FindAuthRecordByToken(token, core.TokenTypeAuth); err != nil {
+		t.Errorf("the session did not survive: %v", err)
+	}
+	if !superuser(t, app, testEmail).ValidatePassword("typed-in-config") {
+		t.Error("the password changed in the app was undone")
+	}
+}
+
 // A password PocketBase refuses is not taken as applied.
 func TestMasterUserRefusedPassword(t *testing.T) {
 	app := newTestApp(t)
