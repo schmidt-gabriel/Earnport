@@ -1056,21 +1056,26 @@ var pending = (() => {
     if (named.length) return named.length === 1 ? named[0] : "";
     return OTHER_TAX.test(text) ? "other" : "";
   }
+  var COMPLEMENT = /\bCOMPL(EM\w*)?\b/;
+  var NOTED_COMPLEMENT = /\b(IRPJ|CSLL|IRRF)\W{1,3}COMPL(EM\w*)?\b|\bCOMPL(EM\w*)?\W{1,3}((DO|DA|DE|DARF)\W+)*(IRPJ|CSLL|IRRF)\b/;
+  var OF_ANOTHER = /\b(FALT\w*|SEM|COM|MAIS|MENOS|INCLU\w*|JUNTO|DEPOIS|ANTES|SEPARAD\w*|FICA\w*|VEM|VAI|SAI|SERA|VENCE\w*|PENDENTE|PAGAR|NAO|JA|OUTR\w*|AGUARD\w*)\b|\b(IRPJ|CSLL|IRRF)\W+(E\W+)?(IRPJ|CSLL|IRRF)\b/;
+  var isNotedComplement = (notes) => NOTED_COMPLEMENT.test(notes) && !OF_ANOTHER.test(notes);
   var describe = (name, notes = "") => ({
     tax: taxNamed(merchantKey(`${name} ${notes}`)),
-    complement: /\bCOMPL(EM\w*)?\b/.test(merchantKey(name)),
+    complement: COMPLEMENT.test(merchantKey(name)) || isNotedComplement(merchantKey(notes)),
     mixed: OTHER_TAX.test(merchantKey(name))
   });
   function taxPayments(expenses, matches) {
     const taxes = expenses.filter((e) => !expenseIsUsd(e)).map((e) => ({ e, named: describe([e.payee, e.category].filter(Boolean).join(" "), e.notes) })).filter(({ e, named: { tax } }) => isTaxExpense(e) || tax && tax !== "other");
     const registered = new Set(taxes.map(({ e }) => `expenses:${e.id}`));
     return [
-      ...taxes.map(({ e, named }) => ({ ...named, date: e.date.slice(0, 10), amount: e.amount, scheduled: !!e.scheduled })),
+      ...taxes.map(({ e, named }) => ({ ...named, date: e.date.slice(0, 10), amount: e.amount, scheduled: !expensePaid(e), listed: !!e.scheduled })),
       ...matches.filter((m) => isTaxPayment(m.transaction) && !m.refunded && !registered.has(m.record?.key ?? "")).map(({ transaction: t }) => ({
         ...describe(t.description),
         date: t.date.slice(0, 10),
         amount: -t.amount,
-        scheduled: false
+        scheduled: false,
+        listed: false
       }))
     ];
   }
@@ -1113,7 +1118,7 @@ var pending = (() => {
     const settle2 = (d, by, paid) => {
       by.forEach((p) => free.delete(p));
       takenBy.set(d.key, by.length === 1 && paid !== void 0 ? by[0] : void 0);
-      result.set(d.key, { ...d, state: "settled", paid, scheduled: by.some((p) => p.scheduled) });
+      result.set(d.key, { ...d, state: "settled", paid, scheduled: by.some((p) => p.scheduled), listed: by.some((p) => p.listed) });
     };
     const isExactly = (p, amount) => Math.abs(cents(p.amount) - cents(amount)) <= 1;
     const isOfNext = (p, amount) => !isExactly(p, amount) && notDue.some((d) => inTime(d, p) && (!p.tax || p.tax === d.tax) && isExactly(p, d.expected[0]));

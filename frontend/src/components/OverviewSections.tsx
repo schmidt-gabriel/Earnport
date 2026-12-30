@@ -370,7 +370,7 @@ export function UpcomingPayments() {
     return q && (tax === "IRPJ" ? q.irpj + q.irpj_adicional : q.csll);
   };
   const taxes = darfs
-    .filter((d) => d.due.startsWith(ym) && !d.scheduled)
+    .filter((d) => d.due.startsWith(ym) && !d.listed)
     .map((d) => {
       const paid = d.state === "settled";
       return {
