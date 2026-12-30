@@ -24,6 +24,19 @@ export const fmtDate = (pbDate?: string) => {
 
 export const isMonth = (period: string) => period.length > 4;
 
+// What the header of a page says it shows: "Dezembro de 2026", "Ano de 2026".
+export const periodLabel = (period: string) => {
+  if (!period) return "";
+  const year = period.slice(0, 4);
+  return isMonth(period) ? `${MONTHS[Number(period.slice(5, 7)) - 1]} de ${year}` : `Ano de ${year}`;
+};
+
+// The same for the card, whose months are those of its invoices.
+export const invoicesLabel = (period: string) => {
+  if (!period) return "";
+  return isMonth(period) ? `Fatura de ${periodLabel(period).toLowerCase()}` : `Faturas de ${period}`;
+};
+
 const ymOf = (year: number, index: number) => `${year}-${String(index + 1).padStart(2, "0")}`;
 
 export const currentMonth = (today = new Date()) => ymOf(today.getFullYear(), today.getMonth());

@@ -21,6 +21,7 @@ export function usePersonalCoverage() {
   const lists = [transactions, invoiceList, purchases, settings];
   return {
     today,
+    dueDay: settings.data?.[0]?.card_due_day,
     periods: { statement, invoices },
     ready: lists.every((l) => l.data),
     failed: lists.some((l) => l.isError),

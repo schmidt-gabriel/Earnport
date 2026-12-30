@@ -221,7 +221,9 @@ threshold for every page: the lists sit on the title's line or, where that does 
 below it. On a phone each list has its own line, so the year stays in sight while the months scroll. A period is
 one string, "2026" or "2026-03" (`isMonth` in `lib/period.ts`, pure), which the dates in it start with.
 No month selected is the whole year, clicking the selected month clears it, and choosing a year shows
-all of it. The 12 months are always listed, so switching never moves anything; one without data
+all of it. The subtitle starts with what is shown, in words (`periodLabel`): "Dezembro de 2026" or
+"Ano de 2026", "Fatura de dezembro de 2026" on Cartão. It is one line that never wraps, whatever the
+period; on a narrow header it runs below the lists or the actions. The 12 months are always listed, so switching never moves anything; one without data
 (on CPF) or still to come (on CNPJ) is disabled.
 
 Each page says what it opens on, as the last argument of `periodOf` (nothing picked is "", never a
@@ -251,6 +253,16 @@ where it was spent, by year or month, read only. `lib/overview.ts` (pure) replac
 payment by the purchases of the invoice it paid, so nothing counts twice and "Gasto" always
 equals "Saídas" on Conta. That needs a payment of exactly the invoice's total; any other stays
 as one "Cartão" line. The card therefore counts in the month its invoice is paid.
+"Cartão por mês" (`cardByMonth`) follows the same rule, so each column is the "Cartão" part of that month in
+"Onde foi gasto"; a payment without its invoice is "Só o pagamento", and a month with neither says why
+(`cardGap`, shown by `missing` in `ColumnChart`) instead of showing zero.
+Where there is room it has two columns: the two monthly charts side by side, and the cards of "O que
+recebi" and "Onde foi gasto" (`columns` in `CategoryBreakdown`) read top to bottom like the Top 10, each column a
+list of its own so opening a card never moves the other one. A phone keeps one column: in half of its
+width the purchases of an open card are cramped. With an odd number of cards the last
+three share a row below both columns (`inColumns`), so no place is left empty. "Recebido" and "Gasto" say
+their monthly average (`monthlyAverage`): of the latest 12 complete months before the selected one, which
+is compared with it, or of the complete months of the year. Where the line is short, its end is left out.
 
 **Conta investimento** (`/pf/conta-investimento`, `InvestmentAccount.tsx`) heads Investimentos:
 summary, one card per modality with its value, cost, result and assets, what can be redeemed,

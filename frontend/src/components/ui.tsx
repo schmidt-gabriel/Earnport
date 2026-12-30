@@ -42,7 +42,9 @@ export function Button({
 // `center`, the period lists (PeriodHeader). They are centred on the page whatever
 // the width of the other two, on the title's line from 61rem of its own width
 // (the same on every page), and on a line right below it when narrower. The
-// height does not depend on the subtitle, so nothing moves between pages.
+// height does not depend on the subtitle, so nothing moves between pages: with
+// `center` it is one line that runs, where it has to, below the lists or the
+// actions, which end where it starts.
 export function PageHeader({
   title,
   subtitle,
@@ -51,15 +53,15 @@ export function PageHeader({
   children,
 }: {
   title: string;
-  subtitle?: string;
+  subtitle?: ReactNode;
   center?: ReactNode;
   section?: boolean; // heads a part of a page instead of the page
   children?: ReactNode;
 }) {
   const heading = (
-    <div className="sm:min-h-14">
+    <div className="min-w-0 sm:min-h-14">
       {section ? (
-        <h2 className="text-lg font-semibold">{title}</h2>
+        <h2 className="text-lg/8 font-semibold">{title}</h2>
       ) : (
         <h1 className="text-2xl font-semibold">{title}</h1>
       )}
@@ -79,12 +81,12 @@ export function PageHeader({
     );
   return (
     <div className="@container">
-      <div className="grid grid-cols-[1fr_auto] items-start gap-x-4 gap-y-3 @min-[61rem]:grid-cols-[1fr_auto_1fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-3 @min-[61rem]:grid-cols-[minmax(0,1fr)_auto_1fr]">
         {heading}
-        <div className="col-span-full row-start-2 min-w-0 @min-[61rem]:col-span-1 @min-[61rem]:col-start-2 @min-[61rem]:row-start-1">
+        <div className="col-span-full row-start-2 min-w-0 @min-[61rem]:col-span-1 @min-[61rem]:col-start-2 @min-[61rem]:row-start-1 @min-[61rem]:-mt-1">
           {center}
         </div>
-        <div className="col-start-2 row-start-1 flex justify-end @min-[61rem]:col-start-3">{children}</div>
+        <div className="col-start-2 row-start-1 flex justify-end max-lg:-mt-1 @min-[61rem]:col-start-3">{children}</div>
       </div>
     </div>
   );

@@ -16,11 +16,12 @@ import { Card } from "./ui";
 // every mark and a table view twin, so no value is reachable only by hovering.
 
 export type Series = { key: string; label: string; color: string };
-export type Datum = { label: string; values: number[] };
+// `missing` says why a period has no value, which is not the same as zero.
+export type Datum = { label: string; values: number[]; missing?: string };
 // One of several lines. Muted ones are the context of the one that matters.
 export type Line = Series & { muted?: boolean };
 // A line may end before the axis does: null from there on.
-export type LineDatum = { label: string; values: (number | null)[] };
+export type LineDatum = { label: string; values: (number | null)[]; missing?: string };
 
 // Compact axis ticks; the exact values live in the tooltips and the table view.
 export const brlTick = (v: number) =>
@@ -243,14 +244,20 @@ function ChartFrame({
                 {data.map((d, row) => (
                   <tr key={d.label} className="border-t border-neutral-100 dark:border-neutral-800">
                     <td className="py-1 text-neutral-600 dark:text-neutral-300">{d.label}</td>
-                    {d.values.map((v, i) => (
-                      <td
-                        key={series[i]?.key ?? i}
-                        className="whitespace-nowrap py-1 pl-3 text-right text-neutral-900 dark:text-neutral-100"
-                      >
-                        {v === null ? "" : format(v)}
+                    {d.missing ? (
+                      <td colSpan={series.length} className="py-1 pl-3 text-right text-neutral-500 dark:text-neutral-400">
+                        {d.missing}
                       </td>
-                    ))}
+                    ) : (
+                      d.values.map((v, i) => (
+                        <td
+                          key={series[i]?.key ?? i}
+                          className="whitespace-nowrap py-1 pl-3 text-right text-neutral-900 dark:text-neutral-100"
+                        >
+                          {v === null ? "" : format(v)}
+                        </td>
+                      ))
+                    )}
                     {note && (
                       <td className="whitespace-nowrap py-1 pl-3 text-right text-neutral-600 dark:text-neutral-300">{note.values[row]}</td>
                     )}
@@ -333,7 +340,9 @@ export function ColumnChart({
   const groupW = stacked ? barW : barW * series.length + GAP * (series.length - 1);
 
   const rowsFor = (d: Datum) =>
-    series.map((s, i) => ({ label: s.label, color: s.color, value: format(d.values[i] ?? 0) }));
+    d.missing
+      ? [{ label: "", color: "var(--viz-neutral)", value: d.missing }]
+      : series.map((s, i) => ({ label: s.label, color: s.color, value: format(d.values[i] ?? 0) }));
 
   return (
     <ChartFrame
@@ -436,6 +445,21 @@ export function ColumnChart({
                       />
                     );
                   })}
+                  {d.missing && (
+                    <text
+                      x={padLeft + band * di + band / 2}
+                      y={padTop + plotH - 8}
+                      textAnchor="middle"
+                      className={axis}
+                      role="img"
+                      aria-label={`${d.label}: ${d.missing}`}
+                      tabIndex={0}
+                      onFocus={() => setTip({ x: padLeft + band * di + band / 2, y: padTop + plotH - 24, title: d.label, rows: rowsFor(d) })}
+                      onBlur={() => setTip(null)}
+                    >
+                      –
+                    </text>
+                  )}
                   {/* Hit area wider than the marks, so short columns are still hoverable. */}
                   <rect
                     x={padLeft + band * di}
