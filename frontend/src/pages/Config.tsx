@@ -1,3 +1,4 @@
+import type { ComponentType } from "react";
 import { Navigate, useParams } from "react-router-dom";
 import Clients from "./Clients";
 import Platforms from "./Platforms";
@@ -9,35 +10,39 @@ import CardDaysForm from "./CardDaysForm";
 import Notifications from "./Notifications";
 import Rates from "./Rates";
 import Preferences from "./Preferences";
+import type { IconName } from "../components/cardIcons";
 import { PageHeader } from "../components/ui";
 
 // Each section lives at /config/<key>; the sidebar (Layout) lists them in
 // these groups. "Rotinas" is shared: it posts CNPJ expenses and sends the
-// Pessoa Física maturity notices.
-export const configGroups = [
+// CPF maturity notices.
+export const configGroups: {
+  label: string;
+  sections: { key: string; label: string; icon: IconName; Page: ComponentType }[];
+}[] = [
   {
     label: "CNPJ",
     sections: [
-      { key: "clientes", label: "Clientes", Page: Clients },
-      { key: "plataformas", label: "Plataformas", Page: Platforms },
-      { key: "vencimentos", label: "Vencimentos", Page: RecurringServices },
+      { key: "clientes", label: "Clientes", icon: "users", Page: Clients },
+      { key: "plataformas", label: "Plataformas", icon: "layers", Page: Platforms },
+      { key: "vencimentos", label: "Vencimentos", icon: "repeat", Page: RecurringServices },
     ],
   },
   {
-    label: "Pessoa Física",
+    label: "CPF",
     sections: [
-      { key: "taxas", label: "Taxas", Page: Rates },
-      { key: "cartao", label: "Cartão", Page: CardDaysForm },
-      { key: "notificacoes", label: "Notificações", Page: Notifications },
+      { key: "taxas", label: "Taxas", icon: "percent", Page: Rates },
+      { key: "cartao", label: "Cartão", icon: "card", Page: CardDaysForm },
+      { key: "notificacoes", label: "Notificações", icon: "bell", Page: Notifications },
     ],
   },
   {
     label: "Geral",
     sections: [
-      { key: "dados", label: "Dados", Page: Export },
-      { key: "rotinas", label: "Rotinas", Page: Maintenance },
-      { key: "usuario", label: "Usuário", Page: Account },
-      { key: "preferencias", label: "Preferências", Page: Preferences },
+      { key: "dados", label: "Dados", icon: "database", Page: Export },
+      { key: "rotinas", label: "Rotinas", icon: "clock", Page: Maintenance },
+      { key: "usuario", label: "Usuário", icon: "user", Page: Account },
+      { key: "preferencias", label: "Preferências", icon: "sliders", Page: Preferences },
     ],
   },
 ];

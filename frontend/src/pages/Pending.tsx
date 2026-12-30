@@ -3,12 +3,10 @@ import { pageName } from "../components/Layout";
 import { WARN } from "../components/statements";
 import { Button, Card, PageHeader } from "../components/ui";
 import { groupBy } from "../lib/coverage";
-import type { Mode } from "../lib/mode";
+import { MODULE_NAME } from "../lib/mode";
 import { brl, num, usd } from "../lib/pb";
 import type { PendingItem } from "../lib/pending";
 import { CHECK_FAILED, usePending, type PendingSide } from "../lib/usePending";
-
-const SIDE: Record<Mode, string> = { pj: "CNPJ", pf: "Pessoa Física" };
 
 function PageItems({ page, items }: { page: string; items: PendingItem[] }) {
   return (
@@ -45,8 +43,8 @@ function PageItems({ page, items }: { page: string; items: PendingItem[] }) {
 function Side({ side, status, items, onRetry }: PendingSide & { onRetry: () => void }) {
   if (status === "ready" && !items.length) return null;
   return (
-    <section aria-label={SIDE[side]} className="space-y-3">
-      <h2 className="text-lg font-semibold">{SIDE[side]}</h2>
+    <section aria-label={MODULE_NAME[side]} className="space-y-3">
+      <h2 className="text-lg font-semibold">{MODULE_NAME[side]}</h2>
       {status === "ready" ? (
         [...groupBy(items, (i) => i.page)].map(([page, list]) => <PageItems key={page} page={page} items={list} />)
       ) : (
@@ -54,7 +52,7 @@ function Side({ side, status, items, onRetry }: PendingSide & { onRetry: () => v
           {status === "failed" ? (
             <>
               <p role="alert" className="text-red-600 dark:text-red-400">{CHECK_FAILED}</p>
-              <Button variant="ghost" aria-label={`Tentar de novo: ${SIDE[side]}`} onClick={onRetry}>
+              <Button variant="ghost" aria-label={`Tentar de novo: ${MODULE_NAME[side]}`} onClick={onRetry}>
                 Tentar de novo
               </Button>
             </>

@@ -23,8 +23,8 @@ import CreditCard from "./pages/CreditCard";
 import Forecast from "./pages/Forecast";
 import Pending from "./pages/Pending";
 
-// Landing route. The CNPJ Dashboard owns "/", so a reload while the Pessoa
-// Física side was in use is bounced over to it. It has to be a component (not
+// Landing route. The CNPJ Dashboard owns "/", so a reload while the CPF
+// side was in use is bounced over to it. It has to be a component (not
 // an inline ternary in the `element` prop): that prop is built when App
 // renders, which a route change does not do, so the decision would be frozen
 // at whatever the mode was on the first render.
@@ -55,7 +55,7 @@ export default function App() {
           <Route path="pf/pendencias" element={<Pending />} />
           <Route path="config/:section?" element={<Config />} />
 
-          {/* Pessoa Física: geral, conta investimento, renda fixa, FIIs, conta, cartão e previsão. */}
+          {/* CPF: geral, conta investimento, renda fixa, FIIs, conta, cartão e previsão. */}
           <Route path="pf/geral" element={<PersonalOverview />} />
           <Route path="pf/conta-investimento" element={<InvestmentAccount />} />
           <Route path="pf" element={<Investments key="renda-fixa" />} />

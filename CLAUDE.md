@@ -8,7 +8,7 @@ Guidance for working in this repository.
 Single-user financial control app for a Brazilian PJ that exports
 software/programming services to US clients, receives in USD, brings the money
 into BRL, and pays taxes under **Lucro Presumido**. Used only by the owner.
-The UI uses "Earnport · CNPJ" and "Earnport · PF".
+The UI uses "Earnport · CNPJ" and "Earnport · CPF".
 
 ## Stack
 
@@ -43,10 +43,11 @@ backend/
 frontend/
   src/pages/                    # Dashboard, Remittances, Imports, Expenses,
                                 # ProfitDistributions, CompanyAccount, Taxes, YearComparison, Pending, Config, Export, Login,
-                                # PersonalOverview, InvestmentAccount, BankAccount, Investments, Fiis, CreditCard, Forecast (Pessoa Física)
+                                # PersonalOverview, InvestmentAccount, BankAccount, Investments, Fiis, CreditCard, Forecast (CPF)
   src/lib/                      # pb (client + formatters), numberFormat (separator
                                 # preference), money (MoneyInput helpers), useCollection,
-                                # types, theme, useSortPref, mode (PJ/PF/Config),
+                                # types, theme, useSortPref, mode (CNPJ/CPF/Config),
+                                # sidebar (collapsed or not),
                                 # period (years and months, pure), year (period of the CNPJ side),
                                 # invest (renda fixa calculator), useInvestSettings, fiis,
                                 # card (invoice CSV, category inference),
@@ -59,7 +60,7 @@ frontend/
                                 # OverviewSections (year strip + month cards of
                                 # the landing page), CompanyHeader (period of
                                 # the CNPJ pages), charts (SVG chart kit),
-                                # invest (PF: reference rates + position card)
+                                # invest (CPF: reference rates + position card)
   tests/                        # of the pure modules in src/lib, one file per module
 docker-compose.yml, Makefile      # data backup lives OUTSIDE the repo (see below)
 ```
@@ -149,7 +150,7 @@ statement: date, position, description, amount, link = record chosen by hand | "
 `account_rules` (party "in:NAME" | "out:NAME", unique, mark none|personal),
 `settings` (singleton, tax params).
 
-Pessoa Física (suffix `_invest`, see **Modalidades** below):
+CPF (suffix `_invest`, see **Modalidades** below):
 `investments_invest` (name, broker, kind cdb|lci_lca|tesouro, indexer
 cdi|ipca|fixed|selic, rate_pct, amount, current_value, applied_at, liquidity
 daily|maturity|market, maturity; `selic` only pairs with `tesouro`, `cdi` never does;
@@ -188,19 +189,25 @@ free text; `migrations/1752040000_platform_relation.go` converted them in place,
 creating an inactive platform for any name missing from the list. CSV exports write
 every relation column as the related record's name, never the id.
 
-## Modalidades (CNPJ / Pessoa Física) e Config
+## Modalidades (CNPJ / CPF) e Config
 
 The app has two sides, swapped by the switch at the top of the sidebar: the CNPJ
-one (everything under `/`) and **Pessoa Física** (everything under `/pf`). They
-share the database; the PF collections carry the **`_invest`** suffix so the two
+one (everything under `/`) and **CPF** (everything under `/pf`). They
+share the database; the CPF collections carry the **`_invest`** suffix so the two
 never mix in exports, backups or the admin UI. Keep that suffix for anything new
-on the PF side.
+on the CPF side.
+
+The names come from `MODULE_NAME` (`lib/mode.ts`). Whenever the menu is closed the side still shows: above the
+page's name in the top bar of a phone ("Config" there) and in the switch of the collapsed sidebar. Every menu item has an icon of
+`components/cardIcons.tsx`. From `lg` up the sidebar collapses to those icons, each with its name for screen readers and as a
+tooltip, the counts on the corner of the icon and no "+"; the choice is kept in localStorage (`lib/sidebar.ts`).
+The company's CNPJ number (`settings.cnpj`) is stored and exported, but shown on no screen.
 
 The mode is **derived from the route** (`lib/mode.ts`), never held in state, so the
 two can never disagree; localStorage only remembers which side to land on after a
-reload (the `/` route bounces to `/pf/geral` when PF was the side in use, via the `Home`
+reload (the `/` route bounces to `/pf/geral` when CPF was the side in use, via the `Home`
 component in `App.tsx`: an inline ternary in the `element` prop would be frozen at
-whatever the mode was when `App` last rendered). On PF
+whatever the mode was when `App` last rendered). On CPF
 the sidebar lists **Geral** first and groups the other pages
 under **Investimentos** (Conta investimento, Renda Fixa, Tesouro Direto, Fundos Imobiliários) and **Conta** (Conta, Cartão, Previsão).
 
@@ -213,7 +220,7 @@ below it. On a phone each list has its own line, so the year stays in sight whil
 one string, "2026" or "2026-03" (`isMonth` in `lib/period.ts`, pure), which the dates in it start with.
 No month selected is the whole year, clicking the selected month clears it, and choosing a year shows
 all of it. The 12 months are always listed, so switching never moves anything; one without data
-(on PF) or still to come (on CNPJ) is disabled.
+(on CPF) or still to come (on CNPJ) is disabled.
 
 Each page says what it opens on, as the last argument of `periodOf` (nothing picked is "", never a
 year): Geral on the current month, or the latest one with data (`currentOrLatestMonth`); Conta and
@@ -223,21 +230,21 @@ invoice (`latestMonth`).
 The CNPJ pages use it through `components/CompanyHeader.tsx`, over one period they all share;
 a load always starts on the current month. Remessas, Notas Fiscais, Despesas and Conta
 list the whole year or one month; Distribuição de Lucros and Impostos are `annual` and offer only
-the years. Comparativo has no picker and ignores the period. The Dashboard (`monthly`) always has a month selected, that of its cards: in a whole year,
+the years. Comparativo has no picker and ignores the period. The CNPJ Geral (`monthly`) always has a month selected, that of its cards: in a whole year,
 the current one (December in a past year), which is only shown and never written into the shared
 period, and clicking it does not clear it. With no month selected Despesas offers only the current month's recurring services.
 
 **Config** (everything under `/config`) is a third module that belongs to neither side: the
 switch shows with nothing selected, and visiting it never changes the remembered side. Each
 section is its own route, `/config/<key>`; `/config` and unknown keys redirect to the first
-one. The sections and their sidebar groups (**CNPJ**, **Pessoa Física**, **Geral**) are listed
+one. The sections and their sidebar groups (**CNPJ**, **CPF**, **Geral**) are listed
 once, in `configGroups` (`pages/Config.tsx`), which also gives the page its heading, so a
 section does not repeat its own name. What serves both sides goes under **Geral**, like
-Rotinas (CNPJ expenses and PF maturity notices).
+Rotinas (CNPJ expenses and CPF maturity notices).
 
-### Pessoa Física: a carteira
+### CPF: a carteira
 
-**Geral** (`/pf/geral`, `PersonalOverview.tsx`) is the PF landing page: what was received and
+**Geral** (`/pf/geral`, `PersonalOverview.tsx`) is the CPF landing page: what was received and
 where it was spent, by year or month, read only. `lib/overview.ts` (pure) replaces a card
 payment by the purchases of the invoice it paid, so nothing counts twice and "Gasto" always
 equals "Saídas" on Conta. That needs a payment of exactly the invoice's total; any other stays
@@ -344,10 +351,10 @@ a gross/net/IR breakdown out. Rules:
 
 **Fundos Imobiliários** (`/pf/fiis`, FIIs below) is the renda variável page. Each holding is a snapshot of
 its ticker, number of cotas, average purchase price and manually entered quote.
-The FII broker field suggests brokers already used in either PF portfolio.
+The FII broker field suggests brokers already used in either CPF portfolio.
 Cash distributions are separate dated records, linked to the FII. The page
 shows market value, unrealized price change and received distributions without
-combining distributions into the price change. Both PF collections are exported
+combining distributions into the price change. Both CPF collections are exported
 and imported with backups. Automatic quotes and distribution imports are a
 possible future feature; this version keeps both inputs manual.
 
@@ -427,7 +434,7 @@ only a missing invoice is told. The same periods tell the forecast what is compl
 current month, an open invoice or a first month that starts after day 1. `created` is UTC and is
 compared as a local day; transaction dates already are the bank's local time.
 
-UI text on the PF side is deliberately terse: labels of at most 5 words, one badge
+UI text on the CPF side is deliberately terse: labels of at most 5 words, one badge
 per fact. No tooltips, no educational paragraphs. Percentages go through `pct()` in
 `lib/pb.ts` so they follow the number format preference ("88,3" by default).
 
@@ -474,12 +481,12 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   and gets the previous business day back (the response `date` is the day the quote
   really belongs to, not the one requested). Transient failures (network, 5xx, 429) are
   retried. The undated "latest" lookup falls back to the last quote the process saw,
-  flagged `"stale": true`, so the Dashboard card never blanks out; a **dated** lookup has
+  flagged `"stale": true`, so the CNPJ Geral card never blanks out; a **dated** lookup has
   no safe fallback (it feeds a stored `amount_brl`) and still returns 502.
-  The Dashboard shows the R$50k mark of the distributions only from 2026 on.
+  The CNPJ Geral shows the R$50k mark of the distributions only from 2026 on.
 - **Notas fiscais R$50k:** it is the accounting fee tier threshold, not a legal cap.
   Contador's table: ≤R$50k → R$295/mês; R$50k–100k → R$444; R$100k–1M → R$622; >R$1M → R$918.
-- **Recurring services** (`recurring_services`) have a due day; on the Dashboard a
+- **Recurring services** (`recurring_services`) have a due day; on the CNPJ Geral a
   service shows red "atrasado" if past its day with no matching expense that month. It is
   only expected from its first expense (or from when it was added) on (`serviceStarted`).
   Matching is by payee: an expense whose `payee` equals the service name marks it paid
@@ -494,7 +501,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   current month once `exp_day` is reached, skipping any already recorded. Only the current month is handled. The same
   routine also marks any **scheduled expense** with `payment_type=auto` (a "despesa a pagar"
   the user set to automatic) as paid once its date is reached (`autoPayScheduledAutoExpenses`).
-  The same pass also sends **maturity notices** for PF fixed income
+  The same pass also sends **maturity notices** for CPF fixed income
   (`notifyUpcomingMaturities` in `api/notify.go`): when `settings_invest.notification_webhook_url`
   is set, every position with `amount > 0` and a `maturity` gets a JSON POST
   (`event: "investment.maturity"`, a ready `text`, `days_until_maturity`, `investment`)
@@ -507,7 +514,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   All of it can be triggered manually via `POST /api/maintenance/auto-register` (Config → Rotinas →
   "Rodar agora"), which returns `{created, paid, notified}`.
 - **Despesa: recebedor x categoria.** `expenses.payee` ("Recebedor") is who was paid
-  ("Unimed"); `category` is what groups it ("Health insurance") and is what the Dashboard
+  ("Unimed"); `category` is what groups it ("Health insurance") and is what the CNPJ Geral
   breakdown and the recurring-service matching aggregate on. Both are free text and the
   form suggests what is already in the data, taxes only as "Imposto" whatever the older records
   say (`expenseCategories`). `payee` is optional: records saved before it
@@ -516,7 +523,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   `amount` is in that currency. A USD expense is paid straight from USD received and not
   yet converted: it never enters a BRL total (notas, faturamento, the R$50k meter, tax
   base, the Despesas KPI/meter/charts or the Despesas page BRL total), and once paid it
-  only reduces the Dashboard "A trazer" (received USD - imported USD - paid USD expenses
+  only reduces the CNPJ Geral "A trazer" (received USD - imported USD - paid USD expenses
   of the year). BRL totals filter with `expenseCountsInBrl` (`lib/types.ts`); the
   Despesas page shows USD rows with `usd()` and totals them on their own footer lines.
   Expenses the backend auto-posts for recurring services (`autoRegisterAutoServices`)
@@ -524,7 +531,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   and the user can change it. Recurring-service matching (`expenseMatchesService`,
   autoregister) ignores currency, so a USD expense with the service's payee marks it paid.
 - **Future expenses:** an expense created as "a pagar" gets `scheduled=true` and its
-  `date` is the due date; it shows in the Dashboard "Próximos pagamentos" card and is
+  `date` is the due date; it shows in the CNPJ Geral "Próximos pagamentos" card and is
   excluded from expense totals until `paid=true`. `scheduled` stays true after payment
   so the card keeps showing it as "pago". Regular expenses (`scheduled=false`) are
   always treated as paid.
@@ -559,7 +566,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   re-add (data in that column is dropped; reimport `backup.json`).
 - Dates are stored as PocketBase datetimes; the UI works with calendar dates and uses
   **local** time for "current month" logic (not UTC).
-- **Dashboard (`/`)** is the single landing page (the old "Visão geral" was merged into
+- **Geral of the CNPJ side** (`/`, `Dashboard.tsx`) is its single landing page (the old "Visão geral" was merged into
   it): a KPI strip for the year (the only full-width block) and, below it, one cell per subject
   pairing the month's card with the chart that tells the same story (what is due above
   the quarterly DARF, the R$50k invoice meter above monthly revenue, ...), most urgent
@@ -576,7 +583,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   its own page.
 - **Comparativo (`/comparativo`)** puts every year side by side: the yearly totals, the cumulative
   revenue, where the revenue went, the average rate, what each client paid and the expenses by
-  category. All of it comes from `lib/yearFigures.ts`, like the Dashboard's strip, so they always
+  category. All of it comes from `lib/yearFigures.ts`, like the CNPJ Geral's strip, so they always
   agree. "2026*" marks the year in progress, and what is measured against the year before stops at the
   same day in both. Taxes are the expenses paid under `TAX_CATEGORIES` (`lib/types.ts`), not the
   assessment: **never call `/api/tax/compute` there**, since it writes the locked snapshot of a past
@@ -608,7 +615,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   amount. `personalMonths` lists the months whose sum differs from what is registered ("Adicionar",
   or "Atualizar" when marks changed later), and the card's total is the same before and after.
   Deleting the record on Distribuição de Lucros undoes it; that page never shows the note, and
-  editing the record there keeps it unless the new date is in 2026 or later. Pessoa Física ignores these records, as
+  editing the record there keeps it unless the new date is in 2026 or later. The CPF side ignores these records, as
   that money never arrived there. Several transactions may share a record. "Não bate" and "Fora do extrato" list the year's differences in
   both views. In "Não bate"
   several payments without a record can be selected and marked at once. In "Fora do extrato" so can the

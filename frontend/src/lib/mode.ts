@@ -1,4 +1,4 @@
-// Two apps in one: the CNPJ side (everything under "/") and the Pessoa Física
+// Two apps in one: the CNPJ side (everything under "/") and the CPF
 // side (everything under "/pf"), swapped by the switch at the top of the
 // sidebar. They share the database; the PF collections carry the `_invest`
 // suffix.
@@ -12,6 +12,8 @@
 
 export type Mode = "pj" | "pf";
 export type Module = Mode | "config";
+
+export const MODULE_NAME: Record<Module, string> = { pj: "CNPJ", pf: "CPF", config: "Config" };
 
 const KEY = "app_mode";
 

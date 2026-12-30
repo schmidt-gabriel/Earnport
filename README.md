@@ -5,7 +5,7 @@ investments. Built for a Brazilian company under Lucro Presumido, it covers USD
 remittances, conversion to BRL, expenses, quarterly IRPJ/CSLL assessment, and
 profit distribution.
 
-Single-user app (owner only). The UI uses "Earnport · CNPJ" and "Earnport · PF".
+Single-user app (owner only). The UI uses "Earnport · CNPJ" and "Earnport · CPF".
 
 ## Stack
 
@@ -81,7 +81,7 @@ Create the login with `make admin EMAIL=.. PASS=..`, or export
 `EARNPORT_MASTER_EMAIL`/`EARNPORT_MASTER_PASSWORD` before `make backend`.
 The old `FABE_MASTER_*` variables remain accepted during migration.
 
-## Pessoa Física
+## CPF
 
 - **Geral** (`/pf/geral`): o que você recebeu e onde foi gasto, por mês ou ano,
   juntando conta e cartão. A fatura paga aparece dividida nas compras dela, sem

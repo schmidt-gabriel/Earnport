@@ -1,8 +1,8 @@
 import { BILLS, CARD_BILL, INVESTMENTS, OWN_ACCOUNTS, POWER, PROFITS, WATER } from "../lib/account";
 import { OTHER, UNKNOWN } from "../lib/card";
 
-// Line icons of the Cartão and Conta pages (24x24 stroke paths, drawn inline like the rest
-// of the app's icons). They only decorate: the label beside them says it all.
+// Line icons of the menu and of the Cartão and Conta pages (24x24 stroke paths, drawn inline
+// like the rest of the app's icons). They only decorate: the label beside them says it all.
 const circle = (cx: number, cy: number, r: number) =>
   `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
 
@@ -46,6 +46,27 @@ const PATHS = {
   wallet: ["M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5", "M17 14h.01"],
   arrowIn: ["M12 3v12", "m7 10 5 5 5-5", "M4 21h16"],
   arrowOut: ["M12 15V3", "m7 8 5-5 5 5", "M4 21h16"],
+  grid: ["M3 3h7v9H3z", "M14 3h7v5h-7z", "M14 12h7v9h-7z", "M3 16h7v5H3z"],
+  globe: [circle(12, 12, 10), "M2 12h20", "M12 2a15 15 0 0 1 4 10 15 15 0 0 1-4 10 15 15 0 0 1-4-10 15 15 0 0 1 4-10Z"],
+  file: ["M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z", "M14 2v6h6", "M8 13h8M8 17h5"],
+  bank: ["m3 9 9-6 9 6Z", "M6 9v9M10 9v9M14 9v9M18 9v9", "M3 21h18"],
+  pie: ["M21.2 15.9A10 10 0 1 1 8 2.8", "M22 12A10 10 0 0 0 12 2v10Z"],
+  percent: ["M19 5 5 19", circle(6.5, 6.5, 2.5), circle(17.5, 17.5, 2.5)],
+  building: ["M6 2h12a1 1 0 0 1 1 1v19H5V3a1 1 0 0 1 1-1Z", "M9 7h.01M15 7h.01M9 11h.01M15 11h.01M9 15h.01M15 15h.01", "M10 22v-3h4v3"],
+  checklist: ["m3 6 2 2 4-4", "m3 17 2 2 4-4", "M13 6h8M13 12h8M13 18h8"],
+  users: [circle(9, 7, 4), "M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2", "M16 3.1a4 4 0 0 1 0 7.8", "M22 21v-2a4 4 0 0 0-3-3.9"],
+  user: [circle(12, 7, 4), "M5 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2"],
+  layers: ["m12 2 10 5-10 5L2 7Z", "m2 12 10 5 10-5", "m2 17 10 5 10-5"],
+  bell: ["M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9", "M10.3 21a1.9 1.9 0 0 0 3.4 0"],
+  database: ["M3 5a9 3 0 1 0 18 0 9 3 0 1 0-18 0", "M3 5v14a9 3 0 0 0 18 0V5", "M3 12a9 3 0 0 0 18 0"],
+  sliders: ["M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3", "M1 14h6M9 8h6M17 16h6"],
+  gear: [
+    circle(12, 12, 3),
+    "M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-2.9-1.08l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 3.09 14H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.18-2.8l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 10 3.09V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.18l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 20.91 10H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z",
+  ],
+  exit: ["M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4", "m16 17 5-5-5-5", "M21 12H9"],
+  panel: ["M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z", "M9 3v18"],
+  close: ["M18 6 6 18", "m6 6 12 12"],
 };
 
 export type IconName = keyof typeof PATHS;
@@ -79,7 +100,15 @@ const BY_CATEGORY: Record<string, IconName> = {
 // Categories created by the user get a plain tag.
 export const categoryIcon = (category: string): IconName => BY_CATEGORY[category] ?? "tag";
 
-export function CardIcon({ name, size = 18 }: { name: IconName; size?: number }) {
+export function CardIcon({
+  name,
+  size = 18,
+  className = "text-neutral-400 dark:text-neutral-500",
+}: {
+  name: IconName;
+  size?: number;
+  className?: string;
+}) {
   return (
     <svg
       width={size}
@@ -91,7 +120,7 @@ export function CardIcon({ name, size = 18 }: { name: IconName; size?: number })
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
-      className="shrink-0 text-neutral-400 dark:text-neutral-500"
+      className={`shrink-0 ${className}`}
     >
       {PATHS[name].map((d) => <path key={d} d={d} />)}
     </svg>
