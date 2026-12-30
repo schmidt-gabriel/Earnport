@@ -1,0 +1,2488 @@
+{
+ "data": {
+  "pj": {
+   "transactions": [
+    {
+     "id": "oldpersonal0000",
+     "date": "2025-11-05 12:00:00.000Z",
+     "position": 0,
+     "created": "2026-10-14 15:00:00.000Z",
+     "description": "Pix enviado - Loja d'Ávila",
+     "amount": -40
+    },
+    {
+     "id": "newpersonal0000",
+     "date": "2025-12-05 12:00:00.000Z",
+     "position": 0,
+     "created": "2026-10-14 15:00:00.000Z",
+     "description": "Pix enviado - Loja d'Ávila",
+     "amount": -50
+    },
+    {
+     "id": "unregistered000",
+     "date": "2026-08-03 12:00:00.000Z",
+     "position": 0,
+     "created": "2026-10-14 15:00:00.000Z",
+     "description": "Pix enviado - Fulano (ME)",
+     "amount": -30
+    },
+    {
+     "id": "ignored00000000",
+     "date": "2026-08-04 12:00:00.000Z",
+     "position": 0,
+     "created": "2026-10-14 15:00:00.000Z",
+     "description": "Pix enviado - Beltrano",
+     "amount": -7,
+     "link": "none"
+    },
+    {
+     "id": "away00000000000",
+     "date": "2026-08-05 12:00:00.000Z",
+     "position": 0,
+     "created": "2026-10-14 15:00:00.000Z",
+     "description": "Pix enviado - Troca",
+     "amount": -9
+    },
+    {
+     "id": "back00000000000",
+     "date": "2026-08-07 12:00:00.000Z",
+     "position": 0,
+     "created": "2026-10-14 15:00:00.000Z",
+     "description": "Pix recebido - Troca",
+     "amount": 9
+    },
+    {
+     "id": "energy000000000",
+     "date": "2026-09-02 12:00:00.000Z",
+     "position": 0,
+     "created": "2026-10-14 15:00:00.000Z",
+     "description": "Boleto pago - Energia Lua S/A",
+     "amount": -206
+    },
+    {
+     "id": "tax000000000000",
+     "date": "2026-09-28 12:00:00.000Z",
+     "position": 0,
+     "created": "2026-10-14 15:00:00.000Z",
+     "description": "Boleto pago - Ministério da Fazenda",
+     "amount": -100.01
+    },
+    {
+     "id": "half10000000000",
+     "date": "2026-09-29 12:00:00.000Z",
+     "position": 0,
+     "created": "2026-10-14 15:00:00.000Z",
+     "description": "Pix enviado - Sicrano",
+     "amount": -60
+    },
+    {
+     "id": "half20000000000",
+     "date": "2026-09-30 12:00:00.000Z",
+     "position": 0,
+     "created": "2026-10-14 15:00:00.000Z",
+     "description": "Pix enviado - Sicrano",
+     "amount": -65
+    },
+    {
+     "id": "invoice00000000",
+     "date": "2026-10-02 12:00:00.000Z",
+     "position": 0,
+     "created": "2026-10-14 15:00:00.000Z",
+     "description": "Pix recebido - Plataforma",
+     "amount": 1000
+    }
+   ],
+   "rules": [
+    {
+     "id": "rulestore000000",
+     "party": "out:LOJA DAVILA",
+     "mark": "personal"
+    }
+   ],
+   "imports": [
+    {
+     "id": "invoiceaug00000",
+     "platform": "platform0000000",
+     "amount_usd": 20,
+     "convert_day": "2026-08-14 12:00:00.000Z",
+     "rate": 5,
+     "amount_brl": 101
+    },
+    {
+     "id": "invoiceoct00000",
+     "platform": "platform0000000",
+     "amount_usd": 200,
+     "convert_day": "2026-09-28 12:00:00.000Z",
+     "rate": 5,
+     "amount_brl": 1000
+    }
+   ],
+   "expenses": [
+    {
+     "id": "overdue00000000",
+     "date": "2026-07-06 12:00:00.000Z",
+     "payee": "Curso",
+     "category": "Outros",
+     "amount": 90,
+     "paid": false,
+     "scheduled": true,
+     "currency": "USD"
+    },
+    {
+     "id": "energy000000000",
+     "date": "2026-09-01 12:00:00.000Z",
+     "payee": "Energia Lua",
+     "category": "Outros",
+     "amount": 200,
+     "paid": true,
+     "scheduled": false
+    },
+    {
+     "id": "elsewhere000000",
+     "date": "2026-09-05 12:00:00.000Z",
+     "payee": "Passagem",
+     "category": "Outros",
+     "amount": 80,
+     "paid": true,
+     "scheduled": false,
+     "paid_elsewhere": true
+    },
+    {
+     "id": "parts0000000000",
+     "date": "2026-09-20 12:00:00.000Z",
+     "payee": "Reforma",
+     "category": "Outros",
+     "amount": 125,
+     "paid": true,
+     "scheduled": false
+    },
+    {
+     "id": "taxed0000000000",
+     "date": "2026-09-30 12:00:00.000Z",
+     "payee": "DARF IRPJ",
+     "category": "Imposto",
+     "amount": 100,
+     "paid": true,
+     "scheduled": false
+    },
+    {
+     "id": "notthere0000000",
+     "date": "2026-09-30 12:00:00.000Z",
+     "payee": "Hotel & Cia",
+     "category": "Outros",
+     "amount": 77,
+     "paid": true,
+     "scheduled": false
+    }
+   ],
+   "profits": [
+    {
+     "id": "profitold000000",
+     "month": "2025-11-01 12:00:00.000Z",
+     "amount": 30,
+     "irrf": 0,
+     "notes": "Gastos pessoais"
+    },
+    {
+     "id": "profitjun000000",
+     "month": "2026-06-10 12:00:00.000Z",
+     "amount": 60000,
+     "irrf": 5000,
+     "notes": ""
+    },
+    {
+     "id": "profitsep000000",
+     "month": "2026-09-02 12:00:00.000Z",
+     "amount": 500,
+     "irrf": 0,
+     "notes": ""
+    }
+   ],
+   "platforms": [
+    {
+     "id": "platform0000000",
+     "name": "Exemplo",
+     "active": true
+    }
+   ],
+   "services": [
+    {
+     "id": "service00000000",
+     "name": "Aluguel",
+     "exp_day": 30,
+     "default_amount": 150,
+     "payment_type": "manual",
+     "created": "2026-10-01 01:30:00.000Z"
+    }
+   ]
+  },
+  "pf": {
+   "transactions": [
+    {
+     "id": "first0000000000",
+     "date": "2026-07-10 09:00:00.000Z",
+     "position": 0,
+     "created": "2026-10-14 15:00:00.000Z",
+     "description": "Saque",
+     "amount": -1,
+     "balance": 999,
+     "category": ""
+    },
+    {
+     "id": "paidjul00000000",
+     "date": "2026-07-10 10:00:00.000Z",
+     "position": 0,
+     "created": "2026-10-14 15:00:00.000Z",
+     "description": "Pagamento de fatura",
+     "amount": -90,
+     "balance": 909,
+     "category": ""
+    },
+    {
+     "id": "cardlost0000000",
+     "date": "2026-08-20 09:00:00.000Z",
+     "position": 0,
+     "created": "2026-10-14 15:00:00.000Z",
+     "description": "Pagamento de fatura",
+     "amount": -70,
+     "balance": 839,
+     "category": ""
+    },
+    {
+     "id": "company00000000",
+     "date": "2026-09-02 09:00:00.000Z",
+     "position": 0,
+     "created": "2026-10-14 15:00:00.000Z",
+     "description": "Pix recebido de Empresa Exemplo",
+     "amount": 500,
+     "balance": 1339,
+     "category": ""
+    },
+    {
+     "id": "unknown10000000",
+     "date": "2026-09-03 09:00:00.000Z",
+     "position": 0,
+     "created": "2026-10-14 15:00:00.000Z",
+     "description": "Pix enviado para José d'Ávila (ME)",
+     "amount": -10,
+     "balance": 1329,
+     "category": ""
+    },
+    {
+     "id": "unknown20000000",
+     "date": "2026-09-04 09:00:00.000Z",
+     "position": 0,
+     "created": "2026-10-14 15:00:00.000Z",
+     "description": "Pix enviado para JOSE  D'AVILA (ME)",
+     "amount": -15.1,
+     "balance": 1313.9,
+     "category": ""
+    },
+    {
+     "id": "company20000000",
+     "date": "2026-09-09 09:00:00.000Z",
+     "position": 0,
+     "created": "2026-10-14 15:00:00.000Z",
+     "description": "Pix recebido de Empresa Exemplo",
+     "amount": 70,
+     "balance": 1383.9,
+     "category": ""
+    },
+    {
+     "id": "sent10000000000",
+     "date": "2026-09-10 09:00:00.000Z",
+     "position": 0,
+     "created": "2026-10-14 15:00:00.000Z",
+     "description": "Transferência para conta investimento",
+     "amount": -40,
+     "balance": 1343.9,
+     "category": ""
+    },
+    {
+     "id": "sent20000000000",
+     "date": "2026-09-14 09:00:00.000Z",
+     "position": 0,
+     "created": "2026-10-14 15:00:00.000Z",
+     "description": "Transferência para conta investimento",
+     "amount": -25,
+     "balance": 1318.9,
+     "category": ""
+    },
+    {
+     "id": "jump00000000000",
+     "date": "2026-09-20 09:00:00.000Z",
+     "position": 0,
+     "created": "2026-10-14 15:00:00.000Z",
+     "description": "Saque",
+     "amount": -1,
+     "balance": 1367.9,
+     "category": ""
+    },
+    {
+     "id": "last00000000000",
+     "date": "2026-10-14 23:30:00.000Z",
+     "position": 0,
+     "created": "2026-10-14 15:00:00.000Z",
+     "description": "Saque",
+     "amount": -1,
+     "balance": 1366.9,
+     "category": ""
+    }
+   ],
+   "rules": [
+    {
+     "id": "rulebank0000000",
+     "party": "out:BELTRANO",
+     "category": "Mercado"
+    }
+   ],
+   "profits": [
+    {
+     "id": "profitold000000",
+     "month": "2025-11-01 12:00:00.000Z",
+     "amount": 30,
+     "irrf": 0,
+     "notes": "Gastos pessoais"
+    },
+    {
+     "id": "profitjun000000",
+     "month": "2026-06-10 12:00:00.000Z",
+     "amount": 60000,
+     "irrf": 5000,
+     "notes": ""
+    },
+    {
+     "id": "profitsep000000",
+     "month": "2026-09-02 12:00:00.000Z",
+     "amount": 500,
+     "irrf": 0,
+     "notes": ""
+    }
+   ],
+   "invoices": [
+    {
+     "id": "invoiceoct00000",
+     "month": "2026-10"
+    },
+    {
+     "id": "invoicejul00000",
+     "month": "2026-07"
+    }
+   ],
+   "purchases": [
+    {
+     "id": "bakery000000000",
+     "invoice": "invoicejul00000",
+     "date": "2026-06-10 12:00:00.000Z",
+     "created": "2026-10-14 15:00:00.000Z",
+     "merchant": "PADARIA SOL",
+     "holder": "Fulano",
+     "amount": 100,
+     "installment": 0,
+     "installments": 0,
+     "category": ""
+    },
+    {
+     "id": "shop10000000000",
+     "invoice": "invoiceoct00000",
+     "date": "2026-08-10 12:00:00.000Z",
+     "created": "2026-10-14 15:00:00.000Z",
+     "merchant": "Qwe*Zxc 1",
+     "holder": "Fulano",
+     "amount": 300,
+     "installment": 0,
+     "installments": 0,
+     "category": ""
+    },
+    {
+     "id": "shop20000000000",
+     "invoice": "invoiceoct00000",
+     "date": "2026-08-11 12:00:00.000Z",
+     "created": "2026-10-14 15:00:00.000Z",
+     "merchant": "QWE*ZXC  1",
+     "holder": "Fulano",
+     "amount": 20,
+     "installment": 0,
+     "installments": 0,
+     "category": ""
+    }
+   ],
+   "cardRules": [
+    {
+     "id": "rulecard0000000",
+     "merchant": "ZZZ",
+     "category": "Casa"
+    }
+   ],
+   "settings": [
+    {
+     "card_closing_day": 3,
+     "card_due_day": 10
+    }
+   ],
+   "broker": [
+    {
+     "id": "cdbdiff00000000",
+     "date": "2026-08-20 12:00:00.000Z",
+     "position": 0,
+     "description": "COMPRA | CDB UM",
+     "amount": -90,
+     "balance": -90
+    },
+    {
+     "id": "arrived00000000",
+     "date": "2026-09-10 12:00:00.000Z",
+     "position": 0,
+     "description": "TED RECEBIDA",
+     "amount": 40,
+     "balance": -50
+    },
+    {
+     "id": "nobody000000000",
+     "date": "2026-09-17 12:00:00.000Z",
+     "position": 0,
+     "description": "TED RECEBIDA",
+     "amount": 33,
+     "balance": -17
+    },
+    {
+     "id": "cdbnew000000000",
+     "date": "2026-09-18 12:00:00.000Z",
+     "position": 0,
+     "description": "COMPRA | CDB NOVO",
+     "amount": -55,
+     "balance": -72
+    },
+    {
+     "id": "tesouro00000000",
+     "date": "2026-09-19 12:00:00.000Z",
+     "position": 0,
+     "description": "COMPRA | TESOURO NOVO",
+     "amount": -65,
+     "balance": -137
+    },
+    {
+     "id": "fund00000000000",
+     "date": "2026-09-20 12:00:00.000Z",
+     "position": 0,
+     "description": "RENDIMENTO ABCD11 PAPEL",
+     "amount": 3,
+     "balance": -129
+    },
+    {
+     "id": "lastbroker00000",
+     "date": "2026-10-10 12:00:00.000Z",
+     "position": 0,
+     "description": "OUTRO",
+     "amount": 0,
+     "balance": -129
+    }
+   ],
+   "investments": [
+    {
+     "id": "cdbum0000000000",
+     "name": "CDB UM",
+     "kind": "cdb",
+     "indexer": "cdi",
+     "rate_pct": 100,
+     "cdi_pct": 100,
+     "liquidity": "maturity",
+     "amount": 100,
+     "applied_at": "2026-08-20 12:00:00.000Z",
+     "maturity": "2030-01-02 12:00:00.000Z"
+    },
+    {
+     "id": "cdbundated00000",
+     "name": "LCI sem data",
+     "kind": "lci_lca",
+     "indexer": "ipca",
+     "rate_pct": 100,
+     "cdi_pct": 100,
+     "liquidity": "maturity",
+     "amount": 100,
+     "applied_at": "",
+     "maturity": "2030-01-02 12:00:00.000Z"
+    },
+    {
+     "id": "cdbpast00000000",
+     "name": "LCI vencida",
+     "kind": "lci_lca",
+     "indexer": "cdi",
+     "rate_pct": 100,
+     "cdi_pct": 100,
+     "liquidity": "maturity",
+     "amount": 100,
+     "applied_at": "2026-07-01 12:00:00.000Z",
+     "maturity": "2026-10-14 12:00:00.000Z"
+    },
+    {
+     "id": "tesundated00000",
+     "name": "Tesouro IPCA",
+     "kind": "tesouro",
+     "indexer": "ipca",
+     "rate_pct": 100,
+     "cdi_pct": 100,
+     "liquidity": "maturity",
+     "amount": 0,
+     "applied_at": "",
+     "maturity": "2030-01-02 12:00:00.000Z"
+    },
+    {
+     "id": "tespast00000000",
+     "name": "Tesouro Selic",
+     "kind": "tesouro",
+     "indexer": "selic",
+     "rate_pct": 100,
+     "cdi_pct": 100,
+     "liquidity": "maturity",
+     "amount": 100,
+     "applied_at": "2026-07-01 12:00:00.000Z",
+     "maturity": "2026-10-14 12:00:00.000Z"
+    }
+   ],
+   "fiis": [
+    {
+     "id": "fund00000000000",
+     "ticker": "ABCD11",
+     "quantity": 1,
+     "average_price": 10,
+     "current_price": 11
+    }
+   ],
+   "dividends": [
+    {
+     "id": "dividend0000000",
+     "fii": "fund00000000000",
+     "payment_date": "2026-10-05 12:00:00.000Z",
+     "amount": 4
+    }
+   ]
+  }
+ },
+ "cases": [
+  {
+   "zone": "UTC",
+   "today": "2026-10-15",
+   "side": "pj",
+   "items": [
+    {
+     "page": "/pj/despesas",
+     "kind": "Atrasada",
+     "label": "Curso",
+     "detail": "06/07/2026",
+     "amount": 90,
+     "usd": true,
+     "key": "/pj/despesas:Atrasada:2026-07:overdue00000000",
+     "side": "pj",
+     "to": "/pj/despesas?p=2026-07&t=overdue00000000"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Falta importar",
+     "label": "Janeiro sem extrato",
+     "detail": "",
+     "key": "/pj/conta:Falta importar:2026-01:statement:2026-01",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-01&t=statement%3A2026-01"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Falta importar",
+     "label": "Fevereiro sem extrato",
+     "detail": "",
+     "key": "/pj/conta:Falta importar:2026-02:statement:2026-02",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-02&t=statement%3A2026-02"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Falta importar",
+     "label": "Março sem extrato",
+     "detail": "",
+     "key": "/pj/conta:Falta importar:2026-03:statement:2026-03",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-03&t=statement%3A2026-03"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Falta importar",
+     "label": "Abril sem extrato",
+     "detail": "",
+     "key": "/pj/conta:Falta importar:2026-04:statement:2026-04",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-04&t=statement%3A2026-04"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Falta importar",
+     "label": "Maio sem extrato",
+     "detail": "",
+     "key": "/pj/conta:Falta importar:2026-05:statement:2026-05",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-05&t=statement%3A2026-05"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Falta importar",
+     "label": "Junho sem extrato",
+     "detail": "",
+     "key": "/pj/conta:Falta importar:2026-06:statement:2026-06",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-06&t=statement%3A2026-06"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Falta importar",
+     "label": "Julho sem extrato",
+     "detail": "",
+     "key": "/pj/conta:Falta importar:2026-07:statement:2026-07",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-07&t=statement%3A2026-07"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Atualizar distribuição",
+     "label": "Novembro/2025",
+     "detail": "1 lançamento",
+     "amount": 40,
+     "key": "/pj/conta:Atualizar distribuição:2025-11:personal:2025-11",
+     "side": "pj",
+     "to": "/pj/conta?p=2025-11&t=personal%3A2025-11"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Adicionar distribuição",
+     "label": "Dezembro/2025",
+     "detail": "1 lançamento",
+     "amount": 50,
+     "key": "/pj/conta:Adicionar distribuição:2025-12:personal:2025-12",
+     "side": "pj",
+     "to": "/pj/conta?p=2025-12&t=personal%3A2025-12"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Sem registro",
+     "label": "Fulano (ME)",
+     "detail": "03/08/2026",
+     "amount": -30,
+     "key": "/pj/conta:Sem registro:2026-08:unregistered000",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-08&t=unregistered000"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Diferença",
+     "label": "Energia Lua S/A",
+     "detail": "02/09/2026",
+     "amount": -6,
+     "key": "/pj/conta:Diferença:2026-09:energy000000000",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-09&t=energy000000000"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Diferença",
+     "label": "Ministério da Fazenda",
+     "detail": "28/09/2026",
+     "amount": -0.01,
+     "key": "/pj/conta:Diferença:2026-09:tax000000000000",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-09&t=tax000000000000"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Fora do extrato",
+     "label": "Nota Exemplo",
+     "detail": "Notas Fiscais · 14/08/2026",
+     "amount": 101,
+     "key": "/pj/conta:Fora do extrato:2026-08:imports:invoiceaug00000",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-08&t=imports%3Ainvoiceaug00000"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Fora do extrato",
+     "label": "Hotel & Cia",
+     "detail": "Despesas · 30/09/2026",
+     "amount": -77,
+     "key": "/pj/conta:Fora do extrato:2026-09:expenses:notthere0000000",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-09&t=expenses%3Anotthere0000000"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Fora do extrato",
+     "label": "Distribuição de lucros",
+     "detail": "Distribuição de Lucros · 10/06/2026",
+     "amount": -60000,
+     "key": "/pj/conta:Fora do extrato:2026-06:profit_distributions:profitjun000000",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-06&t=profit_distributions%3Aprofitjun000000"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Fora do extrato",
+     "label": "Distribuição de lucros",
+     "detail": "Distribuição de Lucros · 02/09/2026",
+     "amount": -500,
+     "key": "/pj/conta:Fora do extrato:2026-09:profit_distributions:profitsep000000",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-09&t=profit_distributions%3Aprofitsep000000"
+    },
+    {
+     "page": "/pj/lucros",
+     "kind": "IRRF fora da regra",
+     "label": "Distribuição de lucros",
+     "detail": "10/06/2026",
+     "amount": -1000,
+     "key": "/pj/lucros:IRRF fora da regra:2026-06:profitjun000000",
+     "side": "pj",
+     "to": "/pj/lucros?p=2026-06&t=profitjun000000"
+    }
+   ],
+   "count": {
+    "name": "CNPJ",
+    "route": "/pj/pendencias",
+    "pages": [
+     {
+      "page": "Despesas",
+      "count": 1
+     },
+     {
+      "page": "Conta",
+      "count": 16
+     },
+     {
+      "page": "Distribuição de Lucros",
+      "count": 1
+     }
+    ]
+   }
+  },
+  {
+   "zone": "UTC",
+   "today": "2026-10-15",
+   "side": "pf",
+   "items": [
+    {
+     "page": "/pf/geral",
+     "kind": "Falta importar",
+     "label": "Fatura de Agosto não importada",
+     "detail": "",
+     "key": "/pf/geral:Falta importar:2026-08:invoice:2026-08",
+     "side": "pf",
+     "to": "/pf/geral?p=2026-08&t=invoice%3A2026-08"
+    },
+    {
+     "page": "/pf/geral",
+     "kind": "Falta importar",
+     "label": "Fatura de Setembro não importada",
+     "detail": "",
+     "key": "/pf/geral:Falta importar:2026-09:invoice:2026-09",
+     "side": "pf",
+     "to": "/pf/geral?p=2026-09&t=invoice%3A2026-09"
+    },
+    {
+     "page": "/pf/conta",
+     "kind": "Faltam lançamentos",
+     "label": "Entre 14/09/2026 e 20/09/2026",
+     "detail": "",
+     "amount": 50,
+     "key": "/pf/conta:Faltam lançamentos::gap:2026-09-20 09:00:00.000Z",
+     "side": "pf",
+     "to": "/pf/conta?t=gap%3A2026-09-20+09%3A00%3A00.000Z"
+    },
+    {
+     "page": "/pf/conta",
+     "kind": "Não identificado",
+     "label": "JOSE  D'AVILA (ME)",
+     "detail": "2 lançamentos",
+     "amount": -25.1,
+     "key": "/pf/conta:Não identificado:2026-09:unknown20000000",
+     "side": "pf",
+     "to": "/pf/conta?p=2026-09&t=unknown20000000"
+    },
+    {
+     "page": "/pf/conta",
+     "kind": "Sem registro no CNPJ",
+     "label": "Distribuição de lucros",
+     "detail": "09/09/2026",
+     "amount": 70,
+     "key": "/pf/conta:Sem registro no CNPJ:2026-09:profit:2026-09-09 09:00:00.000Z:7000",
+     "side": "pf",
+     "to": "/pf/conta?p=2026-09&t=profit%3A2026-09-09+09%3A00%3A00.000Z%3A7000"
+    },
+    {
+     "page": "/pf/conta",
+     "kind": "Diferença",
+     "label": "Fatura Jul/26",
+     "detail": "Paga em 10/07/2026",
+     "amount": -10,
+     "key": "/pf/conta:Diferença:2026-07:bill:2026-07",
+     "side": "pf",
+     "to": "/pf/conta?p=2026-07&t=bill%3A2026-07"
+    },
+    {
+     "page": "/pf/conta",
+     "kind": "Sem pagamento no extrato",
+     "label": "Fatura Out/26",
+     "detail": "",
+     "amount": 320,
+     "key": "/pf/conta:Sem pagamento no extrato:2026-10:bill:2026-10",
+     "side": "pf",
+     "to": "/pf/conta?p=2026-10&t=bill%3A2026-10"
+    },
+    {
+     "page": "/pf/conta",
+     "kind": "Fatura não importada",
+     "label": "Cartão",
+     "detail": "Paga em 20/08/2026",
+     "amount": 70,
+     "key": "/pf/conta:Fatura não importada:2026-08:cardlost0000000",
+     "side": "pf",
+     "to": "/pf/conta?p=2026-08&t=cardlost0000000"
+    },
+    {
+     "page": "/pf/conta",
+     "kind": "Não chegou na corretora",
+     "label": "Enviado",
+     "detail": "14/09/2026",
+     "amount": 25,
+     "key": "/pf/conta:Não chegou na corretora:2026-09:transfer:2026-09-14 09:00:00.000Z:-2500",
+     "side": "pf",
+     "to": "/pf/conta?p=2026-09&t=transfer%3A2026-09-14+09%3A00%3A00.000Z%3A-2500"
+    },
+    {
+     "page": "/pf/conta",
+     "kind": "Não está na conta",
+     "label": "Enviado",
+     "detail": "17/09/2026",
+     "amount": 33,
+     "key": "/pf/conta:Não está na conta:2026-09:transfer:2026-09-17 12:00:00.000Z:-3300",
+     "side": "pf",
+     "to": "/pf/conta?p=2026-09&t=transfer%3A2026-09-17+12%3A00%3A00.000Z%3A-3300"
+    },
+    {
+     "page": "/pf/cartao",
+     "kind": "Não identificado",
+     "label": "QWE*ZXC  1",
+     "detail": "2 lançamentos",
+     "amount": 320,
+     "key": "/pf/cartao:Não identificado:2026-10:shop20000000000",
+     "side": "pf",
+     "to": "/pf/cartao?p=2026-10&t=shop20000000000"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "Faltam lançamentos",
+     "label": "Entre 19/09/2026 e 20/09/2026",
+     "detail": "",
+     "amount": 5,
+     "key": "/pf/conta-investimento:Faltam lançamentos::gap:2026-09-20 12:00:00.000Z",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=gap%3A2026-09-20+12%3A00%3A00.000Z"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "Não está em Tesouro Direto",
+     "label": "TESOURO NOVO",
+     "detail": "Tesouro Direto · 19/09/2026",
+     "amount": 65,
+     "key": "/pf/conta-investimento:Não está em Tesouro Direto::asset:Tesouro Direto:TESOURO NOVO:2026-09-19 12:00:00.000Z:6500",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=asset%3ATesouro+Direto%3ATESOURO+NOVO%3A2026-09-19+12%3A00%3A00.000Z%3A6500"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "Diferença",
+     "label": "CDB UM",
+     "detail": "Renda Fixa · 20/08/2026",
+     "amount": -10,
+     "key": "/pf/conta-investimento:Diferença::asset:Renda Fixa:CDB UM:2026-08-20 12:00:00.000Z:9000",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=asset%3ARenda+Fixa%3ACDB+UM%3A2026-08-20+12%3A00%3A00.000Z%3A9000"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "Não está em Renda Fixa",
+     "label": "CDB NOVO",
+     "detail": "Renda Fixa · 18/09/2026",
+     "amount": 55,
+     "key": "/pf/conta-investimento:Não está em Renda Fixa::asset:Renda Fixa:CDB NOVO:2026-09-18 12:00:00.000Z:5500",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=asset%3ARenda+Fixa%3ACDB+NOVO%3A2026-09-18+12%3A00%3A00.000Z%3A5500"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "Não está em Fundos Imobiliários",
+     "label": "ABCD11",
+     "detail": "Rendimentos · 20/09/2026",
+     "amount": 3,
+     "key": "/pf/conta-investimento:Não está em Fundos Imobiliários::asset:Rendimentos:ABCD11:2026-09-20 12:00:00.000Z:300",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=asset%3ARendimentos%3AABCD11%3A2026-09-20+12%3A00%3A00.000Z%3A300"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "Não está no extrato",
+     "label": "ABCD11",
+     "detail": "Rendimentos · 05/10/2026",
+     "amount": 4,
+     "key": "/pf/conta-investimento:Não está no extrato::asset:Rendimentos:ABCD11:2026-10-05 12:00:00.000Z:400",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=asset%3ARendimentos%3AABCD11%3A2026-10-05+12%3A00%3A00.000Z%3A400"
+    },
+    {
+     "page": "/pf/renda-fixa",
+     "label": "LCI sem data",
+     "amount": 100,
+     "kind": "Sem data de aplicação",
+     "detail": "",
+     "key": "/pf/renda-fixa:Sem data de aplicação::cdbundated00000",
+     "side": "pf",
+     "to": "/pf/renda-fixa?t=cdbundated00000"
+    },
+    {
+     "page": "/pf/renda-fixa",
+     "label": "LCI vencida",
+     "amount": 100,
+     "kind": "Vencido",
+     "detail": "14/10/2026",
+     "key": "/pf/renda-fixa:Vencido::cdbpast00000000",
+     "side": "pf",
+     "to": "/pf/renda-fixa?t=cdbpast00000000"
+    },
+    {
+     "page": "/pf/renda-fixa",
+     "kind": "Estimativa pendente",
+     "label": "Informe IPCA estimado",
+     "detail": "1 título",
+     "key": "/pf/renda-fixa:Estimativa pendente::cdbundated00000",
+     "side": "pf",
+     "to": "/pf/renda-fixa?t=cdbundated00000"
+    },
+    {
+     "page": "/pf/tesouro",
+     "label": "Tesouro IPCA",
+     "kind": "Sem data de aplicação",
+     "detail": "",
+     "key": "/pf/tesouro:Sem data de aplicação::tesundated00000",
+     "side": "pf",
+     "to": "/pf/tesouro?t=tesundated00000"
+    },
+    {
+     "page": "/pf/tesouro",
+     "label": "Tesouro Selic",
+     "amount": 100,
+     "kind": "Vencido",
+     "detail": "14/10/2026",
+     "key": "/pf/tesouro:Vencido::tespast00000000",
+     "side": "pf",
+     "to": "/pf/tesouro?t=tespast00000000"
+    },
+    {
+     "page": "/pf/tesouro",
+     "kind": "Estimativa pendente",
+     "label": "Informe IPCA e Selic estimados",
+     "detail": "2 títulos",
+     "key": "/pf/tesouro:Estimativa pendente::tesundated00000",
+     "side": "pf",
+     "to": "/pf/tesouro?t=tesundated00000"
+    }
+   ],
+   "count": {
+    "name": "CPF",
+    "route": "/pf/pendencias",
+    "pages": [
+     {
+      "page": "Geral",
+      "count": 2
+     },
+     {
+      "page": "Conta",
+      "count": 8
+     },
+     {
+      "page": "Cartão",
+      "count": 1
+     },
+     {
+      "page": "Conta investimento",
+      "count": 6
+     },
+     {
+      "page": "Renda Fixa",
+      "count": 3
+     },
+     {
+      "page": "Tesouro Direto",
+      "count": 3
+     }
+    ]
+   }
+  },
+  {
+   "zone": "UTC",
+   "today": "2026-11-01",
+   "side": "pj",
+   "items": [
+    {
+     "page": "/pj/despesas",
+     "kind": "Atrasada",
+     "label": "Curso",
+     "detail": "06/07/2026",
+     "amount": 90,
+     "usd": true,
+     "key": "/pj/despesas:Atrasada:2026-07:overdue00000000",
+     "side": "pj",
+     "to": "/pj/despesas?p=2026-07&t=overdue00000000"
+    },
+    {
+     "page": "/pj/despesas",
+     "kind": "Atrasada",
+     "label": "Aluguel",
+     "detail": "30/10/2026",
+     "amount": 150,
+     "usd": false,
+     "key": "/pj/despesas:Atrasada:2026-10:service00000000",
+     "side": "pj",
+     "to": "/pj/despesas?p=2026-10&t=service00000000"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Falta importar",
+     "label": "Janeiro sem extrato",
+     "detail": "",
+     "key": "/pj/conta:Falta importar:2026-01:statement:2026-01",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-01&t=statement%3A2026-01"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Falta importar",
+     "label": "Fevereiro sem extrato",
+     "detail": "",
+     "key": "/pj/conta:Falta importar:2026-02:statement:2026-02",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-02&t=statement%3A2026-02"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Falta importar",
+     "label": "Março sem extrato",
+     "detail": "",
+     "key": "/pj/conta:Falta importar:2026-03:statement:2026-03",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-03&t=statement%3A2026-03"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Falta importar",
+     "label": "Abril sem extrato",
+     "detail": "",
+     "key": "/pj/conta:Falta importar:2026-04:statement:2026-04",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-04&t=statement%3A2026-04"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Falta importar",
+     "label": "Maio sem extrato",
+     "detail": "",
+     "key": "/pj/conta:Falta importar:2026-05:statement:2026-05",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-05&t=statement%3A2026-05"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Falta importar",
+     "label": "Junho sem extrato",
+     "detail": "",
+     "key": "/pj/conta:Falta importar:2026-06:statement:2026-06",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-06&t=statement%3A2026-06"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Falta importar",
+     "label": "Julho sem extrato",
+     "detail": "",
+     "key": "/pj/conta:Falta importar:2026-07:statement:2026-07",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-07&t=statement%3A2026-07"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Falta importar",
+     "label": "Outubro só até 02/10",
+     "detail": "",
+     "key": "/pj/conta:Falta importar:2026-10:statement:2026-10",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-10&t=statement%3A2026-10"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Atualizar distribuição",
+     "label": "Novembro/2025",
+     "detail": "1 lançamento",
+     "amount": 40,
+     "key": "/pj/conta:Atualizar distribuição:2025-11:personal:2025-11",
+     "side": "pj",
+     "to": "/pj/conta?p=2025-11&t=personal%3A2025-11"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Adicionar distribuição",
+     "label": "Dezembro/2025",
+     "detail": "1 lançamento",
+     "amount": 50,
+     "key": "/pj/conta:Adicionar distribuição:2025-12:personal:2025-12",
+     "side": "pj",
+     "to": "/pj/conta?p=2025-12&t=personal%3A2025-12"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Sem registro",
+     "label": "Fulano (ME)",
+     "detail": "03/08/2026",
+     "amount": -30,
+     "key": "/pj/conta:Sem registro:2026-08:unregistered000",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-08&t=unregistered000"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Diferença",
+     "label": "Energia Lua S/A",
+     "detail": "02/09/2026",
+     "amount": -6,
+     "key": "/pj/conta:Diferença:2026-09:energy000000000",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-09&t=energy000000000"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Diferença",
+     "label": "Ministério da Fazenda",
+     "detail": "28/09/2026",
+     "amount": -0.01,
+     "key": "/pj/conta:Diferença:2026-09:tax000000000000",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-09&t=tax000000000000"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Fora do extrato",
+     "label": "Nota Exemplo",
+     "detail": "Notas Fiscais · 14/08/2026",
+     "amount": 101,
+     "key": "/pj/conta:Fora do extrato:2026-08:imports:invoiceaug00000",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-08&t=imports%3Ainvoiceaug00000"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Fora do extrato",
+     "label": "Hotel & Cia",
+     "detail": "Despesas · 30/09/2026",
+     "amount": -77,
+     "key": "/pj/conta:Fora do extrato:2026-09:expenses:notthere0000000",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-09&t=expenses%3Anotthere0000000"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Fora do extrato",
+     "label": "Distribuição de lucros",
+     "detail": "Distribuição de Lucros · 10/06/2026",
+     "amount": -60000,
+     "key": "/pj/conta:Fora do extrato:2026-06:profit_distributions:profitjun000000",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-06&t=profit_distributions%3Aprofitjun000000"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Fora do extrato",
+     "label": "Distribuição de lucros",
+     "detail": "Distribuição de Lucros · 02/09/2026",
+     "amount": -500,
+     "key": "/pj/conta:Fora do extrato:2026-09:profit_distributions:profitsep000000",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-09&t=profit_distributions%3Aprofitsep000000"
+    },
+    {
+     "page": "/pj/lucros",
+     "kind": "IRRF fora da regra",
+     "label": "Distribuição de lucros",
+     "detail": "10/06/2026",
+     "amount": -1000,
+     "key": "/pj/lucros:IRRF fora da regra:2026-06:profitjun000000",
+     "side": "pj",
+     "to": "/pj/lucros?p=2026-06&t=profitjun000000"
+    }
+   ],
+   "count": {
+    "name": "CNPJ",
+    "route": "/pj/pendencias",
+    "pages": [
+     {
+      "page": "Despesas",
+      "count": 2
+     },
+     {
+      "page": "Conta",
+      "count": 17
+     },
+     {
+      "page": "Distribuição de Lucros",
+      "count": 1
+     }
+    ]
+   }
+  },
+  {
+   "zone": "UTC",
+   "today": "2026-11-01",
+   "side": "pf",
+   "items": [
+    {
+     "page": "/pf/geral",
+     "kind": "Falta importar",
+     "label": "Outubro só até 14/10, baixe até 12/01",
+     "detail": "",
+     "key": "/pf/geral:Falta importar:2026-10:statement:2026-10",
+     "side": "pf",
+     "to": "/pf/geral?p=2026-10&t=statement%3A2026-10"
+    },
+    {
+     "page": "/pf/geral",
+     "kind": "Falta importar",
+     "label": "Fatura de Agosto não importada",
+     "detail": "",
+     "key": "/pf/geral:Falta importar:2026-08:invoice:2026-08",
+     "side": "pf",
+     "to": "/pf/geral?p=2026-08&t=invoice%3A2026-08"
+    },
+    {
+     "page": "/pf/geral",
+     "kind": "Falta importar",
+     "label": "Fatura de Setembro não importada",
+     "detail": "",
+     "key": "/pf/geral:Falta importar:2026-09:invoice:2026-09",
+     "side": "pf",
+     "to": "/pf/geral?p=2026-09&t=invoice%3A2026-09"
+    },
+    {
+     "page": "/pf/conta",
+     "kind": "Faltam lançamentos",
+     "label": "Entre 14/09/2026 e 20/09/2026",
+     "detail": "",
+     "amount": 50,
+     "key": "/pf/conta:Faltam lançamentos::gap:2026-09-20 09:00:00.000Z",
+     "side": "pf",
+     "to": "/pf/conta?t=gap%3A2026-09-20+09%3A00%3A00.000Z"
+    },
+    {
+     "page": "/pf/conta",
+     "kind": "Não identificado",
+     "label": "JOSE  D'AVILA (ME)",
+     "detail": "2 lançamentos",
+     "amount": -25.1,
+     "key": "/pf/conta:Não identificado:2026-09:unknown20000000",
+     "side": "pf",
+     "to": "/pf/conta?p=2026-09&t=unknown20000000"
+    },
+    {
+     "page": "/pf/conta",
+     "kind": "Sem registro no CNPJ",
+     "label": "Distribuição de lucros",
+     "detail": "09/09/2026",
+     "amount": 70,
+     "key": "/pf/conta:Sem registro no CNPJ:2026-09:profit:2026-09-09 09:00:00.000Z:7000",
+     "side": "pf",
+     "to": "/pf/conta?p=2026-09&t=profit%3A2026-09-09+09%3A00%3A00.000Z%3A7000"
+    },
+    {
+     "page": "/pf/conta",
+     "kind": "Diferença",
+     "label": "Fatura Jul/26",
+     "detail": "Paga em 10/07/2026",
+     "amount": -10,
+     "key": "/pf/conta:Diferença:2026-07:bill:2026-07",
+     "side": "pf",
+     "to": "/pf/conta?p=2026-07&t=bill%3A2026-07"
+    },
+    {
+     "page": "/pf/conta",
+     "kind": "Sem pagamento no extrato",
+     "label": "Fatura Out/26",
+     "detail": "",
+     "amount": 320,
+     "key": "/pf/conta:Sem pagamento no extrato:2026-10:bill:2026-10",
+     "side": "pf",
+     "to": "/pf/conta?p=2026-10&t=bill%3A2026-10"
+    },
+    {
+     "page": "/pf/conta",
+     "kind": "Fatura não importada",
+     "label": "Cartão",
+     "detail": "Paga em 20/08/2026",
+     "amount": 70,
+     "key": "/pf/conta:Fatura não importada:2026-08:cardlost0000000",
+     "side": "pf",
+     "to": "/pf/conta?p=2026-08&t=cardlost0000000"
+    },
+    {
+     "page": "/pf/conta",
+     "kind": "Não chegou na corretora",
+     "label": "Enviado",
+     "detail": "14/09/2026",
+     "amount": 25,
+     "key": "/pf/conta:Não chegou na corretora:2026-09:transfer:2026-09-14 09:00:00.000Z:-2500",
+     "side": "pf",
+     "to": "/pf/conta?p=2026-09&t=transfer%3A2026-09-14+09%3A00%3A00.000Z%3A-2500"
+    },
+    {
+     "page": "/pf/conta",
+     "kind": "Não está na conta",
+     "label": "Enviado",
+     "detail": "17/09/2026",
+     "amount": 33,
+     "key": "/pf/conta:Não está na conta:2026-09:transfer:2026-09-17 12:00:00.000Z:-3300",
+     "side": "pf",
+     "to": "/pf/conta?p=2026-09&t=transfer%3A2026-09-17+12%3A00%3A00.000Z%3A-3300"
+    },
+    {
+     "page": "/pf/cartao",
+     "kind": "Não identificado",
+     "label": "QWE*ZXC  1",
+     "detail": "2 lançamentos",
+     "amount": 320,
+     "key": "/pf/cartao:Não identificado:2026-10:shop20000000000",
+     "side": "pf",
+     "to": "/pf/cartao?p=2026-10&t=shop20000000000"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "Faltam lançamentos",
+     "label": "Entre 19/09/2026 e 20/09/2026",
+     "detail": "",
+     "amount": 5,
+     "key": "/pf/conta-investimento:Faltam lançamentos::gap:2026-09-20 12:00:00.000Z",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=gap%3A2026-09-20+12%3A00%3A00.000Z"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "Não está em Tesouro Direto",
+     "label": "TESOURO NOVO",
+     "detail": "Tesouro Direto · 19/09/2026",
+     "amount": 65,
+     "key": "/pf/conta-investimento:Não está em Tesouro Direto::asset:Tesouro Direto:TESOURO NOVO:2026-09-19 12:00:00.000Z:6500",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=asset%3ATesouro+Direto%3ATESOURO+NOVO%3A2026-09-19+12%3A00%3A00.000Z%3A6500"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "Diferença",
+     "label": "CDB UM",
+     "detail": "Renda Fixa · 20/08/2026",
+     "amount": -10,
+     "key": "/pf/conta-investimento:Diferença::asset:Renda Fixa:CDB UM:2026-08-20 12:00:00.000Z:9000",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=asset%3ARenda+Fixa%3ACDB+UM%3A2026-08-20+12%3A00%3A00.000Z%3A9000"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "Não está em Renda Fixa",
+     "label": "CDB NOVO",
+     "detail": "Renda Fixa · 18/09/2026",
+     "amount": 55,
+     "key": "/pf/conta-investimento:Não está em Renda Fixa::asset:Renda Fixa:CDB NOVO:2026-09-18 12:00:00.000Z:5500",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=asset%3ARenda+Fixa%3ACDB+NOVO%3A2026-09-18+12%3A00%3A00.000Z%3A5500"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "Não está em Fundos Imobiliários",
+     "label": "ABCD11",
+     "detail": "Rendimentos · 20/09/2026",
+     "amount": 3,
+     "key": "/pf/conta-investimento:Não está em Fundos Imobiliários::asset:Rendimentos:ABCD11:2026-09-20 12:00:00.000Z:300",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=asset%3ARendimentos%3AABCD11%3A2026-09-20+12%3A00%3A00.000Z%3A300"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "Não está no extrato",
+     "label": "ABCD11",
+     "detail": "Rendimentos · 05/10/2026",
+     "amount": 4,
+     "key": "/pf/conta-investimento:Não está no extrato::asset:Rendimentos:ABCD11:2026-10-05 12:00:00.000Z:400",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=asset%3ARendimentos%3AABCD11%3A2026-10-05+12%3A00%3A00.000Z%3A400"
+    },
+    {
+     "page": "/pf/renda-fixa",
+     "label": "LCI sem data",
+     "amount": 100,
+     "kind": "Sem data de aplicação",
+     "detail": "",
+     "key": "/pf/renda-fixa:Sem data de aplicação::cdbundated00000",
+     "side": "pf",
+     "to": "/pf/renda-fixa?t=cdbundated00000"
+    },
+    {
+     "page": "/pf/renda-fixa",
+     "label": "LCI vencida",
+     "amount": 100,
+     "kind": "Vencido",
+     "detail": "14/10/2026",
+     "key": "/pf/renda-fixa:Vencido::cdbpast00000000",
+     "side": "pf",
+     "to": "/pf/renda-fixa?t=cdbpast00000000"
+    },
+    {
+     "page": "/pf/renda-fixa",
+     "kind": "Estimativa pendente",
+     "label": "Informe IPCA estimado",
+     "detail": "1 título",
+     "key": "/pf/renda-fixa:Estimativa pendente::cdbundated00000",
+     "side": "pf",
+     "to": "/pf/renda-fixa?t=cdbundated00000"
+    },
+    {
+     "page": "/pf/tesouro",
+     "label": "Tesouro IPCA",
+     "kind": "Sem data de aplicação",
+     "detail": "",
+     "key": "/pf/tesouro:Sem data de aplicação::tesundated00000",
+     "side": "pf",
+     "to": "/pf/tesouro?t=tesundated00000"
+    },
+    {
+     "page": "/pf/tesouro",
+     "label": "Tesouro Selic",
+     "amount": 100,
+     "kind": "Vencido",
+     "detail": "14/10/2026",
+     "key": "/pf/tesouro:Vencido::tespast00000000",
+     "side": "pf",
+     "to": "/pf/tesouro?t=tespast00000000"
+    },
+    {
+     "page": "/pf/tesouro",
+     "kind": "Estimativa pendente",
+     "label": "Informe IPCA e Selic estimados",
+     "detail": "2 títulos",
+     "key": "/pf/tesouro:Estimativa pendente::tesundated00000",
+     "side": "pf",
+     "to": "/pf/tesouro?t=tesundated00000"
+    }
+   ],
+   "count": {
+    "name": "CPF",
+    "route": "/pf/pendencias",
+    "pages": [
+     {
+      "page": "Geral",
+      "count": 3
+     },
+     {
+      "page": "Conta",
+      "count": 8
+     },
+     {
+      "page": "Cartão",
+      "count": 1
+     },
+     {
+      "page": "Conta investimento",
+      "count": 6
+     },
+     {
+      "page": "Renda Fixa",
+      "count": 3
+     },
+     {
+      "page": "Tesouro Direto",
+      "count": 3
+     }
+    ]
+   }
+  },
+  {
+   "zone": "America/Sao_Paulo",
+   "today": "2026-10-15",
+   "side": "pj",
+   "items": [
+    {
+     "page": "/pj/despesas",
+     "kind": "Atrasada",
+     "label": "Curso",
+     "detail": "06/07/2026",
+     "amount": 90,
+     "usd": true,
+     "key": "/pj/despesas:Atrasada:2026-07:overdue00000000",
+     "side": "pj",
+     "to": "/pj/despesas?p=2026-07&t=overdue00000000"
+    },
+    {
+     "page": "/pj/despesas",
+     "kind": "Atrasada",
+     "label": "Aluguel",
+     "detail": "30/09/2026",
+     "amount": 150,
+     "usd": false,
+     "key": "/pj/despesas:Atrasada:2026-09:service00000000",
+     "side": "pj",
+     "to": "/pj/despesas?p=2026-09&t=service00000000"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Falta importar",
+     "label": "Janeiro sem extrato",
+     "detail": "",
+     "key": "/pj/conta:Falta importar:2026-01:statement:2026-01",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-01&t=statement%3A2026-01"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Falta importar",
+     "label": "Fevereiro sem extrato",
+     "detail": "",
+     "key": "/pj/conta:Falta importar:2026-02:statement:2026-02",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-02&t=statement%3A2026-02"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Falta importar",
+     "label": "Março sem extrato",
+     "detail": "",
+     "key": "/pj/conta:Falta importar:2026-03:statement:2026-03",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-03&t=statement%3A2026-03"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Falta importar",
+     "label": "Abril sem extrato",
+     "detail": "",
+     "key": "/pj/conta:Falta importar:2026-04:statement:2026-04",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-04&t=statement%3A2026-04"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Falta importar",
+     "label": "Maio sem extrato",
+     "detail": "",
+     "key": "/pj/conta:Falta importar:2026-05:statement:2026-05",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-05&t=statement%3A2026-05"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Falta importar",
+     "label": "Junho sem extrato",
+     "detail": "",
+     "key": "/pj/conta:Falta importar:2026-06:statement:2026-06",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-06&t=statement%3A2026-06"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Falta importar",
+     "label": "Julho sem extrato",
+     "detail": "",
+     "key": "/pj/conta:Falta importar:2026-07:statement:2026-07",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-07&t=statement%3A2026-07"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Atualizar distribuição",
+     "label": "Novembro/2025",
+     "detail": "1 lançamento",
+     "amount": 40,
+     "key": "/pj/conta:Atualizar distribuição:2025-11:personal:2025-11",
+     "side": "pj",
+     "to": "/pj/conta?p=2025-11&t=personal%3A2025-11"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Adicionar distribuição",
+     "label": "Dezembro/2025",
+     "detail": "1 lançamento",
+     "amount": 50,
+     "key": "/pj/conta:Adicionar distribuição:2025-12:personal:2025-12",
+     "side": "pj",
+     "to": "/pj/conta?p=2025-12&t=personal%3A2025-12"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Sem registro",
+     "label": "Fulano (ME)",
+     "detail": "03/08/2026",
+     "amount": -30,
+     "key": "/pj/conta:Sem registro:2026-08:unregistered000",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-08&t=unregistered000"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Diferença",
+     "label": "Energia Lua S/A",
+     "detail": "02/09/2026",
+     "amount": -6,
+     "key": "/pj/conta:Diferença:2026-09:energy000000000",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-09&t=energy000000000"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Diferença",
+     "label": "Ministério da Fazenda",
+     "detail": "28/09/2026",
+     "amount": -0.01,
+     "key": "/pj/conta:Diferença:2026-09:tax000000000000",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-09&t=tax000000000000"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Fora do extrato",
+     "label": "Nota Exemplo",
+     "detail": "Notas Fiscais · 14/08/2026",
+     "amount": 101,
+     "key": "/pj/conta:Fora do extrato:2026-08:imports:invoiceaug00000",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-08&t=imports%3Ainvoiceaug00000"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Fora do extrato",
+     "label": "Hotel & Cia",
+     "detail": "Despesas · 30/09/2026",
+     "amount": -77,
+     "key": "/pj/conta:Fora do extrato:2026-09:expenses:notthere0000000",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-09&t=expenses%3Anotthere0000000"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Fora do extrato",
+     "label": "Distribuição de lucros",
+     "detail": "Distribuição de Lucros · 10/06/2026",
+     "amount": -60000,
+     "key": "/pj/conta:Fora do extrato:2026-06:profit_distributions:profitjun000000",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-06&t=profit_distributions%3Aprofitjun000000"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Fora do extrato",
+     "label": "Distribuição de lucros",
+     "detail": "Distribuição de Lucros · 02/09/2026",
+     "amount": -500,
+     "key": "/pj/conta:Fora do extrato:2026-09:profit_distributions:profitsep000000",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-09&t=profit_distributions%3Aprofitsep000000"
+    },
+    {
+     "page": "/pj/lucros",
+     "kind": "IRRF fora da regra",
+     "label": "Distribuição de lucros",
+     "detail": "10/06/2026",
+     "amount": -1000,
+     "key": "/pj/lucros:IRRF fora da regra:2026-06:profitjun000000",
+     "side": "pj",
+     "to": "/pj/lucros?p=2026-06&t=profitjun000000"
+    }
+   ],
+   "count": {
+    "name": "CNPJ",
+    "route": "/pj/pendencias",
+    "pages": [
+     {
+      "page": "Despesas",
+      "count": 2
+     },
+     {
+      "page": "Conta",
+      "count": 16
+     },
+     {
+      "page": "Distribuição de Lucros",
+      "count": 1
+     }
+    ]
+   }
+  },
+  {
+   "zone": "America/Sao_Paulo",
+   "today": "2026-10-15",
+   "side": "pf",
+   "items": [
+    {
+     "page": "/pf/geral",
+     "kind": "Falta importar",
+     "label": "Fatura de Agosto não importada",
+     "detail": "",
+     "key": "/pf/geral:Falta importar:2026-08:invoice:2026-08",
+     "side": "pf",
+     "to": "/pf/geral?p=2026-08&t=invoice%3A2026-08"
+    },
+    {
+     "page": "/pf/geral",
+     "kind": "Falta importar",
+     "label": "Fatura de Setembro não importada",
+     "detail": "",
+     "key": "/pf/geral:Falta importar:2026-09:invoice:2026-09",
+     "side": "pf",
+     "to": "/pf/geral?p=2026-09&t=invoice%3A2026-09"
+    },
+    {
+     "page": "/pf/conta",
+     "kind": "Faltam lançamentos",
+     "label": "Entre 14/09/2026 e 20/09/2026",
+     "detail": "",
+     "amount": 50,
+     "key": "/pf/conta:Faltam lançamentos::gap:2026-09-20 09:00:00.000Z",
+     "side": "pf",
+     "to": "/pf/conta?t=gap%3A2026-09-20+09%3A00%3A00.000Z"
+    },
+    {
+     "page": "/pf/conta",
+     "kind": "Não identificado",
+     "label": "JOSE  D'AVILA (ME)",
+     "detail": "2 lançamentos",
+     "amount": -25.1,
+     "key": "/pf/conta:Não identificado:2026-09:unknown20000000",
+     "side": "pf",
+     "to": "/pf/conta?p=2026-09&t=unknown20000000"
+    },
+    {
+     "page": "/pf/conta",
+     "kind": "Sem registro no CNPJ",
+     "label": "Distribuição de lucros",
+     "detail": "09/09/2026",
+     "amount": 70,
+     "key": "/pf/conta:Sem registro no CNPJ:2026-09:profit:2026-09-09 09:00:00.000Z:7000",
+     "side": "pf",
+     "to": "/pf/conta?p=2026-09&t=profit%3A2026-09-09+09%3A00%3A00.000Z%3A7000"
+    },
+    {
+     "page": "/pf/conta",
+     "kind": "Diferença",
+     "label": "Fatura Jul/26",
+     "detail": "Paga em 10/07/2026",
+     "amount": -10,
+     "key": "/pf/conta:Diferença:2026-07:bill:2026-07",
+     "side": "pf",
+     "to": "/pf/conta?p=2026-07&t=bill%3A2026-07"
+    },
+    {
+     "page": "/pf/conta",
+     "kind": "Sem pagamento no extrato",
+     "label": "Fatura Out/26",
+     "detail": "",
+     "amount": 320,
+     "key": "/pf/conta:Sem pagamento no extrato:2026-10:bill:2026-10",
+     "side": "pf",
+     "to": "/pf/conta?p=2026-10&t=bill%3A2026-10"
+    },
+    {
+     "page": "/pf/conta",
+     "kind": "Fatura não importada",
+     "label": "Cartão",
+     "detail": "Paga em 20/08/2026",
+     "amount": 70,
+     "key": "/pf/conta:Fatura não importada:2026-08:cardlost0000000",
+     "side": "pf",
+     "to": "/pf/conta?p=2026-08&t=cardlost0000000"
+    },
+    {
+     "page": "/pf/conta",
+     "kind": "Não chegou na corretora",
+     "label": "Enviado",
+     "detail": "14/09/2026",
+     "amount": 25,
+     "key": "/pf/conta:Não chegou na corretora:2026-09:transfer:2026-09-14 09:00:00.000Z:-2500",
+     "side": "pf",
+     "to": "/pf/conta?p=2026-09&t=transfer%3A2026-09-14+09%3A00%3A00.000Z%3A-2500"
+    },
+    {
+     "page": "/pf/conta",
+     "kind": "Não está na conta",
+     "label": "Enviado",
+     "detail": "17/09/2026",
+     "amount": 33,
+     "key": "/pf/conta:Não está na conta:2026-09:transfer:2026-09-17 12:00:00.000Z:-3300",
+     "side": "pf",
+     "to": "/pf/conta?p=2026-09&t=transfer%3A2026-09-17+12%3A00%3A00.000Z%3A-3300"
+    },
+    {
+     "page": "/pf/cartao",
+     "kind": "Não identificado",
+     "label": "QWE*ZXC  1",
+     "detail": "2 lançamentos",
+     "amount": 320,
+     "key": "/pf/cartao:Não identificado:2026-10:shop20000000000",
+     "side": "pf",
+     "to": "/pf/cartao?p=2026-10&t=shop20000000000"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "Faltam lançamentos",
+     "label": "Entre 19/09/2026 e 20/09/2026",
+     "detail": "",
+     "amount": 5,
+     "key": "/pf/conta-investimento:Faltam lançamentos::gap:2026-09-20 12:00:00.000Z",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=gap%3A2026-09-20+12%3A00%3A00.000Z"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "Não está em Tesouro Direto",
+     "label": "TESOURO NOVO",
+     "detail": "Tesouro Direto · 19/09/2026",
+     "amount": 65,
+     "key": "/pf/conta-investimento:Não está em Tesouro Direto::asset:Tesouro Direto:TESOURO NOVO:2026-09-19 12:00:00.000Z:6500",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=asset%3ATesouro+Direto%3ATESOURO+NOVO%3A2026-09-19+12%3A00%3A00.000Z%3A6500"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "Diferença",
+     "label": "CDB UM",
+     "detail": "Renda Fixa · 20/08/2026",
+     "amount": -10,
+     "key": "/pf/conta-investimento:Diferença::asset:Renda Fixa:CDB UM:2026-08-20 12:00:00.000Z:9000",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=asset%3ARenda+Fixa%3ACDB+UM%3A2026-08-20+12%3A00%3A00.000Z%3A9000"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "Não está em Renda Fixa",
+     "label": "CDB NOVO",
+     "detail": "Renda Fixa · 18/09/2026",
+     "amount": 55,
+     "key": "/pf/conta-investimento:Não está em Renda Fixa::asset:Renda Fixa:CDB NOVO:2026-09-18 12:00:00.000Z:5500",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=asset%3ARenda+Fixa%3ACDB+NOVO%3A2026-09-18+12%3A00%3A00.000Z%3A5500"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "Não está em Fundos Imobiliários",
+     "label": "ABCD11",
+     "detail": "Rendimentos · 20/09/2026",
+     "amount": 3,
+     "key": "/pf/conta-investimento:Não está em Fundos Imobiliários::asset:Rendimentos:ABCD11:2026-09-20 12:00:00.000Z:300",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=asset%3ARendimentos%3AABCD11%3A2026-09-20+12%3A00%3A00.000Z%3A300"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "Não está no extrato",
+     "label": "ABCD11",
+     "detail": "Rendimentos · 05/10/2026",
+     "amount": 4,
+     "key": "/pf/conta-investimento:Não está no extrato::asset:Rendimentos:ABCD11:2026-10-05 12:00:00.000Z:400",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=asset%3ARendimentos%3AABCD11%3A2026-10-05+12%3A00%3A00.000Z%3A400"
+    },
+    {
+     "page": "/pf/renda-fixa",
+     "label": "LCI sem data",
+     "amount": 100,
+     "kind": "Sem data de aplicação",
+     "detail": "",
+     "key": "/pf/renda-fixa:Sem data de aplicação::cdbundated00000",
+     "side": "pf",
+     "to": "/pf/renda-fixa?t=cdbundated00000"
+    },
+    {
+     "page": "/pf/renda-fixa",
+     "label": "LCI vencida",
+     "amount": 100,
+     "kind": "Vencido",
+     "detail": "14/10/2026",
+     "key": "/pf/renda-fixa:Vencido::cdbpast00000000",
+     "side": "pf",
+     "to": "/pf/renda-fixa?t=cdbpast00000000"
+    },
+    {
+     "page": "/pf/renda-fixa",
+     "kind": "Estimativa pendente",
+     "label": "Informe IPCA estimado",
+     "detail": "1 título",
+     "key": "/pf/renda-fixa:Estimativa pendente::cdbundated00000",
+     "side": "pf",
+     "to": "/pf/renda-fixa?t=cdbundated00000"
+    },
+    {
+     "page": "/pf/tesouro",
+     "label": "Tesouro IPCA",
+     "kind": "Sem data de aplicação",
+     "detail": "",
+     "key": "/pf/tesouro:Sem data de aplicação::tesundated00000",
+     "side": "pf",
+     "to": "/pf/tesouro?t=tesundated00000"
+    },
+    {
+     "page": "/pf/tesouro",
+     "label": "Tesouro Selic",
+     "amount": 100,
+     "kind": "Vencido",
+     "detail": "14/10/2026",
+     "key": "/pf/tesouro:Vencido::tespast00000000",
+     "side": "pf",
+     "to": "/pf/tesouro?t=tespast00000000"
+    },
+    {
+     "page": "/pf/tesouro",
+     "kind": "Estimativa pendente",
+     "label": "Informe IPCA e Selic estimados",
+     "detail": "2 títulos",
+     "key": "/pf/tesouro:Estimativa pendente::tesundated00000",
+     "side": "pf",
+     "to": "/pf/tesouro?t=tesundated00000"
+    }
+   ],
+   "count": {
+    "name": "CPF",
+    "route": "/pf/pendencias",
+    "pages": [
+     {
+      "page": "Geral",
+      "count": 2
+     },
+     {
+      "page": "Conta",
+      "count": 8
+     },
+     {
+      "page": "Cartão",
+      "count": 1
+     },
+     {
+      "page": "Conta investimento",
+      "count": 6
+     },
+     {
+      "page": "Renda Fixa",
+      "count": 3
+     },
+     {
+      "page": "Tesouro Direto",
+      "count": 3
+     }
+    ]
+   }
+  },
+  {
+   "zone": "America/Sao_Paulo",
+   "today": "2026-11-01",
+   "side": "pj",
+   "items": [
+    {
+     "page": "/pj/despesas",
+     "kind": "Atrasada",
+     "label": "Curso",
+     "detail": "06/07/2026",
+     "amount": 90,
+     "usd": true,
+     "key": "/pj/despesas:Atrasada:2026-07:overdue00000000",
+     "side": "pj",
+     "to": "/pj/despesas?p=2026-07&t=overdue00000000"
+    },
+    {
+     "page": "/pj/despesas",
+     "kind": "Atrasada",
+     "label": "Aluguel",
+     "detail": "30/09/2026",
+     "amount": 150,
+     "usd": false,
+     "key": "/pj/despesas:Atrasada:2026-09:service00000000",
+     "side": "pj",
+     "to": "/pj/despesas?p=2026-09&t=service00000000"
+    },
+    {
+     "page": "/pj/despesas",
+     "kind": "Atrasada",
+     "label": "Aluguel",
+     "detail": "30/10/2026",
+     "amount": 150,
+     "usd": false,
+     "key": "/pj/despesas:Atrasada:2026-10:service00000000",
+     "side": "pj",
+     "to": "/pj/despesas?p=2026-10&t=service00000000"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Falta importar",
+     "label": "Janeiro sem extrato",
+     "detail": "",
+     "key": "/pj/conta:Falta importar:2026-01:statement:2026-01",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-01&t=statement%3A2026-01"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Falta importar",
+     "label": "Fevereiro sem extrato",
+     "detail": "",
+     "key": "/pj/conta:Falta importar:2026-02:statement:2026-02",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-02&t=statement%3A2026-02"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Falta importar",
+     "label": "Março sem extrato",
+     "detail": "",
+     "key": "/pj/conta:Falta importar:2026-03:statement:2026-03",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-03&t=statement%3A2026-03"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Falta importar",
+     "label": "Abril sem extrato",
+     "detail": "",
+     "key": "/pj/conta:Falta importar:2026-04:statement:2026-04",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-04&t=statement%3A2026-04"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Falta importar",
+     "label": "Maio sem extrato",
+     "detail": "",
+     "key": "/pj/conta:Falta importar:2026-05:statement:2026-05",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-05&t=statement%3A2026-05"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Falta importar",
+     "label": "Junho sem extrato",
+     "detail": "",
+     "key": "/pj/conta:Falta importar:2026-06:statement:2026-06",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-06&t=statement%3A2026-06"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Falta importar",
+     "label": "Julho sem extrato",
+     "detail": "",
+     "key": "/pj/conta:Falta importar:2026-07:statement:2026-07",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-07&t=statement%3A2026-07"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Falta importar",
+     "label": "Outubro só até 02/10",
+     "detail": "",
+     "key": "/pj/conta:Falta importar:2026-10:statement:2026-10",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-10&t=statement%3A2026-10"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Atualizar distribuição",
+     "label": "Novembro/2025",
+     "detail": "1 lançamento",
+     "amount": 40,
+     "key": "/pj/conta:Atualizar distribuição:2025-11:personal:2025-11",
+     "side": "pj",
+     "to": "/pj/conta?p=2025-11&t=personal%3A2025-11"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Adicionar distribuição",
+     "label": "Dezembro/2025",
+     "detail": "1 lançamento",
+     "amount": 50,
+     "key": "/pj/conta:Adicionar distribuição:2025-12:personal:2025-12",
+     "side": "pj",
+     "to": "/pj/conta?p=2025-12&t=personal%3A2025-12"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Sem registro",
+     "label": "Fulano (ME)",
+     "detail": "03/08/2026",
+     "amount": -30,
+     "key": "/pj/conta:Sem registro:2026-08:unregistered000",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-08&t=unregistered000"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Diferença",
+     "label": "Energia Lua S/A",
+     "detail": "02/09/2026",
+     "amount": -6,
+     "key": "/pj/conta:Diferença:2026-09:energy000000000",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-09&t=energy000000000"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Diferença",
+     "label": "Ministério da Fazenda",
+     "detail": "28/09/2026",
+     "amount": -0.01,
+     "key": "/pj/conta:Diferença:2026-09:tax000000000000",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-09&t=tax000000000000"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Fora do extrato",
+     "label": "Nota Exemplo",
+     "detail": "Notas Fiscais · 14/08/2026",
+     "amount": 101,
+     "key": "/pj/conta:Fora do extrato:2026-08:imports:invoiceaug00000",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-08&t=imports%3Ainvoiceaug00000"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Fora do extrato",
+     "label": "Hotel & Cia",
+     "detail": "Despesas · 30/09/2026",
+     "amount": -77,
+     "key": "/pj/conta:Fora do extrato:2026-09:expenses:notthere0000000",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-09&t=expenses%3Anotthere0000000"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Fora do extrato",
+     "label": "Distribuição de lucros",
+     "detail": "Distribuição de Lucros · 10/06/2026",
+     "amount": -60000,
+     "key": "/pj/conta:Fora do extrato:2026-06:profit_distributions:profitjun000000",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-06&t=profit_distributions%3Aprofitjun000000"
+    },
+    {
+     "page": "/pj/conta",
+     "kind": "Fora do extrato",
+     "label": "Distribuição de lucros",
+     "detail": "Distribuição de Lucros · 02/09/2026",
+     "amount": -500,
+     "key": "/pj/conta:Fora do extrato:2026-09:profit_distributions:profitsep000000",
+     "side": "pj",
+     "to": "/pj/conta?p=2026-09&t=profit_distributions%3Aprofitsep000000"
+    },
+    {
+     "page": "/pj/lucros",
+     "kind": "IRRF fora da regra",
+     "label": "Distribuição de lucros",
+     "detail": "10/06/2026",
+     "amount": -1000,
+     "key": "/pj/lucros:IRRF fora da regra:2026-06:profitjun000000",
+     "side": "pj",
+     "to": "/pj/lucros?p=2026-06&t=profitjun000000"
+    }
+   ],
+   "count": {
+    "name": "CNPJ",
+    "route": "/pj/pendencias",
+    "pages": [
+     {
+      "page": "Despesas",
+      "count": 3
+     },
+     {
+      "page": "Conta",
+      "count": 17
+     },
+     {
+      "page": "Distribuição de Lucros",
+      "count": 1
+     }
+    ]
+   }
+  },
+  {
+   "zone": "America/Sao_Paulo",
+   "today": "2026-11-01",
+   "side": "pf",
+   "items": [
+    {
+     "page": "/pf/geral",
+     "kind": "Falta importar",
+     "label": "Outubro só até 14/10, baixe até 12/01",
+     "detail": "",
+     "key": "/pf/geral:Falta importar:2026-10:statement:2026-10",
+     "side": "pf",
+     "to": "/pf/geral?p=2026-10&t=statement%3A2026-10"
+    },
+    {
+     "page": "/pf/geral",
+     "kind": "Falta importar",
+     "label": "Fatura de Agosto não importada",
+     "detail": "",
+     "key": "/pf/geral:Falta importar:2026-08:invoice:2026-08",
+     "side": "pf",
+     "to": "/pf/geral?p=2026-08&t=invoice%3A2026-08"
+    },
+    {
+     "page": "/pf/geral",
+     "kind": "Falta importar",
+     "label": "Fatura de Setembro não importada",
+     "detail": "",
+     "key": "/pf/geral:Falta importar:2026-09:invoice:2026-09",
+     "side": "pf",
+     "to": "/pf/geral?p=2026-09&t=invoice%3A2026-09"
+    },
+    {
+     "page": "/pf/conta",
+     "kind": "Faltam lançamentos",
+     "label": "Entre 14/09/2026 e 20/09/2026",
+     "detail": "",
+     "amount": 50,
+     "key": "/pf/conta:Faltam lançamentos::gap:2026-09-20 09:00:00.000Z",
+     "side": "pf",
+     "to": "/pf/conta?t=gap%3A2026-09-20+09%3A00%3A00.000Z"
+    },
+    {
+     "page": "/pf/conta",
+     "kind": "Não identificado",
+     "label": "JOSE  D'AVILA (ME)",
+     "detail": "2 lançamentos",
+     "amount": -25.1,
+     "key": "/pf/conta:Não identificado:2026-09:unknown20000000",
+     "side": "pf",
+     "to": "/pf/conta?p=2026-09&t=unknown20000000"
+    },
+    {
+     "page": "/pf/conta",
+     "kind": "Sem registro no CNPJ",
+     "label": "Distribuição de lucros",
+     "detail": "09/09/2026",
+     "amount": 70,
+     "key": "/pf/conta:Sem registro no CNPJ:2026-09:profit:2026-09-09 09:00:00.000Z:7000",
+     "side": "pf",
+     "to": "/pf/conta?p=2026-09&t=profit%3A2026-09-09+09%3A00%3A00.000Z%3A7000"
+    },
+    {
+     "page": "/pf/conta",
+     "kind": "Diferença",
+     "label": "Fatura Jul/26",
+     "detail": "Paga em 10/07/2026",
+     "amount": -10,
+     "key": "/pf/conta:Diferença:2026-07:bill:2026-07",
+     "side": "pf",
+     "to": "/pf/conta?p=2026-07&t=bill%3A2026-07"
+    },
+    {
+     "page": "/pf/conta",
+     "kind": "Sem pagamento no extrato",
+     "label": "Fatura Out/26",
+     "detail": "",
+     "amount": 320,
+     "key": "/pf/conta:Sem pagamento no extrato:2026-10:bill:2026-10",
+     "side": "pf",
+     "to": "/pf/conta?p=2026-10&t=bill%3A2026-10"
+    },
+    {
+     "page": "/pf/conta",
+     "kind": "Fatura não importada",
+     "label": "Cartão",
+     "detail": "Paga em 20/08/2026",
+     "amount": 70,
+     "key": "/pf/conta:Fatura não importada:2026-08:cardlost0000000",
+     "side": "pf",
+     "to": "/pf/conta?p=2026-08&t=cardlost0000000"
+    },
+    {
+     "page": "/pf/conta",
+     "kind": "Não chegou na corretora",
+     "label": "Enviado",
+     "detail": "14/09/2026",
+     "amount": 25,
+     "key": "/pf/conta:Não chegou na corretora:2026-09:transfer:2026-09-14 09:00:00.000Z:-2500",
+     "side": "pf",
+     "to": "/pf/conta?p=2026-09&t=transfer%3A2026-09-14+09%3A00%3A00.000Z%3A-2500"
+    },
+    {
+     "page": "/pf/conta",
+     "kind": "Não está na conta",
+     "label": "Enviado",
+     "detail": "17/09/2026",
+     "amount": 33,
+     "key": "/pf/conta:Não está na conta:2026-09:transfer:2026-09-17 12:00:00.000Z:-3300",
+     "side": "pf",
+     "to": "/pf/conta?p=2026-09&t=transfer%3A2026-09-17+12%3A00%3A00.000Z%3A-3300"
+    },
+    {
+     "page": "/pf/cartao",
+     "kind": "Não identificado",
+     "label": "QWE*ZXC  1",
+     "detail": "2 lançamentos",
+     "amount": 320,
+     "key": "/pf/cartao:Não identificado:2026-10:shop20000000000",
+     "side": "pf",
+     "to": "/pf/cartao?p=2026-10&t=shop20000000000"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "Faltam lançamentos",
+     "label": "Entre 19/09/2026 e 20/09/2026",
+     "detail": "",
+     "amount": 5,
+     "key": "/pf/conta-investimento:Faltam lançamentos::gap:2026-09-20 12:00:00.000Z",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=gap%3A2026-09-20+12%3A00%3A00.000Z"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "Não está em Tesouro Direto",
+     "label": "TESOURO NOVO",
+     "detail": "Tesouro Direto · 19/09/2026",
+     "amount": 65,
+     "key": "/pf/conta-investimento:Não está em Tesouro Direto::asset:Tesouro Direto:TESOURO NOVO:2026-09-19 12:00:00.000Z:6500",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=asset%3ATesouro+Direto%3ATESOURO+NOVO%3A2026-09-19+12%3A00%3A00.000Z%3A6500"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "Diferença",
+     "label": "CDB UM",
+     "detail": "Renda Fixa · 20/08/2026",
+     "amount": -10,
+     "key": "/pf/conta-investimento:Diferença::asset:Renda Fixa:CDB UM:2026-08-20 12:00:00.000Z:9000",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=asset%3ARenda+Fixa%3ACDB+UM%3A2026-08-20+12%3A00%3A00.000Z%3A9000"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "Não está em Renda Fixa",
+     "label": "CDB NOVO",
+     "detail": "Renda Fixa · 18/09/2026",
+     "amount": 55,
+     "key": "/pf/conta-investimento:Não está em Renda Fixa::asset:Renda Fixa:CDB NOVO:2026-09-18 12:00:00.000Z:5500",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=asset%3ARenda+Fixa%3ACDB+NOVO%3A2026-09-18+12%3A00%3A00.000Z%3A5500"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "Não está em Fundos Imobiliários",
+     "label": "ABCD11",
+     "detail": "Rendimentos · 20/09/2026",
+     "amount": 3,
+     "key": "/pf/conta-investimento:Não está em Fundos Imobiliários::asset:Rendimentos:ABCD11:2026-09-20 12:00:00.000Z:300",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=asset%3ARendimentos%3AABCD11%3A2026-09-20+12%3A00%3A00.000Z%3A300"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "Não está no extrato",
+     "label": "ABCD11",
+     "detail": "Rendimentos · 05/10/2026",
+     "amount": 4,
+     "key": "/pf/conta-investimento:Não está no extrato::asset:Rendimentos:ABCD11:2026-10-05 12:00:00.000Z:400",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=asset%3ARendimentos%3AABCD11%3A2026-10-05+12%3A00%3A00.000Z%3A400"
+    },
+    {
+     "page": "/pf/renda-fixa",
+     "label": "LCI sem data",
+     "amount": 100,
+     "kind": "Sem data de aplicação",
+     "detail": "",
+     "key": "/pf/renda-fixa:Sem data de aplicação::cdbundated00000",
+     "side": "pf",
+     "to": "/pf/renda-fixa?t=cdbundated00000"
+    },
+    {
+     "page": "/pf/renda-fixa",
+     "label": "LCI vencida",
+     "amount": 100,
+     "kind": "Vencido",
+     "detail": "14/10/2026",
+     "key": "/pf/renda-fixa:Vencido::cdbpast00000000",
+     "side": "pf",
+     "to": "/pf/renda-fixa?t=cdbpast00000000"
+    },
+    {
+     "page": "/pf/renda-fixa",
+     "kind": "Estimativa pendente",
+     "label": "Informe IPCA estimado",
+     "detail": "1 título",
+     "key": "/pf/renda-fixa:Estimativa pendente::cdbundated00000",
+     "side": "pf",
+     "to": "/pf/renda-fixa?t=cdbundated00000"
+    },
+    {
+     "page": "/pf/tesouro",
+     "label": "Tesouro IPCA",
+     "kind": "Sem data de aplicação",
+     "detail": "",
+     "key": "/pf/tesouro:Sem data de aplicação::tesundated00000",
+     "side": "pf",
+     "to": "/pf/tesouro?t=tesundated00000"
+    },
+    {
+     "page": "/pf/tesouro",
+     "label": "Tesouro Selic",
+     "amount": 100,
+     "kind": "Vencido",
+     "detail": "14/10/2026",
+     "key": "/pf/tesouro:Vencido::tespast00000000",
+     "side": "pf",
+     "to": "/pf/tesouro?t=tespast00000000"
+    },
+    {
+     "page": "/pf/tesouro",
+     "kind": "Estimativa pendente",
+     "label": "Informe IPCA e Selic estimados",
+     "detail": "2 títulos",
+     "key": "/pf/tesouro:Estimativa pendente::tesundated00000",
+     "side": "pf",
+     "to": "/pf/tesouro?t=tesundated00000"
+    }
+   ],
+   "count": {
+    "name": "CPF",
+    "route": "/pf/pendencias",
+    "pages": [
+     {
+      "page": "Geral",
+      "count": 3
+     },
+     {
+      "page": "Conta",
+      "count": 8
+     },
+     {
+      "page": "Cartão",
+      "count": 1
+     },
+     {
+      "page": "Conta investimento",
+      "count": 6
+     },
+     {
+      "page": "Renda Fixa",
+      "count": 3
+     },
+     {
+      "page": "Tesouro Direto",
+      "count": 3
+     }
+    ]
+   }
+  }
+ ]
+}

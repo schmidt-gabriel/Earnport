@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { moduleOf } from "../src/lib/mode";
 import { keepPicked, pickedOn, visitPage } from "../src/lib/picked";
-import { ROUTES, backTarget, cleanPath, lastPageOf, redirectOf } from "../src/lib/routes";
+import { PAGE_NAME, ROUTES, appOrigin, backTarget, cleanPath, lastPageOf, redirectOf } from "../src/lib/routes";
 
 const pages = (["pj", "pf"] as const).flatMap((side) => Object.values(ROUTES[side]).map((path) => [side, path] as const));
 
@@ -86,6 +86,15 @@ test("a picked period waits for its page until another one is seen", () => {
   assert.equal(pickedOn("/pf/cartao"), "");
 });
 
+test("the address of the app is its origin, whatever page was pasted", () => {
+  assert.equal(appOrigin(" https://Earnport.example.com/pj/geral?p=2026 "), "https://earnport.example.com");
+  assert.equal(appOrigin("http://192.168.0.10:5173/"), "http://192.168.0.10:5173");
+  assert.equal(appOrigin("  "), "");
+  for (const wrong of ["earnport.example.com", "ftp://example.com", "javascript:alert(1)", "https://"]) {
+    assert.equal(appOrigin(wrong), null, wrong);
+  }
+});
+
 // The components are not loaded here (no JSX), so these two read their source.
 const source = (file: string) => readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
 const names = (file: string, pattern: RegExp) => [...source(file).matchAll(pattern)].map((m) => m[1]).sort();
@@ -97,5 +106,7 @@ test("every address has a page, and only one", () => {
 
 test("the menu lists every page once, and nothing else", () => {
   // Pendências has a row of its own.
-  assert.deepEqual(names("components/Layout.tsx", /\{ to: (.+?),/g).filter((to) => !to.startsWith("ROUTES[mode]") && !to.startsWith("`/config/")), every.filter((name) => !name.endsWith(".pending")));
+  assert.deepEqual(names("components/Layout.tsx", /\bitem\((p[jf]\.\w+),/g), every.filter((name) => !name.endsWith(".pending")));
+  for (const [, path] of pages) assert.ok(PAGE_NAME[path], path);
+  assert.equal(Object.keys(PAGE_NAME).length, pages.length);
 });

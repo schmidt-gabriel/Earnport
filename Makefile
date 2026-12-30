@@ -1,4 +1,4 @@
-.PHONY: up down logs rebuild backend frontend test admin
+.PHONY: up down logs rebuild backend frontend test bundle admin
 
 ## Docker (local stack)
 up:            ## start backend + frontend
@@ -23,6 +23,9 @@ frontend:      ## run Vite locally on :5173
 test:          ## backend and frontend tests
 	cd backend && go test ./...
 	cd frontend && npm test
+
+bundle:        ## write the pending rules the backend runs (backend/internal/pending)
+	cd frontend && npm install && npm run bundle:pending
 
 admin:         ## create the owner user (usage: make admin EMAIL=.. PASS=..)
 	cd backend && go run . superuser create $(EMAIL) $(PASS)

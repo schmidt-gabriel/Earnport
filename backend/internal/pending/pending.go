@@ -1,0 +1,106 @@
+// Package pending counts what the Pendências page of the app lists. It has no rule of
+// its own: it runs the TypeScript of the frontend, bundled in bundle.js by
+// `npm run bundle:pending` (entry: frontend/src/lib/pendingBundle.ts).
+package pending
+
+import (
+	"context"
+	_ "embed"
+	"encoding/json"
+	"fmt"
+
+	"github.com/dop251/goja"
+	"github.com/pocketbase/pocketbase/core"
+)
+
+//go:embed bundle.js
+var bundle string
+
+var program = goja.MustCompile("bundle.js", bundle, true)
+
+// Side is how many items each page of a side has. It carries nothing else about them.
+type Side struct {
+	Name  string `json:"name"`  // as the app names it, "CNPJ"
+	Route string `json:"route"` // of its Pendências
+	Pages []Page `json:"pages"` // in the order of Pendências, none empty
+}
+
+type Page struct {
+	Page  string `json:"page"` // as the menu names it, "Despesas"
+	Count int    `json:"count"`
+}
+
+// Check counts what is pending on a side, "pj" or "pf", on a day ("YYYY-MM-DD", local).
+// It takes seconds and stops when ctx is done.
+func Check(ctx context.Context, app core.App, side, today string) (result Side, err error) {
+	// A panic would take the server down, as this runs in the background.
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("panic: %v", r)
+		}
+	}()
+	rules, stop, err := load(ctx)
+	if err != nil {
+		return result, err
+	}
+	defer stop()
+
+	var lists []struct{ Name, Collection, Sort string }
+	if err := rules.call(&lists, "lists", side); err != nil {
+		return result, err
+	}
+	stored := make(map[string][]*core.Record, len(lists))
+	for _, l := range lists {
+		if err := ctx.Err(); err != nil {
+			return result, err
+		}
+		records, err := app.FindRecordsByFilter(l.Collection, "", l.Sort, 0, 0)
+		if err != nil {
+			return result, fmt.Errorf("%s: %w", l.Collection, err)
+		}
+		stored[l.Name] = records
+	}
+	// As JSON, the way the browser gets them: as Go values the dates would not be text.
+	data, err := json.Marshal(stored)
+	if err != nil {
+		return result, err
+	}
+	err = rules.call(&result, "count", side, string(data), today)
+	return result, err
+}
+
+type rules struct{ vm *goja.Runtime }
+
+// load runs the bundle in a runtime of its own, interrupted when ctx is done.
+func load(ctx context.Context) (rules, func() bool, error) {
+	vm := goja.New()
+	// Endless recursion becomes an error instead of exhausting the memory.
+	vm.SetMaxCallStackSize(2000)
+	stop := context.AfterFunc(ctx, func() { vm.Interrupt(ctx.Err()) })
+	if _, err := vm.RunProgram(program); err != nil {
+		stop()
+		return rules{}, nil, err
+	}
+	return rules{vm}, stop, nil
+}
+
+// call runs one of the functions the bundle exports and decodes what it returns.
+func (r rules) call(result any, name string, args ...any) error {
+	fn, ok := goja.AssertFunction(r.vm.Get("pending").ToObject(r.vm).Get(name))
+	if !ok {
+		return fmt.Errorf("bundle.js has no %s", name)
+	}
+	values := make([]goja.Value, len(args))
+	for i, arg := range args {
+		values[i] = r.vm.ToValue(arg)
+	}
+	out, err := fn(goja.Undefined(), values...)
+	if err != nil {
+		return err
+	}
+	text, err := json.Marshal(out)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(text, result)
+}

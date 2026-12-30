@@ -92,6 +92,12 @@ export const anchor = {
 
 type Line = Omit<PendingItem, "key" | "side" | "to"> & { period?: string; item: string };
 
+// As URLSearchParams writes a value, which the backend does not have (pendingBundle.ts).
+export const formEncode = (text: string) =>
+  encodeURIComponent(text.replace(/[\ud800-\udfff]/gu, "\ufffd")) // half of a character throws
+    .replace(/[!'()~]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
+    .replace(/%20/g, "+");
+
 // Two rows may be alike (the same amount sent twice in a day), so the key counts them.
 function finish(side: Mode, lines: Line[]): PendingItem[] {
   const seen = new Map<string, number>();
@@ -99,7 +105,7 @@ function finish(side: Mode, lines: Line[]): PendingItem[] {
     const base = `${line.page}:${line.kind}:${period ?? ""}:${item}`;
     const nth = (seen.get(base) ?? 0) + 1;
     seen.set(base, nth);
-    const query = new URLSearchParams({ ...(period && { p: period }), t: item });
+    const query = `${period ? `p=${formEncode(period)}&` : ""}t=${formEncode(item)}`;
     return { ...line, key: nth > 1 ? `${base}#${nth}` : base, side, to: `${line.page}?${query}` };
   });
 }
