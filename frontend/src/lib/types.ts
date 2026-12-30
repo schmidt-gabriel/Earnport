@@ -55,7 +55,7 @@ export interface Expense extends BaseRecord {
   category: string;
   amount: number;
   notes?: string;
-  // Created as a future expense ("a pagar"); shows in the Overview
+  // Created as a future expense ("a pagar"); shows in Geral
   // "Próximos pagamentos" card. Regular expenses (scheduled=false) are
   // treated as paid regardless of `paid`.
   scheduled?: boolean;

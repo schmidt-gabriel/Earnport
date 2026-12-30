@@ -7,11 +7,14 @@ import StatementAlerts from "../components/StatementAlerts";
 import CompanyHeader from "../components/CompanyHeader";
 import { ImportButton } from "../components/importing";
 import { StatCards } from "../components/spending";
-import { Figure, ImportModal, WARN } from "../components/statements";
+import { Figure, ImportModal } from "../components/statements";
+import { brlTick } from "../lib/labels";
+import { counted } from "../lib/numberFormat";
+import { WARN, resultTone } from "../lib/tone";
 import { LoadCard } from "../components/loading";
 import { loadOf } from "../lib/load";
 import { useSubmit } from "../lib/useSubmit";
-import { Button, Card, ErrorText, Field, Modal, Select } from "../components/ui";
+import { Button, Card, CardTitle, EmptyCard, ErrorText, Field, Modal, Select } from "../components/ui";
 import { cents } from "../lib/account";
 import { confirmDelete } from "../lib/confirm";
 import { pb, fmtDate, brl, fromDateInput, num } from "../lib/pb";
@@ -61,7 +64,7 @@ import {
 import { anchor } from "../lib/pending";
 import { useArrival } from "../lib/useArrival";
 import { reload, useCollection, usePlatforms } from "../lib/useCollection";
-import { MONTHS, isMonth, monthYear } from "../lib/period";
+import { MONTH_SHORT, isMonth, monthYear, newestFirst } from "../lib/period";
 import { useYear } from "../lib/year";
 
 const IN = "var(--viz-s1)";
@@ -92,7 +95,7 @@ function Movements({
 }) {
   return (
     <ul className="@container mt-3 divide-y divide-neutral-100 dark:divide-neutral-800">
-      {matches.map((m) => {
+      {[...matches].reverse().map((m) => {
         const t = m.transaction;
         return (
           <li key={t.id} data-item={t.id} className="flex items-center @max-lg:flex-wrap">
@@ -194,7 +197,7 @@ function SelectionHeader({
   return (
     <>
       <div className="flex items-center justify-between gap-4">
-        <h2 className="font-semibold">{title}</h2>
+        <CardTitle>{title}</CardTitle>
         {several && (
           <label className="flex items-center gap-2 text-sm">
             <input
@@ -294,7 +297,7 @@ function AbsentCard({
         </Button>
       </SelectionHeader>
       <ul className="mt-3 divide-y divide-neutral-100 dark:divide-neutral-800">
-        {records.map((r) => {
+        {newestFirst(records, (r) => r.date).map((r) => {
           const isExpense = r.kind === "expenses";
           // The whole row is the target of its checkbox.
           const Row = isExpense ? "label" : "div";
@@ -349,7 +352,7 @@ function PersonalMonths({
   return (
     <div className="mt-4 border-t border-neutral-100 pt-2 dark:border-neutral-800">
       <ul className="divide-y divide-neutral-100 dark:divide-neutral-800">
-        {months.map((m) => {
+        {newestFirst(months, (m) => m.month).map((m) => {
           const name = monthYear(m.month);
           const action = m.registered ? "Atualizar" : "Adicionar";
           return (
@@ -357,7 +360,7 @@ function PersonalMonths({
               <span className="min-w-0 flex-1">
                 <span className="block">{name}</span>
                 <span className="block text-xs text-neutral-500 dark:text-neutral-400">
-                  {num(m.count, 0)} {m.count === 1 ? "lançamento" : "lançamentos"}
+                  {counted(m.count, "lançamento", "lançamentos")}
                 </span>
                 {m.registered > 0 && <span className={`block text-xs ${WARN}`}>Registrada {brl(m.registered)}</span>}
               </span>
@@ -367,7 +370,7 @@ function PersonalMonths({
                 className="w-24"
                 aria-label={`${action} ${name}`}
                 disabled={saving}
-                onClick={() => (m.amount > 0 || confirmDelete(`a distribuição de ${name}`)) && save([m])}
+                onClick={() => (m.amount > 0 || confirmDelete(`a distribuição de ${name.toLowerCase()}`)) && save([m])}
               >
                 {action}
               </Button>
@@ -405,7 +408,7 @@ function MovementsCard({
   const listed = filterMovements(matches, filter);
   return (
     <Card className="p-4">
-      <h2 className="font-semibold">Movimentação</h2>
+      <CardTitle>Movimentação</CardTitle>
       {matches.length ? (
         <>
           <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -429,7 +432,7 @@ function MovementsCard({
           {listed.length ? (
             <>
               <p className="mt-3 text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
-                {num(listed.length, 0)} {listed.length === 1 ? "lançamento" : "lançamentos"} · Entradas{" "}
+                {counted(listed.length, "lançamento", "lançamentos")} · Entradas{" "}
                 {brl(sumSide(listed, 1))} · Saídas {brl(sumSide(listed, -1))}
               </p>
               <Movements matches={listed} onPick={onPick} />
@@ -629,9 +632,9 @@ export default function CompanyAccount() {
   const income = sumSide(current, 1);
   const spending = sumSide(current, -1);
 
-  const flows = MONTHS.map((name, i) => {
+  const flows = MONTH_SHORT.map((label, i) => {
     const list = matches.filter((m) => m.transaction.date.startsWith(`${year}-${String(i + 1).padStart(2, "0")}`));
-    return { label: name.slice(0, 3), values: [sumSide(list, 1), sumSide(list, -1)] };
+    return { label, values: [sumSide(list, 1), sumSide(list, -1)] };
   });
   // What the company paid for the owner counts along with what was distributed.
   const toRegister = personalMonths(matched, records);
@@ -732,16 +735,16 @@ export default function CompanyAccount() {
 
   return (
     <div className="viz space-y-6">
-      <CompanyHeader title="Conta" subtitle="Extrato importado">
+      <CompanyHeader title="Conta" subtitle={all.length ? "Extrato importado" : undefined}>
         <ImportButton disabled={!ready} onClick={() => setImporting(true)}>Importar extrato</ImportButton>
       </CompanyHeader>
 
       {load.status !== "ready" ? (
         <LoadCard load={load} what="o extrato" />
       ) : !all.length ? (
-        <Card className="p-10 text-center text-sm text-neutral-500 dark:text-neutral-400">
-          Nenhum extrato importado.
-        </Card>
+        <EmptyCard message="Nenhum extrato importado.">
+          <ImportButton onClick={() => setImporting(true)}>Importar extrato</ImportButton>
+        </EmptyCard>
       ) : (
         <>
           <StatementAlerts items={statementAlerts(statementPeriods(all, today), today)} />
@@ -749,7 +752,7 @@ export default function CompanyAccount() {
             items={[
               { label: "Entradas", value: income, icon: "arrowIn" },
               { label: "Saídas", value: spending, icon: "arrowOut" },
-              { label: isMonth(period) ? "Resultado do mês" : "Resultado do ano", value: income - spending, icon: "wallet" },
+              { label: isMonth(period) ? "Resultado do mês" : "Resultado do ano", value: income - spending, icon: "wallet", tone: resultTone(income - spending) },
               {
                 label: "Sem registro",
                 value: current.reduce((s, m) => s + (isUnregistered(m) ? Math.abs(m.transaction.amount) : 0), 0),
@@ -759,7 +762,7 @@ export default function CompanyAccount() {
           />
           {(hasPersonal || shownToRegister.length > 0) && (
             <Card className="p-4">
-              <h2 className="font-semibold">Distribuição de lucros em {year}</h2>
+              <CardTitle>Distribuição de lucros em {year}</CardTitle>
               <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3">
                 <Figure label="Registrada" value={brl(distributed)} />
                 <Figure label={MARK_LABEL.personal} value={brl(personal)} />
@@ -792,7 +795,7 @@ export default function CompanyAccount() {
               { key: "out", label: "Saídas", color: OUT },
             ]}
             format={brl}
-            tick={(v) => num(v)}
+            tick={brlTick}
           />
           <MovementsCard
             matches={current}

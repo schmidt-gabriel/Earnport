@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useArrival } from "../lib/useArrival";
 import { useCollection } from "../lib/useCollection";
 import { confirmDelete } from "../lib/confirm";
+import { localDay } from "../lib/coverage";
 import { loadOf } from "../lib/load";
 import { useSubmit } from "../lib/useSubmit";
 import { brl, fromDateInput, toDateInput } from "../lib/pb";
@@ -18,9 +19,22 @@ import {
   type Investment,
   type InvestKind,
 } from "../lib/invest";
-import { NoInvestments, PositionCard, useRates } from "../components/invest";
+import { PositionCard, useRates } from "../components/invest";
 import { LoadCard } from "../components/loading";
-import { Button, ErrorText, Field, FormActions, Input, Modal, MoneyInput, PageHeader, Select, SortSelect } from "../components/ui";
+import {
+  AddButton,
+  Button,
+  EmptyCard,
+  ErrorText,
+  Field,
+  FormActions,
+  Input,
+  Modal,
+  MoneyInput,
+  PageHeader,
+  Select,
+  SortSelect,
+} from "../components/ui";
 import { useSortPref } from "../lib/useSortPref";
 
 const empty = {
@@ -88,7 +102,7 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
 
   function openNew() {
     setEditing(null);
-    setForm(tesouro ? emptyTesouro : empty);
+    setForm({ ...(tesouro ? emptyTesouro : empty), applied_at: localDay(new Date()) });
     saving.reset();
     setOpen(true);
   }
@@ -168,18 +182,21 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
 
   return (
     <div className="space-y-6">
-      <PageHeader title={tesouro ? "Tesouro Direto" : "Renda Fixa"} subtitle={load.status === "ready" && `${brl(total.amount)} aplicados`}>
-        <div className="flex items-center gap-3 max-sm:flex-wrap">
-          <SortSelect value={sort} onChange={setSort} dateLabel="Data de aplicação" />
-          <Button disabled={load.status !== "ready"} onClick={openNew}>+ Adicionar</Button>
-        </div>
+      <PageHeader
+        title={tesouro ? "Tesouro Direto" : "Renda Fixa"}
+        subtitle={load.status === "ready" && `${brl(total.amount)} aplicados`}
+        tools={carteira.length > 1 && <SortSelect value={sort} onChange={setSort} dateLabel="Data de aplicação" />}
+      >
+        <AddButton disabled={load.status !== "ready"} onClick={openNew} />
       </PageHeader>
 
       <ErrorText>{deleting.error}</ErrorText>
       {load.status !== "ready" ? (
         <LoadCard load={load} what="os investimentos" />
       ) : carteira.length === 0 ? (
-        <NoInvestments onAdd={openNew} />
+        <EmptyCard message="Nenhum investimento cadastrado.">
+          <AddButton onClick={openNew} />
+        </EmptyCard>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {carteira.map((p) => (
@@ -212,16 +229,15 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
               <Input
                 required
                 maxLength={100}
-                placeholder="Nome"
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
               />
             </Field>
-            <Field label="Corretora">
+            <Field label="Corretora" optional>
               <Input
                 list="invest-brokers"
                 maxLength={100}
-                placeholder="XP"
+                placeholder="Ex.: Banco Azul"
                 value={form.broker}
                 onChange={(e) => setForm({ ...form, broker: e.target.value })}
               />
@@ -263,24 +279,22 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
               />
             </Field>
             {form.indexer === "ipca" && (
-              <Field label="IPCA est. (% a.a.)">
+              <Field label="IPCA est. (% a.a.)" optional>
                 <Input
                   type="number"
                   step="0.01"
                   min={0}
-                  placeholder="Informar"
                   value={referenceInput("ipca")}
                   onChange={(e) => setForm({ ...form, ipca_rate: e.target.value })}
                 />
               </Field>
             )}
             {form.indexer === "selic" && (
-              <Field label="Selic est. (% a.a.)">
+              <Field label="Selic est. (% a.a.)" optional>
                 <Input
                   type="number"
                   step="0.01"
                   min={0}
-                  placeholder="Informar"
                   value={referenceInput("selic")}
                   onChange={(e) => setForm({ ...form, selic_rate: e.target.value })}
                 />
@@ -293,9 +307,8 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
                 onChange={(n) => setForm({ ...form, amount: n === null ? "" : String(n) })}
               />
             </Field>
-            <Field label="Valor atual (R$)">
+            <Field label="Valor atual (R$)" optional>
               <MoneyInput
-                placeholder="Opcional"
                 value={form.current_value}
                 onChange={(n) => setForm({ ...form, current_value: n === null ? "" : String(n) })}
               />
@@ -318,7 +331,7 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
                 <option value="market">Mercado</option>
               </Select>
             </Field>
-            <Field label="Vencimento">
+            <Field label="Vencimento" optional={form.liquidity !== "maturity"}>
               <Input
                 type="date"
                 required={form.liquidity === "maturity"}

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { loadOf } from "../lib/load";
 import { useCollection } from "../lib/useCollection";
+import { brlTick, usdTick } from "../lib/labels";
 import { MONTH_SHORT } from "../lib/period";
 import type { Client, Expense, ImportRecord, ProfitDistribution, Remittance } from "../lib/types";
 import {
@@ -15,7 +16,7 @@ import {
   yearFigures,
 } from "../lib/yearFigures";
 import { brl, pct, quote, usd } from "../lib/pb";
-import { BarChart, brlTick, clientSeries, ColumnChart, LineChart, TOP_CLIENTS, usdTick } from "../components/charts";
+import { BarChart, clientSeries, ColumnChart, LineChart, TOP_CLIENTS } from "../components/charts";
 import { LoadCard } from "../components/loading";
 import { Segmented } from "../components/spending";
 import { PageHeader, TableCard } from "../components/ui";
@@ -100,7 +101,7 @@ export default function YearComparison() {
                 aria-current={y === thisYear || undefined}
                 className="border-t border-neutral-100 aria-[current]:font-bold dark:border-neutral-800"
               >
-                <td data-cell="main" className="px-4 py-3">{nameOf(y)}</td>
+                <td data-cell="main" className="px-4 py-3 max-lg:min-w-0!">{nameOf(y)}</td>
                 <td data-cell="value" data-label="Faturamento" className="px-4 py-3 text-right">{brl(f.invoiced)}</td>
                 <td data-label="Despesas" className="px-4 py-3 text-right">{brl(f.spent)}</td>
                 <td data-label="Líquido" className="px-4 py-3 text-right">{brl(f.net)}</td>
@@ -138,7 +139,6 @@ export default function YearComparison() {
           format={(v) => `${pct(v)}%`}
           tick={(v) => `${v}%`}
           stacked
-          halfWidth
           // Expenses above the revenue leave no "Sobra" to draw: the column goes
           // past this line instead, and the negative value is in the tooltip. The
           // axis already names it.
@@ -146,7 +146,7 @@ export default function YearComparison() {
         />
         <ColumnChart
           title="Cotação média"
-          subtitle="BRL recebido ÷ USD enviado, com taxas"
+          subtitle="R$ recebido ÷ USD enviado, com taxas"
           data={rates}
           series={[{ key: "rate", label: "Cotação média", color: "var(--viz-s1)" }]}
           format={quote}
@@ -161,7 +161,6 @@ export default function YearComparison() {
           format={usd}
           tick={usdTick}
           stacked
-          halfWidth
           height={300}
         />
         <BarChart
@@ -170,7 +169,6 @@ export default function YearComparison() {
           data={categories.map((c) => ({ label: c.category, values: [c.amount, c.previous] }))}
           color="var(--viz-s2)"
           format={brl}
-          halfWidth
           height={262} // the year list takes the rest: level with the card beside it
           columns={[`${year}${upTo}`, `${year - 1}${upTo}`]}
           note={{

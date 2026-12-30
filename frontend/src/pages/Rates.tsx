@@ -40,10 +40,9 @@ export default function Rates() {
     setSaved(done);
   }
 
-  const input = (key: keyof RateValues, placeholder: string) => (
+  const input = (key: keyof RateValues) => (
     <MoneyInput
       value={typed[key] === undefined ? stored[key] : typed[key]}
-      placeholder={placeholder}
       disabled={busy}
       onChange={(value) => {
         setTyped((current) => ({ ...current, [key]: value }));
@@ -55,19 +54,19 @@ export default function Rates() {
   if (load.status !== "ready") return <LoadCard load={load} what="as taxas" />;
 
   return (
-    <Card className="max-w-xl p-5">
+    <Card className="p-5">
       <form onSubmit={submit} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-3">
-          <Field label="CDI (% a.a.)">{input("cdi", num(DEFAULT_CDI, 2))}</Field>
-          <Field label="IPCA est. (% a.a.)">{input("ipca", "-")}</Field>
-          <Field label="Selic est. (% a.a.)">{input("selic", "-")}</Field>
+          <Field label="CDI (% a.a.)" optional>{input("cdi")}</Field>
+          <Field label="IPCA est. (% a.a.)" optional>{input("ipca")}</Field>
+          <Field label="Selic est. (% a.a.)" optional>{input("selic")}</Field>
         </div>
         <p className="text-xs text-neutral-500 dark:text-neutral-400">
-          CDI vazio ou zero usa {num(DEFAULT_CDI, 2)}%. IPCA e Selic são opcionais.
+          CDI vazio ou zero usa {num(DEFAULT_CDI, 2)}%.
         </p>
         <ErrorText>{error}</ErrorText>
         <div className="flex items-center gap-3">
-          <Button type="submit" disabled={busy}>{saving ? "Salvando…" : "Salvar"}</Button>
+          <Button type="submit" disabled={busy}>{saving ? "Salvando..." : "Salvar"}</Button>
           <SaveStatus status={saved ? { ok: true, text: "Salvo" } : null} />
         </div>
       </form>

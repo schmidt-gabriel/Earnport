@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useCollection, usePlatforms } from "../lib/useCollection";
 import { confirmDelete } from "../lib/confirm";
+import { localDay } from "../lib/coverage";
 import { loadOf } from "../lib/load";
 import { useSubmit } from "../lib/useSubmit";
 import { useYear } from "../lib/year";
@@ -9,13 +10,25 @@ import type { ImportRecord } from "../lib/types";
 import { brl, usd, usdQuote, fmtDate, quote, toDateInput, fromDateInput } from "../lib/pb";
 import CompanyHeader from "../components/CompanyHeader";
 import { LoadCard } from "../components/loading";
-import { Button, ErrorText, Field, FormActions, Input, Modal, MoneyInput, Select, TableCard } from "../components/ui";
+import {
+  AddButton,
+  Button,
+  EmptyRow,
+  ErrorText,
+  Field,
+  FormActions,
+  Input,
+  Modal,
+  MoneyInput,
+  Select,
+  TableCard,
+} from "../components/ui";
 
 const empty = { platform: "", amount_usd: "", convert_day: "", amount_brl: "", notes: "" };
 
 export default function Imports() {
   const { list, create, update, remove } = useCollection<ImportRecord>("imports", {
-    sort: "convert_day",
+    sort: "-convert_day",
   });
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<ImportRecord | null>(null);
@@ -48,7 +61,7 @@ export default function Imports() {
 
   function openNew() {
     setEditing(null);
-    setForm(empty);
+    setForm({ ...empty, convert_day: localDay(new Date()) });
     setFxError("");
     saving.reset();
     setOpen(true);
@@ -115,7 +128,7 @@ export default function Imports() {
   return (
     <div className="space-y-6">
       <CompanyHeader title="Notas Fiscais">
-        <Button disabled={load.status !== "ready"} onClick={openNew}>+ Adicionar</Button>
+        <AddButton disabled={load.status !== "ready"} onClick={openNew} />
       </CompanyHeader>
 
       <ErrorText>{deleting.error}</ErrorText>
@@ -127,9 +140,9 @@ export default function Imports() {
             <tr>
               <th className="px-4 py-3 text-left">Data</th>
               <th className="px-4 py-3 text-left">Plataforma</th>
-              <th className="px-4 py-3 text-right">USD</th>
+              <th className="px-4 py-3 text-right">Valor (USD)</th>
               <th className="px-4 py-3 text-right">Cotação</th>
-              <th className="px-4 py-3 text-right">BRL</th>
+              <th className="px-4 py-3 text-right">Recebido (R$)</th>
               <th className="px-4 py-3" />
             </tr>
           </thead>
@@ -152,11 +165,9 @@ export default function Imports() {
               </tr>
             ))}
             {rows.length === 0 && (
-              <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-neutral-400 dark:text-neutral-500">
-                  Nenhuma importação registrada em {periodName}.
-                </td>
-              </tr>
+              <EmptyRow columns={6} message={`Nenhuma nota registrada em ${periodName}.`}>
+                <AddButton onClick={openNew} />
+              </EmptyRow>
             )}
           </tbody>
           <tfoot className="bg-neutral-50 font-semibold dark:bg-neutral-800/50">
@@ -175,7 +186,7 @@ export default function Imports() {
 
       {open && (
         <Modal
-          title={editing ? "Editar importação" : "Nova importação"}
+          title={editing ? "Editar nota" : "Nova nota"}
           busy={saving.saving}
           onClose={() => setOpen(false)}
         >
@@ -186,7 +197,7 @@ export default function Imports() {
                 value={form.platform}
                 onChange={(e) => setForm({ ...form, platform: e.target.value })}
               >
-                <option value="">Selecione…</option>
+                <option value="">Selecione...</option>
                 {platforms.options(form.platform).map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
@@ -211,7 +222,7 @@ export default function Imports() {
             </Field>
             <div className="flex flex-wrap items-end justify-end gap-2 lg:flex-nowrap">
               <div className="min-w-40 flex-1">
-                <Field label="Valor recebido (BRL)">
+                <Field label="Valor recebido (R$)">
                   <MoneyInput
                     required
                     value={form.amount_brl}
@@ -220,7 +231,7 @@ export default function Imports() {
                 </Field>
               </div>
               <Button type="button" variant="ghost" onClick={estimateBrl} disabled={fetchingFx}>
-                {fetchingFx ? "Buscando…" : "Estimar pelo câmbio"}
+                {fetchingFx ? "Buscando..." : "Estimar pelo câmbio"}
               </Button>
             </div>
             <ErrorText>{fxError}</ErrorText>
@@ -229,8 +240,11 @@ export default function Imports() {
               <span className="font-semibold text-neutral-900 dark:text-neutral-100">
                 {effectiveRate ? quote(effectiveRate) : "—"}
               </span>
-              <span className="text-neutral-400 dark:text-neutral-500"> (BRL ÷ USD, já com a taxa da plataforma)</span>
+              <span className="text-neutral-400 dark:text-neutral-500"> (R$ ÷ USD, já com a taxa da plataforma)</span>
             </div>
+            <Field label="Observação" optional>
+              <Input maxLength={500} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+            </Field>
             <FormActions saving={saving.saving} error={saving.error} onCancel={() => setOpen(false)} />
           </form>
         </Modal>

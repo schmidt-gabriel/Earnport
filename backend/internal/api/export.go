@@ -26,7 +26,7 @@ var exportable = []exportCollection{
 	{"remittances", "Remessas"},
 	{"imports", "Notas Fiscais"},
 	{"expenses", "Despesas"},
-	{"recurring_services", "Serviços recorrentes"},
+	{"recurring_services", "Vencimentos"},
 	{"profit_distributions", "Distribuição de Lucros"},
 	{"tax_periods", "Impostos (períodos)"},
 	{"account_transactions", "Conta: lançamentos (CNPJ)"},

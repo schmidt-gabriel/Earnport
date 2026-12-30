@@ -6,7 +6,20 @@ import { useSubmit } from "../lib/useSubmit";
 import type { Client } from "../lib/types";
 import { usd } from "../lib/pb";
 import { LoadCard } from "../components/loading";
-import { Button, ErrorText, Field, FormActions, Input, Modal, MoneyInput, Select, TableCard } from "../components/ui";
+import {
+  AddButton,
+  Button,
+  EmptyRow,
+  ErrorText,
+  Field,
+  FormActions,
+  Input,
+  Modal,
+  MoneyInput,
+  PageHeader,
+  Select,
+  TableCard,
+} from "../components/ui";
 
 const empty = {
   name: "",
@@ -29,7 +42,7 @@ function monthlyReference(c: { monthly_amount?: number; billing_type?: string })
   return c.billing_type === "hourly" ? c.monthly_amount * HOURS_PER_MONTH : c.monthly_amount;
 }
 
-export default function Clients() {
+export default function Clients({ title }: { title: string }) {
   const { list, create, update, remove } = useCollection<Client>("clients", {
     sort: "name",
   });
@@ -81,9 +94,9 @@ export default function Clients() {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-end">
-        <Button disabled={load.status !== "ready"} onClick={openNew}>+ Adicionar</Button>
-      </div>
+      <PageHeader title={title}>
+        <AddButton disabled={load.status !== "ready"} onClick={openNew} />
+      </PageHeader>
       <ErrorText>{deleting.error}</ErrorText>
 
       {load.status !== "ready" ? (
@@ -123,11 +136,9 @@ export default function Clients() {
               </tr>
             ))}
             {list.data?.length === 0 && (
-              <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-neutral-400 dark:text-neutral-500">
-                  Nenhum cliente cadastrado.
-                </td>
-              </tr>
+              <EmptyRow columns={7} message="Nenhum cliente cadastrado.">
+                <AddButton onClick={openNew} />
+              </EmptyRow>
             )}
           </tbody>
         </TableCard>
@@ -144,7 +155,7 @@ export default function Clients() {
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
               />
             </Field>
-            <Field label="Plataforma padrão">
+            <Field label="Plataforma padrão" optional>
               <Select
                 value={form.default_platform as string}
                 onChange={(e) => setForm({ ...form, default_platform: e.target.value })}
@@ -178,6 +189,7 @@ export default function Clients() {
               </Field>
             </div>
             <Field
+              optional
               label={`Valor de referência ${
                 form.billing_type === "hourly" ? "por hora" : "mensal"
               } (USD)`}

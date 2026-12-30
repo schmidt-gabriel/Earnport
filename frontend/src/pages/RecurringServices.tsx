@@ -6,11 +6,24 @@ import { useSubmit } from "../lib/useSubmit";
 import type { RecurringService } from "../lib/types";
 import { brl } from "../lib/pb";
 import { LoadCard } from "../components/loading";
-import { Button, ErrorText, Field, FormActions, Input, Modal, MoneyInput, Select, TableCard } from "../components/ui";
+import {
+  AddButton,
+  Button,
+  EmptyRow,
+  ErrorText,
+  Field,
+  FormActions,
+  Input,
+  Modal,
+  MoneyInput,
+  PageHeader,
+  Select,
+  TableCard,
+} from "../components/ui";
 
 const empty = { name: "", category: "", exp_day: "", default_amount: "", payment_type: "manual" };
 
-export default function RecurringServices() {
+export default function RecurringServices({ title }: { title: string }) {
   const { list, create, update, remove } = useCollection<RecurringService>(
     "recurring_services",
     { sort: "exp_day" },
@@ -63,15 +76,13 @@ export default function RecurringServices() {
   const load = loadOf(list);
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between max-lg:gap-4">
-        <p className="text-sm text-neutral-500 dark:text-neutral-400">
-          Vencimentos mensais acompanhados no Overview (marcados como pagos via
-          despesa com o mesmo recebedor no mês).
-        </p>
-        <Button className="max-lg:shrink-0" disabled={load.status !== "ready"} onClick={openNew}>+ Adicionar</Button>
-      </div>
-
+    <div className="space-y-6">
+      <PageHeader
+        title={title}
+        subtitle="Vencimentos mensais acompanhados em Geral. Uma despesa com o mesmo recebedor no mês marca como pago."
+      >
+        <AddButton disabled={load.status !== "ready"} onClick={openNew} />
+      </PageHeader>
       <ErrorText>{deleting.error}</ErrorText>
       {load.status !== "ready" ? (
         <LoadCard load={load} what="os vencimentos" />
@@ -112,11 +123,9 @@ export default function RecurringServices() {
               </tr>
             ))}
             {list.data?.length === 0 && (
-              <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-neutral-400 dark:text-neutral-500">
-                  Nenhum vencimento recorrente cadastrado.
-                </td>
-              </tr>
+              <EmptyRow columns={6} message="Nenhum vencimento recorrente cadastrado.">
+                <AddButton onClick={openNew} />
+              </EmptyRow>
             )}
           </tbody>
         </TableCard>
@@ -137,7 +146,7 @@ export default function RecurringServices() {
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
               />
             </Field>
-            <Field label="Categoria da despesa (opcional)">
+            <Field label="Categoria da despesa" optional>
               <Input
                 maxLength={100}
                 placeholder="Vazio usa o próprio nome"
@@ -155,7 +164,7 @@ export default function RecurringServices() {
                 onChange={(e) => setForm({ ...form, exp_day: e.target.value })}
               />
             </Field>
-            <Field label={form.payment_type === "auto" ? "Valor padrão (R$)" : "Valor padrão (R$, opcional)"}>
+            <Field label="Valor padrão (R$)" optional={form.payment_type !== "auto"}>
               {/* The daily routine posts this amount, and skips a service without one. */}
               <MoneyInput
                 required={form.payment_type === "auto"}

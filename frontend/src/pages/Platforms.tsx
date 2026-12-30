@@ -5,11 +5,22 @@ import { loadOf } from "../lib/load";
 import { useSubmit } from "../lib/useSubmit";
 import type { PlatformRecord } from "../lib/types";
 import { LoadCard } from "../components/loading";
-import { Button, ErrorText, Field, FormActions, Input, Modal, TableCard } from "../components/ui";
+import {
+  AddButton,
+  Button,
+  EmptyRow,
+  ErrorText,
+  Field,
+  FormActions,
+  Input,
+  Modal,
+  PageHeader,
+  TableCard,
+} from "../components/ui";
 
 const empty = { name: "", active: true };
 
-export default function Platforms() {
+export default function Platforms({ title }: { title: string }) {
   const { list, create, update, remove } = useCollection<PlatformRecord>("platforms", {
     sort: "name",
   });
@@ -40,7 +51,7 @@ export default function Platforms() {
     );
     if (done) setOpen(false);
   }
-  // Remittances and imports require their platform, so the backend refuses to
+  // Remittances and invoices require their platform, so the backend refuses to
   // delete one still in use; deactivating it is the way to retire it.
   function removePlatform(p: PlatformRecord) {
     if (confirmDelete(p.name)) deleting.run(() => remove.mutateAsync(p.id), deleteError);
@@ -49,10 +60,10 @@ export default function Platforms() {
   const load = loadOf(list);
 
   return (
-    <div className="space-y-4">
-      <div className="flex justify-end">
-        <Button disabled={load.status !== "ready"} onClick={openNew}>+ Adicionar</Button>
-      </div>
+    <div className="space-y-6">
+      <PageHeader title={title}>
+        <AddButton disabled={load.status !== "ready"} onClick={openNew} />
+      </PageHeader>
       <ErrorText>{deleting.error}</ErrorText>
 
       {load.status !== "ready" ? (
@@ -82,11 +93,9 @@ export default function Platforms() {
               </tr>
             ))}
             {list.data?.length === 0 && (
-              <tr>
-                <td colSpan={3} className="px-4 py-8 text-center text-neutral-400 dark:text-neutral-500">
-                  Nenhuma plataforma cadastrada.
-                </td>
-              </tr>
+              <EmptyRow columns={3} message="Nenhuma plataforma cadastrada.">
+                <AddButton onClick={openNew} />
+              </EmptyRow>
             )}
           </tbody>
         </TableCard>

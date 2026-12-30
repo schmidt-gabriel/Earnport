@@ -1,9 +1,14 @@
+import { useNavigate } from "react-router-dom";
 import { ColumnChart } from "../components/charts";
-import { CategoryBreakdown, StatCards, monthLabel } from "../components/spending";
+import { ImportButton } from "../components/importing";
+import { brlTick, monthTicks } from "../lib/labels";
+import { monthInText } from "../lib/period";
+import { ROUTES } from "../lib/routes";
+import { CategoryBreakdown, StatCards } from "../components/spending";
 import { LoadCard } from "../components/loading";
 import { loadOf } from "../lib/load";
 import { useSubmit } from "../lib/useSubmit";
-import { Button, Card, ErrorText, PageHeader } from "../components/ui";
+import { Button, EmptyCard, ErrorText, PageHeader } from "../components/ui";
 import { accountRuleMap, type AccountRule, type AccountTransaction } from "../lib/account";
 import type { CardInvoice, CardRule, CardTransaction } from "../lib/card";
 import { wholeMonths } from "../lib/coverage";
@@ -38,6 +43,7 @@ const historyOf = ({ account, card }: Record<Source, number>) =>
 // What the next months should cost: the average of what repeats plus the card
 // installments still to come. What counts as repeating can be changed here.
 export default function Forecast() {
+  const navigate = useNavigate();
   const transactions = useCollection<AccountTransaction>("account_transactions_invest", { sort: "date,position" });
   const accountRules = useCollection<AccountRule>("account_rules_invest", { sort: "party" });
   const invoices = useCollection<CardInvoice>("card_invoices_invest", { sort: "-month" });
@@ -71,6 +77,7 @@ export default function Forecast() {
     today,
   });
   const history = historyOf(next.periods);
+  const chartLabels = monthTicks(next.months.map((m) => m.month));
   const [first] = next.months;
 
   async function dropMarks(dropped: RecurringRule[]) {
@@ -141,29 +148,29 @@ export default function Forecast() {
       {load.status !== "ready" ? (
         <LoadCard load={load} what="os dados" />
       ) : !history ? (
-        <Card className="p-10 text-center text-sm text-neutral-500 dark:text-neutral-400">
-          Nenhum mês completo importado.
-        </Card>
+        <EmptyCard message="Nenhum mês completo importado.">
+          <ImportButton onClick={() => navigate(`${ROUTES.pf.account}?new=1`)}>Importar extrato</ImportButton>
+        </EmptyCard>
       ) : (
         <>
           <StatCards
             items={[
               { label: "Recorrentes por mês", value: next.recurringAverage, icon: "repeat" },
-              { label: `Parcelas em ${monthLabel(first.month)}`, value: first.installments, icon: "calendar" },
-              { label: `Previsto em ${monthLabel(first.month)}`, value: first.total, icon: "wallet" },
+              { label: `Parcelas em ${monthInText(first.month)}`, value: first.installments, icon: "calendar" },
+              { label: `Previsto em ${monthInText(first.month)}`, value: first.total, icon: "wallet" },
               { label: "Avulsos (média)", value: next.oneOffAverage, icon: "dots" },
             ]}
           />
           <ColumnChart
             title="Próximos meses"
             subtitle="Recorrentes + parcelas do cartão"
-            data={next.months.map((m) => ({ label: monthLabel(m.month), values: [m.installments, m.recurring] }))}
+            data={next.months.map((m, i) => ({ label: chartLabels[i], values: [m.installments, m.recurring] }))}
             series={[
               { key: "installments", label: "Parcelas", color: INSTALLMENTS },
               { key: "recurring", label: "Recorrentes", color: RECURRING },
             ]}
             format={brl}
-            tick={(v) => num(v)}
+            tick={brlTick}
             stacked
           />
           <ErrorText>{error}</ErrorText>

@@ -3,9 +3,9 @@ import { useSearchParams } from "react-router-dom";
 import { anchor } from "../lib/pending";
 import { useArrival } from "../lib/useArrival";
 import { useCollection } from "../lib/useCollection";
-import { brl, fmtDate, num } from "../lib/pb";
+import { brl, fmtDate } from "../lib/pb";
 import type { ProfitDistribution } from "../lib/types";
-import { isMonth, latestYear, periodOf } from "../lib/period";
+import { isMonth, latestYear, newestFirst, periodOf } from "../lib/period";
 import { usePicked } from "../lib/usePicked";
 import { type CardInvoice, type CardTransaction } from "../lib/card";
 import {
@@ -47,14 +47,15 @@ import {
   GapWarnings,
   ImportModal,
   InvestmentTransfers,
-  WARN,
   dayMonth,
   same,
 } from "../components/statements";
 import { LoadCard } from "../components/loading";
+import { brlTick, monthTicks } from "../lib/labels";
 import { loadOf } from "../lib/load";
+import { WARN } from "../lib/tone";
 import { useSubmit } from "../lib/useSubmit";
-import { Button, Card, ErrorText } from "../components/ui";
+import { Button, Card, CardTitle, EmptyCard, ErrorText } from "../components/ui";
 
 const IN = "var(--viz-s1)";
 const OUT = "var(--viz-s2)";
@@ -71,38 +72,39 @@ function CardBills({
   onMark: (month: string, elsewhere: boolean) => Promise<unknown>;
 }) {
   const { saving, error, run } = useSubmit();
-  const row = "flex flex-wrap items-center justify-between gap-x-4 py-2 sm:flex-nowrap";
+  const row = "flex flex-wrap items-center gap-x-4 py-2 sm:flex-nowrap";
 
   const mark = (bill: BillMatch) => run(() => onMark(bill.month, !bill.elsewhere), "Não foi possível salvar.");
 
   return (
     <Card className="p-4">
-      <h2 className="text-sm font-semibold text-neutral-700 dark:text-neutral-300">Faturas do cartão</h2>
-      <p className="mt-0.5 text-[11px] text-neutral-400 dark:text-neutral-500">Fatura x saída da conta</p>
+      <CardTitle note="Fatura x saída da conta">Faturas do cartão</CardTitle>
       {!bills.length && !unmatched.length && (
         <p className="mt-3 text-sm text-neutral-500 dark:text-neutral-400">Nenhuma fatura no período.</p>
       )}
       <ul className="mt-2 divide-y divide-neutral-100 dark:divide-neutral-800">
-        {bills.map((b) => {
+        {newestFirst(bills, (b) => b.month).map((b) => {
           const action = b.elsewhere ? "Desfazer" : "Paga de outra forma";
           return (
             <li key={b.month} data-item={anchor.bill(b)} className={row}>
-              <div>
+              <div className="min-w-0 flex-1">
                 <p className="text-sm">{monthLabel(b.month)}</p>
                 <p className="text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
                   {b.paidAt ? `Paga em ${fmtDate(b.paidAt)}` : b.elsewhere ? "Outra forma" : "Sem pagamento no extrato"}
                 </p>
               </div>
               {!b.paidAt && (
-                <Button
-                  variant="ghost"
-                  className="ml-auto max-sm:order-last"
-                  disabled={saving}
-                  aria-label={`${monthLabel(b.month)}: ${action}`}
-                  onClick={() => mark(b)}
-                >
-                  {action}
-                </Button>
+                // On a phone below the amount, which stays lined up with the others.
+                <div className="max-sm:order-last max-sm:-mb-1 max-sm:translate-x-3 max-sm:basis-full max-sm:text-right">
+                  <Button
+                    variant="ghost"
+                    disabled={saving}
+                    aria-label={`${monthLabel(b.month)}: ${action}`}
+                    onClick={() => mark(b)}
+                  >
+                    {action}
+                  </Button>
+                </div>
               )}
               <div className="text-right tabular-nums">
                 <p className="text-sm font-medium">{brl(b.total)}</p>
@@ -113,9 +115,9 @@ function CardBills({
             </li>
           );
         })}
-        {unmatched.map((t) => (
+        {newestFirst(unmatched, (t) => t.date).map((t) => (
           <li key={t.id} data-item={t.id} className={row}>
-            <div>
+            <div className="min-w-0 flex-1">
               <p className="text-sm">Fatura não importada</p>
               <p className="text-xs tabular-nums text-neutral-500 dark:text-neutral-400">Paga em {fmtDate(t.date)}</p>
             </div>
@@ -137,8 +139,7 @@ function Profits({ items }: { items: ProfitMatch[] }) {
   const difference = received + elsewhere - registered;
   return (
     <Card className="p-4">
-      <h2 className="text-sm font-semibold text-neutral-700 dark:text-neutral-300">Distribuição de lucros</h2>
-      <p className="mt-0.5 text-[11px] text-neutral-400 dark:text-neutral-500">CNPJ x entrada na conta</p>
+      <CardTitle note="CNPJ x entrada na conta">Distribuição de lucros</CardTitle>
       {!items.length ? (
         <p className="mt-3 text-sm text-neutral-500 dark:text-neutral-400">Nenhuma distribuição no período.</p>
       ) : (
@@ -150,7 +151,7 @@ function Profits({ items }: { items: ProfitMatch[] }) {
             {!same(difference, 0) && <Figure label="Diferença" value={brl(difference)} tone={WARN} />}
           </div>
           <ul className="mt-3 divide-y divide-neutral-100 dark:divide-neutral-800">
-            {items.map((i, at) => (
+            {newestFirst(items, (i) => i.date).map((i, at) => (
               <li key={`${i.date}-${at}`} data-item={anchor.profit(i)} className="flex items-center justify-between gap-4 py-2 text-sm tabular-nums">
                 <span className="text-neutral-500 dark:text-neutral-400">{fmtDate(i.date)}</span>
                 <span className={`flex-1 ${i.registered ? "text-neutral-500 dark:text-neutral-400" : WARN}`}>
@@ -179,7 +180,7 @@ const groupsOf = (groups: AccountGroup[], color: string) =>
     category: g.category,
     total: g.total,
     parts: [{ value: g.total, color }],
-    rows: g.transactions.map(rowOf),
+    rows: newestFirst(g.transactions, (t) => t.date).map(rowOf),
   }));
 
 export default function BankAccount() {
@@ -222,12 +223,15 @@ export default function BankAccount() {
     isMonth(period)
       ? months.slice(0, months.indexOf(period) + 1).slice(-FLOW_MONTHS)
       : months.filter((m) => m.startsWith(period));
-  const flows = flowMonths.map((m) => {
+  const flowLabels = monthTicks(flowMonths);
+  const flows = flowMonths.map((m, i) => {
     const s = accountSummary(all.filter((t) => t.date.startsWith(m)), rules);
-    return { label: monthLabel(m), values: [s.income, s.spending] };
+    return { label: flowLabels[i], values: [s.income, s.spending] };
   });
-  const balances = closingBalances(current, isMonth(period) ? 10 : 7).map((b) => ({
-    label: isMonth(period) ? dayMonth(b.period) : monthLabel(b.period),
+  const closing = closingBalances(current, isMonth(period) ? 10 : 7);
+  const closingLabels = isMonth(period) ? closing.map((b) => dayMonth(b.period)) : monthTicks(closing.map((b) => b.period));
+  const balances = closing.map((b, i) => ({
+    label: closingLabels[i],
     values: [b.balance],
   }));
 
@@ -289,7 +293,7 @@ export default function BankAccount() {
     <div className="viz space-y-6">
       <PeriodHeader
         title="Conta"
-        subtitle="Extrato importado"
+        subtitle={all.length ? "Extrato importado" : undefined}
         years={years}
         months={months}
         period={period}
@@ -301,9 +305,9 @@ export default function BankAccount() {
       {load.status !== "ready" ? (
         <LoadCard load={load} what="o extrato" />
       ) : !last ? (
-        <Card className="p-10 text-center text-sm text-neutral-500 dark:text-neutral-400">
-          Nenhum extrato importado.
-        </Card>
+        <EmptyCard message="Nenhum extrato importado.">
+          <ImportButton onClick={() => setImporting(true)}>Importar extrato</ImportButton>
+        </EmptyCard>
       ) : (
         <>
           <GapWarnings transactions={all} />
@@ -325,8 +329,7 @@ export default function BankAccount() {
                 { key: "out", label: "Saídas", color: OUT },
               ]}
               format={brl}
-              tick={(v) => num(v)}
-              halfWidth
+              tick={brlTick}
               height={320}
             />
             <LineChart
@@ -336,8 +339,7 @@ export default function BankAccount() {
               color={IN}
               label="Saldo"
               format={brl}
-              tick={(v) => num(Math.round(v))}
-              halfWidth
+              tick={brlTick}
               height={320}
             />
           </div>
@@ -349,7 +351,7 @@ export default function BankAccount() {
           />
           <TopSpending
             subtitle="Por destino"
-            items={topRecipients(current, rules).map((p) => ({ ...p, rows: p.transactions.map(rowOf) }))}
+            items={topRecipients(current, rules).map((p) => ({ ...p, rows: newestFirst(p.transactions, (t) => t.date).map(rowOf) }))}
             total={summary.spending}
           />
           <div className="grid items-start grid-cols-1 gap-4 lg:grid-cols-2">

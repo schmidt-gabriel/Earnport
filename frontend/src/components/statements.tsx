@@ -19,7 +19,10 @@ import { anchor } from "../lib/pending";
 import { useSubmit } from "../lib/useSubmit";
 import { isZip, readXlsx } from "../lib/xlsx";
 import { ImportExample } from "./importing";
-import { Button, Card, Field, FormActions, Input, Modal } from "./ui";
+import { newestFirst } from "../lib/period";
+import { WARN } from "../lib/tone";
+import { counted } from "../lib/numberFormat";
+import { Button, Card, CardTitle, Field, FormActions, Input, Modal } from "./ui";
 
 // Pieces shared by the pages that import a statement.
 
@@ -35,8 +38,6 @@ export function Figure({ label, value, tone = "" }: { label: string; value: stri
     </div>
   );
 }
-
-export const WARN = "text-amber-600 dark:text-amber-400";
 
 export type Account = "bank" | "broker" | "company";
 
@@ -101,13 +102,13 @@ const send = (account: Account, transactions: StatementRow[], preview: boolean) 
   });
 
 // Stored rows that need a look, behind the line that counts them.
-function ChangedRows({ label, note, rows }: { label: string; note: string; rows: ChangedRow[] }) {
+function ChangedRows({ label, note, rows }: { label: string; note: [one: string, many: string]; rows: ChangedRow[] }) {
   if (!rows.length) return null;
   const marked = rows.filter((r) => r.marked).length;
   return (
     <details className={WARN}>
       <summary className="cursor-pointer max-lg:py-2">
-        {label} {num(rows.length)} {note}
+        {label} {counted(rows.length, ...note)}
         {marked > 0 && `, ${num(marked)} com marcação sua`}
       </summary>
       <ul className="mt-1 max-h-40 overflow-y-auto overscroll-contain text-xs text-neutral-500 dark:text-neutral-400">
@@ -127,11 +128,11 @@ function ChangeLines({ change }: { change: StatementChange }) {
   return (
     <>
       <p>
-        {num(change.added)} {change.added === 1 ? "novo" : "novos"} · {num(change.updated)} já {change.updated === 1 ? "importado" : "importados"}
+        {counted(change.added, "novo", "novos")} · {counted(change.updated, "já importado", "já importados")}
       </p>
-      <ChangedRows label="Descrição corrigida em" note="já no app" rows={change.corrected} />
-      <ChangedRows label="Mantém" note="fora do arquivo, no primeiro ou último dia" rows={change.kept} />
-      <ChangedRows label="Remove" note="que não estão mais no extrato" rows={change.removed} />
+      <ChangedRows label="Descrição corrigida em" note={["lançamento já no app", "lançamentos já no app"]} rows={change.corrected} />
+      <ChangedRows label="Mantém" note={["fora do arquivo, no primeiro ou último dia", "fora do arquivo, no primeiro ou último dia"]} rows={change.kept} />
+      <ChangedRows label="Remove" note={["que não está mais no extrato", "que não estão mais no extrato"]} rows={change.removed} />
     </>
   );
 }
@@ -223,7 +224,7 @@ export function ImportModal({
         {parsed && first && last && (
           <div className="space-y-1 text-sm tabular-nums text-neutral-500 dark:text-neutral-400">
             <p>
-              {num(parsed.length)} lançamentos · {fmtDate(first.date)} a {fmtDate(last.date)}
+              {counted(parsed.length, "lançamento", "lançamentos")} · {fmtDate(first.date)} a {fmtDate(last.date)}
             </p>
             {/* The company's bank does not give a balance. */}
             {account !== "company" && <p>Saldo final: {brl(last.balance)}</p>}
@@ -254,29 +255,34 @@ export function InvestmentTransfers({
 }) {
   return (
     <Card className="p-4">
-      <h2 className="text-sm font-semibold text-neutral-700 dark:text-neutral-300">{title}</h2>
-      <p className="mt-0.5 text-[11px] text-neutral-400 dark:text-neutral-500">Conta x corretora</p>
-      <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3">
-        <Figure label="Enviado" value={brl(totals.sent)} />
-        <Figure label="Resgatado" value={brl(totals.redeemed)} />
-        <Figure label="Líquido" value={brl(totals.net)} />
-      </div>
-      <ul className="mt-3 divide-y divide-neutral-100 dark:divide-neutral-800">
-        {transfers.map((t, i) => (
-          <li key={`${t.date}-${i}`} data-item={anchor.transfer(t)} className="flex items-center justify-between gap-4 py-2 text-sm tabular-nums max-sm:flex-wrap max-sm:gap-y-0">
-            <span className="text-neutral-500 dark:text-neutral-400">{fmtDate(t.date)}</span>
-            <span className="w-20">{t.amount < 0 ? "Enviado" : "Resgatado"}</span>
-            <span
-              className={`flex-1 max-sm:order-last max-sm:basis-full ${
-                t.status === "unknown" ? "text-neutral-500 dark:text-neutral-400" : WARN
-              }`}
-            >
-              {TRANSFER_STATUS[t.status]}
-            </span>
-            <span className="font-medium">{brl(Math.abs(t.amount))}</span>
-          </li>
-        ))}
-      </ul>
+      <CardTitle note="Conta x corretora">{title}</CardTitle>
+      {!transfers.length ? (
+        <p className="mt-3 text-sm text-neutral-500 dark:text-neutral-400">Nenhuma transferência no período.</p>
+      ) : (
+        <>
+          <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3">
+            <Figure label="Enviado" value={brl(totals.sent)} />
+            <Figure label="Resgatado" value={brl(totals.redeemed)} />
+            <Figure label="Líquido" value={brl(totals.net)} />
+          </div>
+          <ul className="mt-3 divide-y divide-neutral-100 dark:divide-neutral-800">
+            {newestFirst(transfers, (t) => t.date).map((t, i) => (
+              <li key={`${t.date}-${i}`} data-item={anchor.transfer(t)} className="flex items-center justify-between gap-4 py-2 text-sm tabular-nums max-sm:flex-wrap max-sm:gap-y-0">
+                <span className="text-neutral-500 dark:text-neutral-400">{fmtDate(t.date)}</span>
+                <span className="w-20">{t.amount < 0 ? "Enviado" : "Resgatado"}</span>
+                <span
+                  className={`flex-1 max-sm:order-last max-sm:basis-full ${
+                    t.status === "unknown" ? "text-neutral-500 dark:text-neutral-400" : WARN
+                  }`}
+                >
+                  {TRANSFER_STATUS[t.status]}
+                </span>
+                <span className="font-medium">{brl(Math.abs(t.amount))}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </Card>
   );
 }

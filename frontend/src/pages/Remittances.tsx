@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useCollection, usePlatforms } from "../lib/useCollection";
 import { confirmDelete } from "../lib/confirm";
+import { localDay } from "../lib/coverage";
 import { loadOf } from "../lib/load";
 import { useSubmit } from "../lib/useSubmit";
 import { useYear } from "../lib/year";
@@ -9,17 +10,21 @@ import type { Client, Remittance } from "../lib/types";
 import { usd, fmtDate, toDateInput, fromDateInput } from "../lib/pb";
 import CompanyHeader from "../components/CompanyHeader";
 import { LoadCard } from "../components/loading";
-import { Button, ErrorText, Field, FormActions, Input, Modal, MoneyInput, Select, TableCard } from "../components/ui";
+import {
+  AddButton,
+  Button,
+  EmptyRow,
+  ErrorText,
+  Field,
+  FormActions,
+  Input,
+  Modal,
+  MoneyInput,
+  Select,
+  TableCard,
+} from "../components/ui";
 
 const empty = { client: "", platform: "", amount_usd: "", pay_day: "", notes: "" };
-
-// Local date (not UTC) for the date input, per the app's calendar-date convention.
-function todayInput(): string {
-  const d = new Date();
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const dd = String(d.getDate()).padStart(2, "0");
-  return `${d.getFullYear()}-${mm}-${dd}`;
-}
 
 // Default remittance value from the client's reference amount, assuming
 // 40h/week and 4 weeks/month:
@@ -40,7 +45,7 @@ function defaultAmount(c: Client): string {
 
 export default function Remittances() {
   const { list, create, update, remove } = useCollection<Remittance>("remittances", {
-    sort: "pay_day",
+    sort: "-pay_day",
     expand: "client",
   });
   const clients = useCollection<Client>("clients", { sort: "name" });
@@ -74,7 +79,7 @@ export default function Remittances() {
 
   function openNew() {
     setEditing(null);
-    setForm({ ...empty, pay_day: todayInput() });
+    setForm({ ...empty, pay_day: localDay(new Date()) });
     saving.reset();
     setOpen(true);
   }
@@ -111,14 +116,14 @@ export default function Remittances() {
   const load = loadOf(list, clients.list, platforms.list);
 
   function removeOne(r: Remittance) {
-    if (!confirmDelete(`remessa de ${r.expand?.client?.name ?? ""}, ${fmtDate(r.pay_day)}`)) return;
+    if (!confirmDelete(`remessa de ${r.expand?.client?.name ?? usd(r.amount_usd)}, ${fmtDate(r.pay_day)}`)) return;
     deleting.run(() => remove.mutateAsync(r.id), "Não foi possível excluir a remessa.");
   }
 
   return (
     <div className="space-y-6">
       <CompanyHeader title="Remessas">
-        <Button disabled={load.status !== "ready"} onClick={openNew}>+ Adicionar</Button>
+        <AddButton disabled={load.status !== "ready"} onClick={openNew} />
       </CompanyHeader>
 
       <ErrorText>{deleting.error}</ErrorText>
@@ -153,11 +158,9 @@ export default function Remittances() {
               </tr>
             ))}
             {rows.length === 0 && (
-              <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-neutral-400 dark:text-neutral-500">
-                  Nenhuma remessa registrada em {periodName}.
-                </td>
-              </tr>
+              <EmptyRow columns={5} message={`Nenhuma remessa registrada em ${periodName}.`}>
+                <AddButton onClick={openNew} />
+              </EmptyRow>
             )}
           </tbody>
           <tfoot className="bg-neutral-50 font-semibold dark:bg-neutral-800/50">
@@ -195,7 +198,7 @@ export default function Remittances() {
                   });
                 }}
               >
-                <option value="">Selecione…</option>
+                <option value="">Selecione...</option>
                 {clientOptions.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -209,7 +212,7 @@ export default function Remittances() {
                 value={form.platform as string}
                 onChange={(e) => setForm({ ...form, platform: e.target.value })}
               >
-                <option value="">Selecione…</option>
+                <option value="">Selecione...</option>
                 {platforms.options(form.platform as string).map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
@@ -230,6 +233,13 @@ export default function Remittances() {
                 required
                 value={form.pay_day as string}
                 onChange={(e) => setForm({ ...form, pay_day: e.target.value })}
+              />
+            </Field>
+            <Field label="Observação" optional>
+              <Input
+                maxLength={500}
+                value={form.notes as string}
+                onChange={(e) => setForm({ ...form, notes: e.target.value })}
               />
             </Field>
             <FormActions saving={saving.saving} error={saving.error} onCancel={() => setOpen(false)} />

@@ -466,8 +466,11 @@ function Shell() {
   const mode = moduleOf(pathname);
   useEffect(() => {
     if (mode !== "config") saveMode(mode);
-    document.title = titleOf(mode);
   }, [mode]);
+  // The page first: a narrow tab shows only the start.
+  useEffect(() => {
+    document.title = [pageName(pathname), MODULE_NAME[mode], "Earnport"].filter(Boolean).join(" · ");
+  }, [mode, pathname]);
   // What Voltar goes back to, and with which period.
   const lastPage = useRef("");
   useEffect(() => {

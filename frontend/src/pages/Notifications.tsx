@@ -73,7 +73,7 @@ export default function Notifications() {
       setStatus({ ok: true, text: "Teste enviado" });
     } catch (e) {
       const { message } = (e as { response?: { message?: string } }).response ?? {};
-      setStatus({ ok: false, text: `Falhou: ${message || "servidor sem resposta"}` });
+      setStatus({ ok: false, text: message ? `Teste não enviado: ${message}` : "Servidor sem resposta." });
     } finally {
       setTesting(false);
     }
@@ -86,10 +86,10 @@ export default function Notifications() {
   if (load.status !== "ready") return <LoadCard load={load} what="a configuração" />;
 
   return (
-    <div className="max-w-xl space-y-4">
+    <div className="space-y-4">
       <Card className="p-5">
         <form onSubmit={save} onChange={() => setStatus(null)} className="space-y-4">
-          <Field label="URL do webhook">
+          <Field label="URL do webhook" optional>
             <Input
               type="url"
               inputMode="url"
@@ -106,7 +106,7 @@ export default function Notifications() {
               : "Nenhum webhook configurado."}
           </p>
 
-          <Field label="Endereço do app">
+          <Field label="Endereço do app" optional>
             <Input
               type="url"
               inputMode="url"
@@ -126,7 +126,7 @@ export default function Notifications() {
               checked={weekly}
               onChange={(event) => setWeekly(event.target.checked)}
               disabled={busy}
-              className="h-4 w-4 cursor-pointer accent-neutral-900 dark:accent-neutral-100"
+              className="cursor-pointer"
             />
             Avisar pendências toda semana
           </label>
@@ -140,10 +140,10 @@ export default function Notifications() {
 
           <div className="flex flex-wrap items-center gap-3">
             <Button type="submit" disabled={busy}>
-              {saving ? "Salvando…" : "Salvar"}
+              {saving ? "Salvando..." : "Salvar"}
             </Button>
             <Button type="button" variant="ghost" onClick={test} disabled={busy || testing || !url.trim()}>
-              {testing ? "Testando…" : "Testar"}
+              {testing ? "Testando..." : "Testar"}
             </Button>
             <SaveStatus status={status} />
           </div>

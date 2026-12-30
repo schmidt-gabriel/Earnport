@@ -11,12 +11,14 @@ import {
 } from "../lib/account";
 import { assetDifferences, assetNote, type AssetMatch } from "../lib/assets";
 import { anchor } from "../lib/pending";
-import { isMonth, latestYear, periodOf } from "../lib/period";
+import { isMonth, latestYear, newestFirst, periodOf } from "../lib/period";
 import { usePicked } from "../lib/usePicked";
 import { ColumnChart, LineChart } from "./charts";
-import { PeriodHeader, monthLabel } from "./spending";
-import { InvestmentTransfers, WARN, dayMonth } from "./statements";
-import { Card } from "./ui";
+import { brlTick, monthTicks } from "../lib/labels";
+import { WARN } from "../lib/tone";
+import { PeriodHeader } from "./spending";
+import { InvestmentTransfers, dayMonth } from "./statements";
+import { Card, CardTitle } from "./ui";
 
 // The parts of Conta investimento that come from the broker's statement.
 
@@ -34,9 +36,9 @@ export function AssetDifferences({ matches }: { matches: AssetMatch[] }) {
   if (!wrong.length) return null;
   return (
     <Card className="p-4">
-      <h2 className="font-semibold">Não bate com o extrato</h2>
+      <CardTitle>Não bate com o extrato</CardTitle>
       <ul className="mt-2 divide-y divide-neutral-100 dark:divide-neutral-800">
-        {wrong.map((m, i) => (
+        {newestFirst(wrong, (m) => m.date).map((m, i) => (
           <li key={i} data-item={anchor.asset(m)} className="flex items-center justify-between gap-4 py-2 text-sm tabular-nums">
             <div className="min-w-0">
               <p>{m.name}</p>
@@ -59,8 +61,8 @@ export function AssetDifferences({ matches }: { matches: AssetMatch[] }) {
 function Purchases({ kinds }: { kinds: ReturnType<typeof brokerSummary>["kinds"] }) {
   return (
     <Card className="p-4">
-      <h2 className="text-sm font-semibold text-neutral-700 dark:text-neutral-300">Aplicações e rendimentos</h2>
-      <p className="mt-0.5 text-[11px] text-neutral-400 dark:text-neutral-500">Por tipo</p>
+      <CardTitle note="Por tipo">Aplicações e rendimentos</CardTitle>
+      {!kinds.length && <p className="mt-3 text-sm text-neutral-500 dark:text-neutral-400">Nada no período.</p>}
       <div className="mt-3 divide-y divide-neutral-100 text-sm tabular-nums dark:divide-neutral-800">
         {kinds.map((k) => (
           <details key={k.kind}>
@@ -72,7 +74,7 @@ function Purchases({ kinds }: { kinds: ReturnType<typeof brokerSummary>["kinds"]
               <span className="font-medium">{brl(Math.abs(k.total))}</span>
             </summary>
             <ul className="pb-2 text-xs text-neutral-500 dark:text-neutral-400">
-              {k.transactions.map((t) => (
+              {newestFirst(k.transactions, (t) => t.date).map((t) => (
                 <li key={t.id} className="flex justify-between gap-4 py-1">
                   <span className="shrink-0">{fmtDate(t.date)}</span>
                   <span className="min-w-0 flex-1">{t.description}</span>
@@ -107,13 +109,16 @@ export function BrokerMovements({
     isMonth(period)
       ? months.slice(0, months.indexOf(period) + 1).slice(-CHART_MONTHS)
       : months.filter((m) => m.startsWith(period));
-  const flows = chartMonths.map((m) => {
+  const flowLabels = monthTicks(chartMonths);
+  const flows = chartMonths.map((m, i) => {
     const s = brokerSummary(broker.filter((t) => t.date.startsWith(m)));
     // A month that took out more than it put in has no column to draw.
-    return { label: monthLabel(m), values: [Math.max(0, s.received), Math.max(0, s.applied)] };
+    return { label: flowLabels[i], values: [Math.max(0, s.received), Math.max(0, s.applied)] };
   });
-  const balances = closingBalances(current, isMonth(period) ? 10 : 7).map((b) => ({
-    label: isMonth(period) ? dayMonth(b.period) : monthLabel(b.period),
+  const closing = closingBalances(current, isMonth(period) ? 10 : 7);
+  const closingLabels = isMonth(period) ? closing.map((b) => dayMonth(b.period)) : monthTicks(closing.map((b) => b.period));
+  const balances = closing.map((b, i) => ({
+    label: closingLabels[i],
     values: [b.balance],
   }));
 
@@ -141,8 +146,7 @@ export function BrokerMovements({
             { key: "applied", label: "Aplicado", color: APPLIED },
           ]}
           format={brl}
-          tick={(v) => num(v)}
-          halfWidth
+          tick={brlTick}
           height={320}
         />
         <LineChart
@@ -152,8 +156,7 @@ export function BrokerMovements({
           color={RECEIVED}
           label="Saldo"
           format={brl}
-          tick={(v) => num(Math.round(v))}
-          halfWidth
+          tick={brlTick}
           height={320}
         />
       </div>
