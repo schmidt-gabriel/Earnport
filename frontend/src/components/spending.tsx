@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { merchantKey } from "../lib/card";
 import { brl, fmtDate, num, pct } from "../lib/pb";
-import { MONTHS, isMonth, monthLabel } from "../lib/period";
+import { MONTHS, isMonth, monthLabel, periodLabel } from "../lib/period";
 import { CardIcon, categoryIcon, type IconName } from "./cardIcons";
 import { Button, Card, Field, Input, Modal, PageHeader, Select } from "./ui";
 
@@ -94,6 +94,8 @@ export function Segmented({
 // the selected one. No month selected is the whole year; the selected month,
 // clicked again, clears, unless `monthRequired`. Without `months`, only the years.
 //
+// The subtitle starts with the period in words, as no month selected says little.
+//
 // PageHeader places the lists. Their size follows the header's own width too, so
 // that five years fit: beside the title from 61rem (in a smaller text up to
 // 68rem), and on one line below it from 44rem. Narrower than that, each list has
@@ -104,13 +106,15 @@ export function PeriodHeader({
   years,
   months,
   period,
+  shown = periodLabel(period),
   onPeriod,
   monthRequired = false,
   section = false,
   children,
 }: {
   title: string;
-  subtitle?: string;
+  subtitle?: string; // after the period
+  shown?: string; // the period in words
   years: string[];
   months?: string[]; // "YYYY-MM", of every year
   period: string; // "YYYY" or "YYYY-MM"
@@ -123,7 +127,14 @@ export function PeriodHeader({
   return (
     <PageHeader
       title={title}
-      subtitle={subtitle}
+      subtitle={
+        <>
+          <span className="font-medium text-neutral-800 dark:text-neutral-200">{shown}</span>
+          {shown && subtitle && " · "}
+          {/* The line is kept while the data loads. */}
+          {subtitle || (!shown && "\u00A0")}
+        </>
+      }
       section={section}
       center={
         // The height is kept while the data loads.

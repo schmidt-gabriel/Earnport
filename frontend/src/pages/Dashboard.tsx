@@ -131,7 +131,7 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-4">
-      <CompanyHeader monthly title="Geral" subtitle={`${year} · cards de ${monthName.toLowerCase()}`} />
+      <CompanyHeader monthly title="Geral" subtitle={`cards de ${monthName.toLowerCase()}`} />
 
       <YearSummary />
 

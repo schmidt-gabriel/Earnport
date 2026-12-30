@@ -221,7 +221,9 @@ threshold for every page: the lists sit on the title's line or, where that does 
 below it. On a phone each list has its own line, so the year stays in sight while the months scroll. A period is
 one string, "2026" or "2026-03" (`isMonth` in `lib/period.ts`, pure), which the dates in it start with.
 No month selected is the whole year, clicking the selected month clears it, and choosing a year shows
-all of it. The 12 months are always listed, so switching never moves anything; one without data
+all of it. The subtitle starts with what is shown, in words (`periodLabel`): "Dezembro de 2026" or
+"Ano de 2026", "Fatura de dezembro de 2026" on Cartão. It is one line that never wraps, whatever the
+period; on a narrow header it runs below the lists or the actions. The 12 months are always listed, so switching never moves anything; one without data
 (on CPF) or still to come (on CNPJ) is disabled.
 
 Each page says what it opens on, as the last argument of `periodOf` (nothing picked is "", never a

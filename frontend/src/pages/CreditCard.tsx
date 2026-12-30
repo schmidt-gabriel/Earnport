@@ -25,7 +25,7 @@ import {
   type MonthInvoice,
   type ParsedTransaction,
 } from "../lib/card";
-import { latestMonth, periodOf } from "../lib/period";
+import { invoicesLabel, latestMonth, periodOf } from "../lib/period";
 import { ColumnChart } from "../components/charts";
 import {
   CategoryBreakdown,
@@ -365,7 +365,7 @@ export default function CreditCard() {
     <div className="viz space-y-6">
       <PeriodHeader
         title="Cartão"
-        subtitle="Faturas importadas do CSV"
+        shown={invoicesLabel(period)}
         years={[...new Set(months.map((m) => m.slice(0, 4)))]}
         months={months}
         period={period}
