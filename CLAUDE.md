@@ -32,12 +32,14 @@ backend/
   internal/
     tax/                        # Lucro Presumido engine (pure) + tests
     fx/                         # USD/BRL rate client (AwesomeAPI) + tests
+    pending/                    # counts what Pendências lists: runs the frontend's rules (bundle.js) in goja
     api/                        # custom endpoints + record hooks
       tax.go                    # /api/tax/compute, /api/tax/lock|unlock, /api/fx, Register()
       tax_periods.go            # quarterly assessment + auto-lock state machine
       export.go                 # /api/export/* and /api/import/backup
       autoregister.go           # auto-debited recurring services post their expense
-      notify.go                 # investment webhook: maturity notices
+      notify.go                 # webhook: maturity notices and the test
+      pending.go                # webhook: weekly count of what is pending
       card.go                   # /api/card/import (replaces a month's card invoice)
       account.go                # /api/account/import (replaces the period a statement covers)
 frontend/
@@ -54,7 +56,8 @@ frontend/
                                 # coverage (months not imported in full), forecast,
                                 # yearFigures (CNPJ totals of a year and what Comparativo charts),
                                 # taxes (IRRF by month and the next payment of Impostos),
-                                # pending (what every page flags, one list),
+                                # pending (what every page flags, one list), pendingLists (what it reads),
+                                # pendingBundle (the same rules for the backend),
                                 # labels (names at the end of the lines of a chart), confirm (before deleting)
   src/components/               # ui primitives, Layout,
                                 # OverviewSections (year strip + month cards of
@@ -72,6 +75,7 @@ make up          # docker: backend :8090 + frontend :5173
 make backend     # local: go run . serve --http=127.0.0.1:8090
 make frontend    # local: vite dev :5173
 make test        # backend and frontend tests
+make bundle      # after changing what Pendências runs: writes backend/internal/pending again
 ```
 
 ### Tests
@@ -89,6 +93,16 @@ imports without extension. They cover the pure modules only: no React, no browse
 no dependence on today's date or the time zone. `tsc` does not check them, as that would need
 `@types/node`. `.github/workflows/test.yml` runs everything on each PR and on main, the frontend in UTC
 and in São Paulo time; `docker-publish.yml` does not wait for it.
+
+**The rules of Pendências run in two places**: the browser and, for the weekly notice, the backend. After changing
+anything `lib/pending.ts` reaches, run `npm run bundle:pending` in `frontend/` and commit what it writes: `bundle.js`
+(embedded in the binary, never edited by hand) and `testdata/pending.json`, node's answers to the invented data of
+`tests/pendingFixture.ts`, which `go test` compares with goja's. A new kind of line gets a record there. CI fails when either
+is out of date. goja is not a browser: `lib/pendingBundle.ts` lists what those modules must not use. Without Node:
+
+```bash
+docker run --rm -v "$PWD:/repo" -v /repo/frontend/node_modules -w /repo/frontend node:22-alpine sh -c "npm ci && npm run bundle:pending"
+```
 
 Login (single account): on a fresh DB, PocketBase prints a `pbinstall` link on
 startup (replace `0.0.0.0` with `localhost`) to create the first **superuser**.
@@ -119,7 +133,8 @@ Regenerate it from the running DB: `GET /api/export/backup` piped to the file.
 
 A backup from before the company's CNPJ number was dropped still carries `settings.cnpj`, and one from before the
 typed account balance was dropped `settings_invest.account_balance` and `account_balance_at`: the import ignores them,
-like any field the schema does not have.
+like any field the schema does not have. One from before the weekly notice of what is pending has none of its fields:
+overwriting with it leaves the notice on, for both sides and without a link, even if it was off.
 
 A backup exported **before** platforms became relations stores platform names and is
 refused by the import (422). Convert it first; names missing from the platform list
@@ -162,9 +177,10 @@ daily|maturity|market, maturity; `selic` only pairs with `tesouro`, `cdi` never 
 "not set", added by `migrations/1752030000_invest_current_value.go`),
 `settings_invest` (singleton: cdi_rate (0 = not informed), optional ipca_rate and selic_rate estimates
 each with its `*_set` flag, cash_balance (no longer used), card_closing_day and
-card_due_day (1 to 31, 0 = not set), notification_webhook_url),
+card_due_day (1 to 31, 0 = not set), notification_webhook_url, pending_notice on|off (empty = on),
+pending_notice_side both|pj|pf (empty = both), app_url (origin only, for the link)),
 `notifications_invest` (key unique, event, sent_at: log of webhook notices
-already delivered; operational, left out of exports),
+already delivered and of the last week whose pending count was dealt with; operational, left out of exports),
 `fiis_invest` (ticker, quantity, average_price, current_price, quoted_at,
 broker), `fii_dividends_invest` (fii relation, payment_date, amount),
 `card_invoices_invest` (month "YYYY-MM", unique, paid_elsewhere), `card_transactions_invest` (invoice
@@ -210,7 +226,7 @@ two can never disagree; localStorage only remembers which side to land on after 
 reload: `/` leads to the Geral of the side last used.
 
 **Every address is defined once, in `ROUTES` (`lib/routes.ts`)**: links, menu, router and `pending.ts` read it from
-there, never as a literal. A page lives at `/pj/<name>` or `/pf/<name>`, in Portuguese, lowercase and without accents,
+there, never as a literal, and its name in the menu from `PAGE_NAME`, beside it. A page lives at `/pj/<name>` or `/pf/<name>`, in Portuguese, lowercase and without accents,
 after its name in the menu or the short form of it (`lucros`, `tesouro`, `fiis`). The CNPJ pages used to be at the root
 and Renda Fixa at `/pf`: `redirectOf` maps the old addresses, and `Elsewhere` (`App.tsx`) replaces them, keeping query and
 hash; an unknown address leads to Geral. A page that moves again gets a line there. The sidebar
@@ -252,7 +268,7 @@ section is its own route, `/config/<key>`; `/config` and unknown keys redirect t
 one. The sections and their sidebar groups (**CNPJ**, **CPF**, **Geral**) are listed
 once, in `configGroups` (`pages/Config.tsx`), which also gives the page its heading, so a
 section does not repeat its own name. What serves both sides goes under **Geral**, like
-Rotinas (CNPJ expenses and CPF maturity notices).
+Rotinas (CNPJ expenses and the notices) and Notificações.
 
 ### CPF: a carteira
 
@@ -517,7 +533,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   service name. Services carry `payment_type` (auto|manual); a
   **manual** one is registered by clicking "Registrar" (Despesas) or "+ Despesa". An
   **auto** one posts its expense automatically on the due date: `autoRegisterAutoServices`
-  in `api/autoregister.go` runs on startup and daily (cron 06:00), creating a paid expense
+  in `api/autoregister.go` runs on startup and daily (cron 06:00, local time), creating a paid expense
   (payee = service name, category = service category, amount = default_amount) for the
   current month once `exp_day` is reached, skipping any already recorded. Only the current month is handled. The same
   routine also marks any **scheduled expense** with `payment_type=auto` (a "despesa a pagar"
@@ -530,10 +546,18 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   under `maturity:<id>:<date>:<threshold>`, so it goes out once; a missed day falls into the
   next window, editing the maturity re-arms them, and a failed POST is not logged, so the
   next run retries it. Config → Notificações has a "Testar" button that POSTs
-  `{event: "test", text}` to the URL as typed (saved or not) via
-  `POST /api/invest/notifications/test {url}`; it is not logged.
+  `{event: "test", text}`, a weekly notice with invented numbers, to the URL as typed (saved or not) via
+  `POST /api/invest/notifications/test {url, app_url}`; it is not logged.
+  Last comes the **weekly notice of what is pending** (`api/pending.go`): on Mondays from 06:00 on, or at the next run of
+  that week when the server was off, `{event: "pending.weekly", text, total, url, pages: [{side, page, count}]}`. It is
+  **only counts, never a name, date or amount**. Nothing pending sends nothing. `pending:<ISO week>` in
+  `notifications_invest` marks the week as dealt with, sent or not, and replaces the one before; a failed POST leaves it
+  open. The week of the install, or one that finds the notice off or without a webhook, is let go: it starts on the next
+  Monday. The check takes seconds, so it runs in the background, capped at 60s and one at a time; when it fails,
+  `{event: "pending.failed", text}` goes out instead, once, and the reason is logged. `internal/pending` has no rule of
+  its own: see **Tests**.
   All of it can be triggered manually via `POST /api/maintenance/auto-register` (Config → Rotinas →
-  "Rodar agora"), which returns `{created, paid, notified}`.
+  "Rodar agora"), which returns `{created, paid, notified, checking}` (`checking`: the weekly check began).
 - **Despesa: recebedor x categoria.** `expenses.payee` ("Recebedor") is who was paid
   ("Unimed"); `category` is what groups it ("Health insurance") and is what the CNPJ Geral
   breakdown and the recurring-service matching aggregate on. Both are free text and the
@@ -704,6 +728,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   from the day it was added on (`overduePayments`; Despesas shows the whole month it was added in); any expense
   of its name in the month takes its place, so the list says nothing when Despesas shows both. Its line
   opens the form dated in that month, as "Registrar" does there (`paymentDate`).
+  The same list, counted by page, is the weekly notice of the webhook; both read what `LISTS` (`lib/pendingLists.ts`) says.
   `PendingProvider` (`lib/usePending.tsx`), mounted once in `Layout`, feeds the sidebar, the chip in the top bar of a
   phone and the page. Nothing shows at zero or while loading, and a list that fails shows "!" and
   "Não foi possível conferir", never a number; the counts by page stay for the side that did load. A reload that

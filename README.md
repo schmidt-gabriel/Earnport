@@ -122,6 +122,16 @@ The old `FABE_MASTER_*` variables remain accepted during migration.
 Uma possível evolução futura é atualizar cotações e importar proventos
 automaticamente. A versão atual usa somente os valores informados pelo usuário.
 
+## Avisos
+
+Em Config → Notificações, informe a URL de um webhook (Slack, Google Chat, uma automação) para receber:
+
+- **Pendências:** às segundas, às 06:00, quantas há em cada página, sem nomes, datas nem valores. Vem ligado; dá para
+  desligar, escolher só CNPJ ou só CPF e informar o endereço do app, que vira o link do aviso. Sem pendências, nada é enviado.
+- **Títulos a vencer:** 7, 3 e 1 dia antes e no dia.
+
+"Testar" envia um exemplo com números inventados. Sem URL, nada é enviado.
+
 ## Tax parameters
 
 Rates live in the `settings` collection (editable, no code changes):
