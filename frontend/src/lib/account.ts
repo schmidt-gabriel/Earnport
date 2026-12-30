@@ -151,7 +151,7 @@ export const partyOf = (description: string) =>
 // Paying someone and being paid by them are categorized apart.
 export const partyKey = (t: StatementRow) => `${directionOf(t)}:${merchantKey(partyOf(t.description))}`;
 
-const isCardBill = (t: StatementRow) => t.amount < 0 && /^PAGAMENTO D[EA] FATURA/.test(merchantKey(t.description));
+export const isCardBill = (t: StatementRow) => t.amount < 0 && /^PAGAMENTO D[EA] FATURA/.test(merchantKey(t.description));
 
 function inferAccountCategory(t: StatementRow): string {
   const description = merchantKey(t.description);
@@ -340,16 +340,21 @@ export const cardBills = (transactions: AccountTransaction[], invoices: CardInvo
 export const billDate = (b: BillMatch, latest: string) =>
   b.paidAt || (b.elsewhere && b.month < latest ? b.month : latest);
 
-// Whether the statement should show the payment of a bill and does not: it covers the
-// due day (the month's last one when not set), which a weekend moves to Monday, and
-// goes on after it.
-export function billUnpaid(b: BillMatch, statement: { from: string; to: string }, dueDay = 0) {
-  if (b.paidAt || b.elsewhere || cents(b.total) <= 0) return false;
-  const [year, month] = b.month.split("-").map(Number);
+// The day the bill of a month is due: the month's last one when not set, and a
+// weekend moves it to Monday.
+export function billDueDate(billMonth: string, dueDay = 0) {
+  const [year, month] = billMonth.split("-").map(Number);
   const length = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const due = new Date(Date.UTC(year, month - 1, Math.min(dueDay || length, length)));
   while (due.getUTCDay() % 6 === 0) due.setUTCDate(due.getUTCDate() + 1);
-  const day = due.toISOString().slice(0, 10);
+  return due.toISOString().slice(0, 10);
+}
+
+// Whether the statement should show the payment of a bill and does not: it covers the
+// due day and goes on after it.
+export function billUnpaid(b: BillMatch, statement: { from: string; to: string }, dueDay = 0) {
+  if (b.paidAt || b.elsewhere || cents(b.total) <= 0) return false;
+  const day = billDueDate(b.month, dueDay);
   return statement.from.slice(0, 10) <= day && statement.to.slice(0, 10) > day;
 }
 

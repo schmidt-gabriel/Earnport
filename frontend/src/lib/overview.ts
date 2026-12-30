@@ -2,15 +2,19 @@
 import {
   CARD_BILL,
   accountCategoryOf,
+  billDueDate,
+  billUnpaid,
+  cardBills,
   cents,
-  matchCardBills,
+  isCardBill,
   partyOf,
   sideOf,
   type AccountTransaction,
+  type BillMatch,
 } from "./account";
 import { byPayee, categoryOf, type CardInvoice, type CardTransaction } from "./card";
 import { wholeMonths, type Period } from "./coverage";
-import { isMonth } from "./period";
+import { isMonth, monthLabel } from "./period";
 
 export interface SpentRow {
   id: string;
@@ -36,17 +40,16 @@ export function paidPurchases(
   invoices: CardInvoice[],
   purchases: CardTransaction[],
 ) {
-  const byInvoice = invoices.map((i) => {
-    const rows = purchases.filter((p) => p.invoice === i.id);
-    return { month: i.month, rows, total: rows.reduce((s, p) => s + p.amount, 0) };
-  });
-  const { bills } = matchCardBills(transactions, byInvoice);
+  const { bills } = cardBills(transactions, invoices, purchases);
   const paid = new Map<string, CardTransaction[]>();
   for (const bill of bills) {
     if (!bill.paidAt || cents(bill.paid) !== cents(bill.total)) continue;
-    const payment = transactions.find((t) => t.date === bill.paidAt && cents(t.amount) === -cents(bill.total));
-    const invoice = byInvoice.find((i) => i.month === bill.month);
-    if (payment && invoice) paid.set(payment.id, invoice.rows);
+    // Two invoices of one total may be paid at the same moment, each by its own payment.
+    const payment = transactions.find(
+      (t) => isCardBill(t) && !paid.has(t.id) && t.date === bill.paidAt && cents(t.amount) === -cents(bill.total),
+    );
+    const invoice = invoices.find((i) => i.month === bill.month);
+    if (payment && invoice) paid.set(payment.id, purchases.filter((p) => p.invoice === invoice.id));
   }
   return paid;
 }
@@ -99,8 +102,7 @@ export function cardByMonth(
   accountRules: Map<string, string>,
   cardRules: Map<string, string>,
   paid: Map<string, CardTransaction[]>,
-  invoices: CardInvoice[],
-  periods: Period[], // of the invoices
+  gapOf: (month: string) => string, // cardGap
 ): CardMonth[] {
   return months.map((month) => {
     const ofMonth = transactions.filter((t) => t.date.startsWith(month));
@@ -108,17 +110,29 @@ export function cardByMonth(
     const card = groups.reduce((s, g) => s + g.card, 0);
     const bill = groups.find((g) => g.category === CARD_BILL)?.account ?? 0;
     const found = bill || groups.some((g) => g.rows.some((r) => r.source === "card"));
-    return { month, card, payment: bill, missing: found ? "" : whyMissing(month, invoices, periods) };
+    return { month, card, payment: bill, missing: found ? "" : gapOf(month) };
   });
 }
 
-function whyMissing(month: string, invoices: CardInvoice[], periods: Period[]) {
+// Why a month has nothing on the card, from what is stored of its invoice.
+export function cardGap(
+  month: string,
+  bills: BillMatch[],
+  periods: Period[], // of the invoices
+  { from, to, today, dueDay }: { from: string; to: string; today: string; dueDay?: number }, // from, to: the statement
+) {
   const state = periods.find((p) => p.month === month)?.state;
-  const invoice = invoices.find((i) => i.month === month);
-  if (invoice?.paid_elsewhere) return "Paga de outra forma";
-  // Not listed after the first one: it has not closed yet.
-  if (state === "open" || (!state && periods.length && month > periods[0].month)) return "Fatura em aberto";
-  return invoice ? "Sem pagamento na conta" : "Fatura não importada";
+  // Before the first invoice stored none is expected, as in the alerts.
+  if (!periods.length || month < periods[0].month) return "Sem fatura";
+  if (state === "missing") return "Fatura não importada";
+  const bill = bills.find((b) => b.month === month);
+  if (bill?.paidAt) return `Paga em ${monthLabel(bill.paidAt)}`;
+  if (bill?.elsewhere) return "Paga de outra forma";
+  // With no state it has not closed yet either.
+  if (!bill || !state || state === "open") return "Fatura em aberto";
+  if (cents(bill.total) <= 0) return "Sem valor a pagar";
+  if (billUnpaid(bill, { from, to }, dueDay)) return "Sem pagamento na conta";
+  return billDueDate(month, dueDay) >= today ? "A vencer" : "Extrato incompleto";
 }
 
 const AVERAGE_MONTHS = 12; // at most, a year

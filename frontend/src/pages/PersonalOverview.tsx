@@ -7,13 +7,14 @@ import { Card } from "../components/ui";
 import {
   accountRuleMap,
   accountSummary,
+  cardBills,
   partyOf,
   type AccountRule,
   type AccountTransaction,
 } from "../lib/account";
 import type { CardInvoice, CardRule, CardTransaction } from "../lib/card";
 import { invoiceAlerts, statementAlerts } from "../lib/coverage";
-import { cardByMonth, monthlyAverage, paidPurchases, spentByCategory, topSpent, type SpentRow } from "../lib/overview";
+import { cardByMonth, cardGap, monthlyAverage, paidPurchases, spentByCategory, topSpent, type SpentRow } from "../lib/overview";
 import { brl, num } from "../lib/pb";
 import type { ProfitDistribution } from "../lib/types";
 import { useArrival } from "../lib/useArrival";
@@ -47,7 +48,7 @@ export default function PersonalOverview() {
   const profits = useCollection<ProfitDistribution>("profit_distributions", { sort: "month" });
   const [picked, setPicked] = useState("");
 
-  const { today, periods, ...coverage } = usePersonalCoverage();
+  const { today, dueDay, periods, ...coverage } = usePersonalCoverage();
   const alerts = [...statementAlerts(periods.statement, today, true), ...invoiceAlerts(periods.invoices)];
 
   const lists = [transactions.list, accountRules.list, invoices.list, purchases.list, cardRules.list, profits.list];
@@ -96,7 +97,11 @@ export default function PersonalOverview() {
     const s = summaryOf(m);
     return { label: labelOf(m), values: [s.income, s.spending] };
   });
-  const cardMonths = cardByMonth(chartMonths, all, rules, byMerchant, paid, invoices.list.data ?? [], periods.invoices);
+  const { bills } = cardBills(all, invoices.list.data ?? [], purchases.list.data ?? []);
+  const covered = { from: all[0]?.date ?? "", to: all.at(-1)?.date ?? "", today, dueDay };
+  const cardMonths = cardByMonth(chartMonths, all, rules, byMerchant, paid, (m) =>
+    cardGap(m, bills, periods.invoices, covered),
+  );
   const hasCard = cardMonths.some((m) => !m.missing);
   const onlyPaid = cardMonths.some((m) => m.payment);
 

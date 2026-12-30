@@ -451,6 +451,8 @@ export function ColumnChart({
                       y={padTop + plotH - 8}
                       textAnchor="middle"
                       className={axis}
+                      role="img"
+                      aria-label={`${d.label}: ${d.missing}`}
                       tabIndex={0}
                       onFocus={() => setTip({ x: padLeft + band * di + band / 2, y: padTop + plotH - 24, title: d.label, rows: rowsFor(d) })}
                       onBlur={() => setTip(null)}
