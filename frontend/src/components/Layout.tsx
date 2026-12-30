@@ -12,18 +12,26 @@ import { CardIcon, type IconName } from "./cardIcons";
 
 const { pj, pf } = ROUTES;
 
-// Pages with a year or month period, separated from the annual ones.
-const navMonthly: NavItem[] = [
-  { to: pj.overview, label: "Geral", icon: "grid" },
-  { to: pj.remittances, label: "Remessas", icon: "globe", creates: true },
-  { to: pj.imports, label: "Notas Fiscais", icon: "file", creates: true },
-  { to: pj.expenses, label: "Despesas", icon: "arrowOut", creates: true },
-  { to: pj.account, label: "Conta", icon: "bank", creates: true },
-];
-const navAnnual: NavItem[] = [
-  { to: pj.profits, label: "Distribuição de Lucros", icon: "pie", creates: true },
-  { to: pj.taxes, label: "Impostos", icon: "percent" },
-  { to: pj.comparison, label: "Comparativo", icon: "bars" },
+// Geral stands alone at the top; the other pages go in titled groups.
+const navPJ: NavGroup[] = [
+  { items: [{ to: pj.overview, label: "Geral", icon: "grid" }] },
+  {
+    label: "Financeiro",
+    items: [
+      { to: pj.remittances, label: "Remessas", icon: "globe", creates: true },
+      { to: pj.imports, label: "Notas Fiscais", icon: "file", creates: true },
+      { to: pj.expenses, label: "Despesas", icon: "arrowOut", creates: true },
+      { to: pj.account, label: "Conta", icon: "bank", creates: true },
+    ],
+  },
+  {
+    label: "Resultados",
+    items: [
+      { to: pj.profits, label: "Distribuição de Lucros", icon: "pie", creates: true },
+      { to: pj.taxes, label: "Impostos", icon: "percent" },
+      { to: pj.comparison, label: "Comparativo", icon: "bars" },
+    ],
+  },
 ];
 
 // CPF: a separate app sharing the same DB (collections suffixed
@@ -51,6 +59,8 @@ const navConfig: NavGroup[] = configGroups.map((g) => ({
   items: g.sections.map((s) => ({ to: `/config/${s.key}`, label: s.label, icon: s.icon })),
 }));
 
+const NAV: Record<Module, NavGroup[]> = { pj: navPJ, pf: navPF, config: navConfig };
+
 const titleOf = (mode: Module) => `Earnport · ${MODULE_NAME[mode]}`;
 
 type NavItem = { to: string; label: string; icon: IconName; creates?: boolean };
@@ -59,9 +69,7 @@ type NavGroup = { label?: string; items: NavItem[] };
 const PENDING = "Pendências";
 
 const navAll: NavItem[] = [
-  ...navMonthly,
-  ...navAnnual,
-  ...[...navPF, ...navConfig].flatMap((g) => g.items),
+  ...Object.values(NAV).flatMap((groups) => groups.flatMap((g) => g.items)),
   ...(["pj", "pf"] as const).map((mode) => ({ to: ROUTES[mode].pending, label: PENDING, icon: "checklist" as const })),
 ];
 
@@ -288,37 +296,23 @@ function Sidebar({ mode, collapsed = false, toggle }: { mode: Module; collapsed?
       <Divider />
       <nav className="flex-1 space-y-1">
         <PendingRow mode={mode} collapsed={collapsed} />
-        {mode !== "pj" ? (
-          (mode === "pf" ? navPF : navConfig).map((group, i) => (
-            <div
-              key={group.label ?? "geral"}
-              role="group"
-              aria-label={group.label}
-              className={`space-y-1 pb-2 ${
-                i ? `border-t border-neutral-200 dark:border-neutral-800 ${collapsed ? "pt-2" : "pt-3"}` : ""
-              }`}
-            >
-              {group.label && !collapsed && (
-                <p className="px-2.5 pb-1 text-xs font-medium text-neutral-400 dark:text-neutral-500">
-                  {group.label}
-                </p>
-              )}
-              {group.items.map((item) => (
-                <NavRow key={item.to} item={item} collapsed={collapsed} />
-              ))}
-            </div>
-          ))
-        ) : (
-          <>
-            {navMonthly.map((item) => (
+        {NAV[mode].map((group, i) => (
+          <div
+            key={group.label ?? "geral"}
+            role="group"
+            aria-label={group.label}
+            className={`space-y-1 pb-2 ${
+              i ? `border-t border-neutral-200 dark:border-neutral-800 ${collapsed ? "pt-2" : "pt-3"}` : ""
+            }`}
+          >
+            {group.label && !collapsed && (
+              <p className="px-2.5 pb-1 text-xs font-medium text-neutral-400 dark:text-neutral-500">{group.label}</p>
+            )}
+            {group.items.map((item) => (
               <NavRow key={item.to} item={item} collapsed={collapsed} />
             ))}
-            <Divider />
-            {navAnnual.map((item) => (
-              <NavRow key={item.to} item={item} collapsed={collapsed} />
-            ))}
-          </>
-        )}
+          </div>
+        ))}
       </nav>
 
       <div className="mt-2 space-y-1 border-t border-neutral-200 pt-2 dark:border-neutral-800">
