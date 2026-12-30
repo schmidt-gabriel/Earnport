@@ -1,8 +1,12 @@
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { useArrival } from "../lib/useArrival";
 import { useCollection } from "../lib/useCollection";
 import { confirmDelete } from "../lib/confirm";
+import { loadOf } from "../lib/load";
+import { irrfRewrites } from "../lib/distributions";
+import { useSubmit } from "../lib/useSubmit";
 import { useYear } from "../lib/year";
 import type { ProfitDistribution } from "../lib/types";
 import {
@@ -12,24 +16,27 @@ import {
   irrfShare,
   isPersonalDistribution,
   notesAfterEdit,
-  suggestedIrrf,
 } from "../lib/types";
-import { brl, fmtDate, num, toDateInput, fromDateInput } from "../lib/pb";
+import { brl, fmtDate, num, pb, toDateInput, fromDateInput } from "../lib/pb";
 import CompanyHeader from "../components/CompanyHeader";
-import { Button, Card, Field, Input, Modal, MoneyInput, TableCard } from "../components/ui";
+import { LoadCard } from "../components/loading";
+import { Button, Card, ErrorText, Field, FormActions, Input, Modal, MoneyInput, TableCard } from "../components/ui";
 
 const ANNUAL_LIMIT = 600000; // yearly quota; above it the IRRF stops being refundable
 const yearOf = (d: string) => d.slice(0, 4);
 const monthOf = (d: string) => d.slice(0, 7);
-const round2 = (v: number) => Math.round(v * 100) / 100;
 
 const empty = { month: "", amount: "", notes: "" };
 
 export default function ProfitDistributions() {
-  const { list, create, update, remove } = useCollection<ProfitDistribution>(
+  const { list } = useCollection<ProfitDistribution>(
     "profit_distributions",
     { sort: "-month" },
   );
+  const qc = useQueryClient();
+  // Saving the form, and deleting a row.
+  const saving = useSubmit();
+  const deleting = useSubmit();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<ProfitDistribution | null>(null);
   const [form, setForm] = useState<Record<string, string>>(empty);
@@ -46,39 +53,28 @@ export default function ProfitDistributions() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
-  // The withholding belongs to the month, not to the record, so touching one
-  // record changes every other record's share of it. After any write, rewrite
-  // the whole month's shares. `changed` is the record as it now stands (absent
-  // when it was deleted), `dropId` the one that left this month.
-  async function syncMonth(
-    ym: string,
-    changed?: { id: string; month: string; amount: number; irrf?: number },
-    dropId?: string,
-  ) {
-    const kept = (list.data ?? []).filter(
-      (d) => monthOf(d.month) === ym && d.id !== dropId && d.id !== changed?.id,
-    );
-    const records = changed ? [...kept, changed] : kept;
-    const total = records.reduce((sum, d) => sum + d.amount, 0);
-    const monthIrrf = total > 0 ? suggestedIrrf(total, Number(ym.slice(0, 4))) : 0;
-    await Promise.all(
-      records
-        .filter((d) => {
-          const share = total > 0 ? round2((monthIrrf * d.amount) / total) : 0;
-          return Math.abs((d.irrf ?? 0) - share) >= 0.01;
-        })
-        .map((d) =>
-          update.mutateAsync({
-            id: d.id,
-            data: { irrf: round2((monthIrrf * d.amount) / total) },
-          }),
-        ),
-    );
+  // The withholding belongs to the month, not to the record, so a change of one record
+  // rewrites the share of the others. All in one transaction, over what is stored now:
+  // saved apart, a failure halfway would leave the month with wrong shares.
+  async function change(id: string | undefined, data?: Record<string, unknown> & { month: string; amount: number }) {
+    const stored = (await list.refetch({ throwOnError: true })).data ?? [];
+    const batch = pb.createBatch();
+    const records = batch.collection("profit_distributions");
+    if (!data) records.delete(id!);
+    else {
+      const all = { ...data, irrf: irrfShare(data.month, data.amount, stored, id) };
+      if (id) records.update(id, all);
+      else records.create(all);
+    }
+    for (const other of irrfRewrites(stored, { id, saved: data })) records.update(other.id, { irrf: other.irrf });
+    await batch.send();
+    await qc.invalidateQueries({ queryKey: ["profit_distributions"] });
   }
 
   function openNew() {
     setEditing(null);
     setForm(empty);
+    saving.setError("");
     setOpen(true);
   }
   function openEdit(d: ProfitDistribution) {
@@ -88,35 +84,26 @@ export default function ProfitDistributions() {
       amount: String(d.amount),
       notes: d.notes ?? "",
     });
+    saving.setError("");
     setOpen(true);
   }
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    const amount = Number(form.amount);
     const data = {
       month: fromDateInput(form.month),
-      amount,
-      irrf: irrfShare(form.month, amount, list.data ?? [], editing?.id),
+      amount: Number(form.amount),
       notes: editing ? notesAfterEdit(editing, form.month, form.notes) : form.notes,
     };
-    const saved = editing
-      ? await update.mutateAsync({ id: editing.id, data })
-      : await create.mutateAsync(data);
-    setOpen(false);
-
-    const ym = monthOf(data.month);
-    const from = editing ? monthOf(editing.month) : null;
-    // Moving a record between months leaves both to rebalance.
-    if (from && from !== ym) await syncMonth(from, undefined, editing!.id);
-    await syncMonth(ym, { ...saved, amount, month: data.month });
+    const done = await saving.run(() => change(editing?.id, data), "Não foi possível salvar a distribuição.");
+    if (done) setOpen(false);
   }
 
-  async function removeOne(d: ProfitDistribution) {
+  function removeOne(d: ProfitDistribution) {
     if (!confirmDelete(`distribuição de ${fmtDate(d.month)}, ${brl(d.amount)}`)) return;
-    await remove.mutateAsync(d.id);
-    await syncMonth(monthOf(d.month), undefined, d.id);
+    deleting.run(() => change(d.id), "Não foi possível excluir a distribuição.");
   }
 
+  const load = loadOf(list);
   const { year, setPeriod } = useYear();
   useArrival(!!list.data, (p, id) => {
     if (p) setPeriod(p);
@@ -150,7 +137,7 @@ export default function ProfitDistributions() {
   return (
     <div className="space-y-6">
       <CompanyHeader annual title="Distribuição de Lucros">
-        <Button onClick={openNew}>+ Adicionar</Button>
+        <Button disabled={load.status !== "ready"} onClick={openNew}>+ Adicionar</Button>
       </CompanyHeader>
 
       {Object.entries(byYear)
@@ -196,82 +183,87 @@ export default function ProfitDistributions() {
           );
         })}
 
-      <TableCard>
-        <thead className="bg-neutral-50 text-neutral-500 dark:bg-neutral-800/50 dark:text-neutral-400">
-          <tr>
-            <th className="px-4 py-3 text-left">Mês</th>
-            <th className="px-4 py-3 text-right">Valor</th>
-            <th className="px-4 py-3 text-right">Cota restante no mês</th>
-            <th className="px-4 py-3 text-right">IRRF retido</th>
-            <th className="px-4 py-3" />
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((d) => {
-            const applies = Number(yearOf(d.month)) >= IRRF_START_YEAR;
-            const monthTotal = byMonth[monthOf(d.month)] ?? 0;
-            const cota = IRRF_MONTHLY_LIMIT - monthTotal;
-            const negative = applies && cota < 0;
-            const irrf = d.irrf ?? 0;
-            const expected = divergent.get(d.id);
-            return (
-              <tr key={d.id} className="border-t border-neutral-100 dark:border-neutral-800">
-                <td data-cell="main" className="px-4 py-3 font-medium">
-                  {fmtDate(d.month)}
-                </td>
-                <td data-cell="value" className="px-4 py-3 text-right">{brl(d.amount)}</td>
-                <td
-                  data-label="Cota restante"
-                  className={`px-4 py-3 text-right ${
-                    negative
-                      ? "font-medium text-red-600 dark:text-red-400"
-                      : "text-neutral-600 dark:text-neutral-400"
-                  }`}
-                >
-                  {applies ? brl(cota) : "—"}
-                </td>
-                <td data-label="IRRF" className="px-4 py-3 text-right">
-                  {applies ? (
-                    <>
-                      <span
-                        className={
-                          irrf > 0
-                            ? "font-medium text-amber-600 dark:text-amber-400"
-                            : "text-neutral-600 dark:text-neutral-400"
-                        }
-                      >
-                        {brl(irrf)}
-                      </span>
-                      {expected !== undefined && (
-                        <span className="block text-xs text-neutral-400 dark:text-neutral-500">
-                          regra: {brl(expected)}
+      <ErrorText>{deleting.error}</ErrorText>
+      {load.status !== "ready" ? (
+        <LoadCard load={load} what="as distribuições" />
+      ) : (
+        <TableCard>
+          <thead className="bg-neutral-50 text-neutral-500 dark:bg-neutral-800/50 dark:text-neutral-400">
+            <tr>
+              <th className="px-4 py-3 text-left">Mês</th>
+              <th className="px-4 py-3 text-right">Valor</th>
+              <th className="px-4 py-3 text-right">Cota restante no mês</th>
+              <th className="px-4 py-3 text-right">IRRF retido</th>
+              <th className="px-4 py-3" />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((d) => {
+              const applies = Number(yearOf(d.month)) >= IRRF_START_YEAR;
+              const monthTotal = byMonth[monthOf(d.month)] ?? 0;
+              const cota = IRRF_MONTHLY_LIMIT - monthTotal;
+              const negative = applies && cota < 0;
+              const irrf = d.irrf ?? 0;
+              const expected = divergent.get(d.id);
+              return (
+                <tr key={d.id} className="border-t border-neutral-100 dark:border-neutral-800">
+                  <td data-cell="main" className="px-4 py-3 font-medium">
+                    {fmtDate(d.month)}
+                  </td>
+                  <td data-cell="value" className="px-4 py-3 text-right">{brl(d.amount)}</td>
+                  <td
+                    data-label="Cota restante"
+                    className={`px-4 py-3 text-right ${
+                      negative
+                        ? "font-medium text-red-600 dark:text-red-400"
+                        : "text-neutral-600 dark:text-neutral-400"
+                    }`}
+                  >
+                    {applies ? brl(cota) : "—"}
+                  </td>
+                  <td data-label="IRRF" className="px-4 py-3 text-right">
+                    {applies ? (
+                      <>
+                        <span
+                          className={
+                            irrf > 0
+                              ? "font-medium text-amber-600 dark:text-amber-400"
+                              : "text-neutral-600 dark:text-neutral-400"
+                          }
+                        >
+                          {brl(irrf)}
                         </span>
-                      )}
-                    </>
-                  ) : (
-                    <span className="text-neutral-600 dark:text-neutral-400">—</span>
-                  )}
-                </td>
-                <td data-cell="actions" className="px-4 py-3 text-right whitespace-nowrap">
-                  <Button variant="ghost" onClick={() => openEdit(d)}>
-                    Editar
-                  </Button>
-                  <Button variant="danger" onClick={() => removeOne(d)}>
-                    Excluir
-                  </Button>
+                        {expected !== undefined && (
+                          <span className="block text-xs text-neutral-400 dark:text-neutral-500">
+                            regra: {brl(expected)}
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      <span className="text-neutral-600 dark:text-neutral-400">—</span>
+                    )}
+                  </td>
+                  <td data-cell="actions" className="px-4 py-3 text-right whitespace-nowrap">
+                    <Button variant="ghost" onClick={() => openEdit(d)}>
+                      Editar
+                    </Button>
+                    <Button variant="danger" onClick={() => removeOne(d)}>
+                      Excluir
+                    </Button>
+                  </td>
+                </tr>
+              );
+            })}
+            {rows.length === 0 && (
+              <tr>
+                <td colSpan={5} className="px-4 py-8 text-center text-neutral-400 dark:text-neutral-500">
+                  Nenhuma distribuição registrada em {year}.
                 </td>
               </tr>
-            );
-          })}
-          {rows.length === 0 && (
-            <tr>
-              <td colSpan={5} className="px-4 py-8 text-center text-neutral-400 dark:text-neutral-500">
-                Nenhuma distribuição registrada em {year}.
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </TableCard>
+            )}
+          </tbody>
+        </TableCard>
+      )}
 
       <p className="text-xs text-neutral-400 dark:text-neutral-500">
         A cota restante é derivada (R$ {num(IRRF_MONTHLY_LIMIT)} − total do mês).
@@ -285,6 +277,7 @@ export default function ProfitDistributions() {
       {open && (
         <Modal
           title={editing ? "Editar distribuição" : "Nova distribuição"}
+          busy={saving.saving}
           onClose={() => setOpen(false)}
         >
           <form onSubmit={submit} className="space-y-4">
@@ -331,17 +324,13 @@ export default function ProfitDistributions() {
             {!(editing && isPersonalDistribution(editing)) && (
               <Field label="Observação">
                 <Input
+                  maxLength={500}
                   value={form.notes}
                   onChange={(e) => setForm({ ...form, notes: e.target.value })}
                 />
               </Field>
             )}
-            <div className="flex justify-end gap-2 pt-2">
-              <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
-                Cancelar
-              </Button>
-              <Button type="submit">Salvar</Button>
-            </div>
+            <FormActions saving={saving.saving} error={saving.error} onCancel={() => setOpen(false)} />
           </form>
         </Modal>
       )}
