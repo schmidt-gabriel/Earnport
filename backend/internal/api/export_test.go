@@ -60,6 +60,39 @@ func TestImportIgnoresDroppedCNPJ(t *testing.T) {
 	}
 }
 
+// A backup from before the typed account balance was dropped still loads, without it.
+func TestImportIgnoresDroppedAccountBalance(t *testing.T) {
+	const backup = `{"settings_invest": [{"id": "oldsettings0001", "cdi_rate": 14.9, "card_due_day": 5,
+		"account_balance": 1234.56, "account_balance_at": "2026-10-02 11:00:00.000Z"}]}`
+	for _, mode := range []string{"overwrite", "append"} {
+		t.Run(mode, func(t *testing.T) {
+			app := newTestApp(t)
+			for range 2 { // the second time over what is already there
+				re := &core.RequestEvent{App: app}
+				re.Request = httptest.NewRequest("POST", "/api/import/backup?mode="+mode, strings.NewReader(backup))
+				re.Response = httptest.NewRecorder()
+				if err := importBackup(app, re); err != nil {
+					t.Fatal(err)
+				}
+			}
+			r, err := app.FindRecordById("settings_invest", "oldsettings0001")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if r.GetFloat("cdi_rate") != 14.9 || r.GetInt("card_due_day") != 5 {
+				t.Errorf("settings not restored: %v", r.PublicExport())
+			}
+			json, err := r.MarshalJSON()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(string(json), "account_balance") {
+				t.Errorf("the balance is still exported: %s", json)
+			}
+		})
+	}
+}
+
 func TestCSVWritesRelationNames(t *testing.T) {
 	app := newTestApp(t)
 	save := func(collection string, data map[string]any) *core.Record {

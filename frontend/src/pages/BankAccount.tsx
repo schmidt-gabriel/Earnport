@@ -5,7 +5,6 @@ import { useArrival } from "../lib/useArrival";
 import { useCollection } from "../lib/useCollection";
 import { brl, fmtDate, num } from "../lib/pb";
 import type { ProfitDistribution } from "../lib/types";
-import { useInvestSettings, type InvestSettings } from "../lib/useInvestSettings";
 import { isMonth, latestYear, periodOf } from "../lib/period";
 import { type CardInvoice, type CardTransaction } from "../lib/card";
 import {
@@ -16,7 +15,6 @@ import {
   accountRuleMap,
   accountSummary,
   accountUnidentified,
-  balanceCheck,
   billDate,
   cardBills,
   closingBalances,
@@ -51,100 +49,12 @@ import {
   dayMonth,
   same,
 } from "../components/statements";
-import { Button, Card, Field, Modal, MoneyInput } from "../components/ui";
+import { Button, Card } from "../components/ui";
 
 const IN = "var(--viz-s1)";
 const OUT = "var(--viz-s2)";
 const OWN = "var(--viz-neutral)";
 const FLOW_MONTHS = 6;
-
-// The device's wall clock, comparable with the statement's.
-function now() {
-  const d = new Date();
-  return `${new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 19).replace("T", " ")}.000Z`;
-}
-
-function BalanceModal({
-  initial,
-  onSave,
-  onClose,
-}: {
-  initial: number | null;
-  onSave: (balance: number | null) => Promise<void>;
-  onClose: () => void;
-}) {
-  const [balance, setBalance] = useState(initial);
-  const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
-
-  async function run(value: number | null) {
-    setSaving(true);
-    setError("");
-    try {
-      await onSave(value);
-      onClose();
-    } catch {
-      setError("Não foi possível salvar o saldo.");
-      setSaving(false);
-    }
-  }
-
-  return (
-    <Modal title="Saldo atual" onClose={onClose}>
-      <form
-        className="space-y-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (balance !== null) run(balance);
-        }}
-      >
-        <Field label="Saldo no banco agora">
-          <MoneyInput required autoFocus value={balance} onChange={setBalance} />
-        </Field>
-        {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-        <div className="flex justify-end gap-2 pt-2">
-          {initial !== null && (
-            <Button type="button" variant="ghost" className="mr-auto" disabled={saving} onClick={() => run(null)}>
-              Limpar
-            </Button>
-          )}
-          <Button type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
-          <Button type="submit" disabled={saving || balance === null}>Salvar</Button>
-        </div>
-      </form>
-    </Modal>
-  );
-}
-
-// The balance typed in by hand against the statement's at that same moment.
-function BalanceCheck({
-  transactions,
-  settings,
-  onEdit,
-}: {
-  transactions: AccountTransaction[];
-  settings?: InvestSettings;
-  onEdit: () => void;
-}) {
-  const { at, typed, statement, difference } = balanceCheck(transactions, settings);
-  return (
-    <Card data-item={anchor.balance} className="flex flex-wrap items-center gap-x-12 gap-y-4 p-4">
-      <Figure
-        label={statement ? `Extrato em ${fmtDate(statement.date)}` : "Extrato"}
-        value={statement ? brl(statement.balance) : "-"}
-      />
-      {at && (
-        <>
-          <Figure label={`Saldo atual em ${fmtDate(at)}`} value={brl(typed)} />
-          {difference !== 0 && <Figure label="Diferença" value={brl(difference)} tone={WARN} />}
-        </>
-      )}
-      <Button variant="ghost" className="ml-auto" onClick={onEdit}>
-        {at ? "Atualizar saldo" : "Informar saldo atual"}
-      </Button>
-    </Card>
-  );
-}
 
 function CardBills({
   bills,
@@ -282,13 +192,11 @@ export default function BankAccount() {
   const transactions = useCollection<AccountTransaction>("account_transactions_invest", { sort: "date,position" });
   const brokerRecords = useCollection<BrokerTransaction>("broker_transactions_invest", { sort: "date,position" });
   const ruleRecords = useCollection<AccountRule>("account_rules_invest", { sort: "party" });
-  const settings = useInvestSettings();
   const invoices = useCollection<CardInvoice>("card_invoices_invest", { sort: "-month" });
   const purchases = useCollection<CardTransaction>("card_transactions_invest", { sort: "date,merchant" });
   const profits = useCollection<ProfitDistribution>("profit_distributions", { sort: "month" });
   const [picked, setPicked] = useState("");
   const [importing, setImporting] = useState(false);
-  const [typing, setTyping] = useState(false);
   const [editing, setEditing] = useState<AccountTransaction | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -299,7 +207,7 @@ export default function BankAccount() {
     }
   }, [searchParams, setSearchParams]);
 
-  const lists = [transactions.list, ruleRecords.list, settings.list, invoices.list, purchases.list, profits.list, brokerRecords.list];
+  const lists = [transactions.list, ruleRecords.list, invoices.list, purchases.list, profits.list, brokerRecords.list];
   const ready = lists.every((l) => l.data);
   const failed = lists.some((l) => l.isError);
 
@@ -383,9 +291,6 @@ export default function BankAccount() {
     if (rule) await ruleRecords.remove.mutateAsync(rule.id);
   }
 
-  const saveBalance = (balance: number | null) =>
-    settings.save({ account_balance: balance ?? 0, account_balance_at: balance === null ? "" : now() });
-
   return (
     <div className="viz space-y-6">
       <PeriodHeader
@@ -408,7 +313,6 @@ export default function BankAccount() {
       ) : (
         <>
           <GapWarnings transactions={all} />
-          <BalanceCheck transactions={all} settings={settings.record} onEdit={() => setTyping(true)} />
           <StatCards
             items={[
               { label: `Saldo em ${dayMonth(last.date)}`, value: last.balance, icon: "wallet" },
@@ -492,13 +396,6 @@ export default function BankAccount() {
             setPicked(m);
             setImporting(false);
           }}
-        />
-      )}
-      {typing && (
-        <BalanceModal
-          initial={settings.record?.account_balance_at ? (settings.record.account_balance ?? 0) : null}
-          onSave={saveBalance}
-          onClose={() => setTyping(false)}
         />
       )}
       {editing && (

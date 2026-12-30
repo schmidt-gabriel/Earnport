@@ -256,31 +256,6 @@ export function statementGaps(transactions: StatementRow[]) {
   });
 }
 
-// Statement balance at a given moment, to compare with the one typed in then.
-export const balanceAt = (transactions: AccountTransaction[], moment: string) =>
-  transactions.filter((t) => t.date <= moment).at(-1);
-
-// The balance typed in by hand against the statement's at that same moment. With
-// none typed, `at` is "" and `statement` is its last transaction. `reached` tells
-// whether a later day was imported (the same one may be stored halfway): until then the difference may only be what
-// is not in the statement yet. Expects oldest first.
-export function balanceCheck(
-  transactions: AccountTransaction[],
-  settings?: { account_balance?: number; account_balance_at?: string },
-) {
-  const at = settings?.account_balance_at || "";
-  const typed = settings?.account_balance ?? 0;
-  const last = transactions.at(-1);
-  const statement = at ? balanceAt(transactions, at) : last;
-  return {
-    at,
-    typed,
-    statement,
-    difference: at && statement ? (cents(typed) - cents(statement.balance)) / 100 : 0,
-    reached: !!at && !!last && last.date.slice(0, 10) > at.slice(0, 10),
-  };
-}
-
 export interface BillMatch {
   month: string; // invoice month
   total: number;

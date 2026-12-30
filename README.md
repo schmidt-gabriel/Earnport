@@ -111,7 +111,7 @@ The old `FABE_MASTER_*` variables remain accepted during migration.
   categoria, o saldo, o que foi para a conta investimento e se cada fatura do
   cartão bate com o pagamento (ou foi paga de outra forma). Compara também
   o que entrou da empresa com a Distribuição de Lucros do lado CNPJ. Extratos que se sobrepõem não duplicam, e dias
-  faltando geram um aviso. Informe o saldo atual para comparar com o extrato.
+  faltando geram um aviso.
 - **Previsão** (`/pf/previsao`): os próximos 6 meses, somando às parcelas do cartão
   a média do que se repete (água, luz, mercado, combustível, assinaturas) no último
   ano, ou nos meses que houver. Cada categoria ou nome pode ser trocado entre
