@@ -4,7 +4,7 @@ import { localDay } from "../lib/coverage";
 import { loadOf } from "../lib/load";
 import { MONTHS } from "../lib/period";
 import { useYear } from "../lib/year";
-import { useCollection } from "../lib/useCollection";
+import { reload, useCollection } from "../lib/useCollection";
 import { irrfByMonth, nextPayment, QUARTER_MONTHS, type IrrfMonth, type TaxProblem } from "../lib/taxes";
 import type { ProfitDistribution } from "../lib/types";
 import { useArrival } from "../lib/useArrival";
@@ -128,8 +128,11 @@ export default function Taxes() {
   const locking = useSubmit();
   const setLock = (quarter: number, locked: boolean) =>
     locking.run(async () => {
-      await taxFetch(locked ? "lock" : "unlock", { year, quarter });
-      await Promise.all(["tax", "tax_periods"].map((key) => qc.invalidateQueries({ queryKey: [key] })));
+      try {
+        await taxFetch(locked ? "lock" : "unlock", { year, quarter });
+      } finally {
+        await reload(qc, "tax", "tax_periods"); // without an answer it may be done all the same
+      }
     }, `Não foi possível ${locked ? "travar" : "destravar"} o T${quarter}.`);
 
   const profits = useCollection<ProfitDistribution>("profit_distributions", { sort: "-month" }).list;

@@ -54,3 +54,10 @@ export function failureReason(error: unknown, fallback: string) {
   if ((status === 400 || status === 422) && response?.message) return `${fallback} ${response.message}`;
   return fallback;
 }
+
+// The same for what writes much and may go on after the app gave up waiting: it may
+// have been done, which is to be seen before trying again.
+export const unsureReason = (error: unknown, fallback: string, what: string) =>
+  isUnreachable(error)
+    ? `Servidor sem resposta. ${what} pode ter sido feita: confira antes de repetir.`
+    : failureReason(error, fallback);

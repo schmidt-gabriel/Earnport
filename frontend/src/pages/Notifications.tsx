@@ -69,19 +69,11 @@ export default function Notifications() {
     setTesting(true);
     setStatus(null);
     try {
-      const res = await fetch("/api/invest/notifications/test", {
-        method: "POST",
-        headers: { Authorization: pb.authStore.token, "Content-Type": "application/json" },
-        body: JSON.stringify({ url: url.trim(), app_url }),
-      });
-      if (res.ok) {
-        setStatus({ ok: true, text: "Teste enviado" });
-      } else {
-        const data = (await res.json().catch(() => null)) as { message?: string } | null;
-        setStatus({ ok: false, text: `Falhou: ${data?.message ?? res.statusText}` });
-      }
-    } catch {
-      setStatus({ ok: false, text: "Falhou: sem resposta do servidor" });
+      await pb.send("/api/invest/notifications/test", { method: "POST", body: { url: url.trim(), app_url }, requestKey: null });
+      setStatus({ ok: true, text: "Teste enviado" });
+    } catch (e) {
+      const { message } = (e as { response?: { message?: string } }).response ?? {};
+      setStatus({ ok: false, text: `Falhou: ${message || "servidor sem resposta"}` });
     } finally {
       setTesting(false);
     }

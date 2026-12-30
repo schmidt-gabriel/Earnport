@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { parseBrokerRows, parseStatementCsv } from "../src/lib/account";
 import { parseCardCsv } from "../src/lib/card";
 import { parseCompanyCsv } from "../src/lib/companyAccount";
-import { decodeBackup, decodeText, failureReason } from "../src/lib/importFile";
+import { decodeBackup, decodeText, failureReason, unsureReason } from "../src/lib/importFile";
 
 const TEXT = "Descrição;Padaria São João";
 const latin1 = (text: string) => Uint8Array.from(text, (c) => c.charCodeAt(0));
@@ -59,6 +59,12 @@ test("a failure tells the reason only when it is for the user", () => {
   assert.equal(of({ status: 0, response: {} }), "Não deu. Servidor sem resposta.");
   assert.equal(of(new Error("x")), "Não deu.");
   assert.equal(of(undefined), "Não deu.");
+});
+
+test("an import without an answer may have been done", () => {
+  const of = (error: unknown) => unsureReason(error, "Não deu.", "A importação");
+  for (const status of [0, 504]) assert.match(of({ status }), /pode ter sido feita: confira antes de repetir/);
+  assert.equal(of({ status: 422, response: { message: "Data inválida." } }), "Não deu. Data inválida.");
 });
 
 test("a backup is read only in UTF-8", () => {

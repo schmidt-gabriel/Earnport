@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { pb } from "../lib/pb";
+import { isUnreachable } from "../lib/errors";
+import { unsureReason } from "../lib/importFile";
 import { useSubmit } from "../lib/useSubmit";
 import { Button, Card, ErrorText } from "../components/ui";
 
@@ -52,7 +54,10 @@ export default function Maintenance() {
       setProblems(problems);
       if (parts.length > 0) setMsg(`${parts.join(" · ")}.`);
       else if (!problems.length) setMsg("Nada a fazer: nenhum pagamento automático vencido em aberto nem aviso pendente.");
-    }, "Não foi possível rodar a rotina.");
+    }, (e) => {
+      if (isUnreachable(e)) qc.invalidateQueries({ queryKey: ["expenses"] });
+      return unsureReason(e, "Não foi possível rodar a rotina.", "A rotina");
+    });
   }
 
   return (

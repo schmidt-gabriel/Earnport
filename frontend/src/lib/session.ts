@@ -1,7 +1,8 @@
 // How long to wait for an answer: enough for a record on a bad connection, and more for
-// what goes through a whole statement or database.
+// what goes through a whole statement or database, or sends notices. PocketBase itself
+// gives up an answer after 5 minutes.
 export const answerTimeout = (path: string) =>
-  /^\/api\/(collections\/|batch$)/.test(path) ? 30_000 : 5 * 60_000;
+  /^\/api\/(import|export|account|card|maintenance)\//.test(path) ? 5 * 60_000 : 30_000;
 
 // When to renew the login, which lasts 24 hours from the last time: now and then while in
 // use, and when the app comes back to the front, not on every switch of window.

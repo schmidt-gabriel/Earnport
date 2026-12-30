@@ -6,7 +6,7 @@ import { loadOf } from "../lib/load";
 import { useSubmit } from "../lib/useSubmit";
 import { useYear } from "../lib/year";
 import type { ImportRecord } from "../lib/types";
-import { pb, brl, usd, fmtDate, quote, toDateInput, fromDateInput } from "../lib/pb";
+import { brl, usd, usdQuote, fmtDate, quote, toDateInput, fromDateInput } from "../lib/pb";
 import CompanyHeader from "../components/CompanyHeader";
 import { LoadCard } from "../components/loading";
 import { Button, ErrorText, Field, FormActions, Input, Modal, MoneyInput, Select, TableCard } from "../components/ui";
@@ -73,11 +73,7 @@ export default function Imports() {
     setFetchingFx(true);
     setFxError("");
     try {
-      const res = await fetch(`/api/fx/usd-brl?date=${form.convert_day || ""}`, {
-        headers: { Authorization: pb.authStore.token },
-      });
-      if (!res.ok) throw new Error();
-      const data = (await res.json()) as { rate: number };
+      const data = await usdQuote(form.convert_day);
       const u = Number(form.amount_usd);
       setForm((f) => ({ ...f, amount_brl: u > 0 ? (u * data.rate).toFixed(2) : f.amount_brl }));
     } catch {

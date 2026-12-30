@@ -18,7 +18,7 @@ import {
   suggestedIrrf,
 } from "../lib/types";
 import { useDarfs, useTaxYear } from "../lib/useTaxYear";
-import { pb, brl, usd, fmtDate, num, pct, quote } from "../lib/pb";
+import { brl, usd, usdQuote, fmtDate, num, pct, quote } from "../lib/pb";
 import { Card } from "./ui";
 
 // The non-chart half of the Dashboard: one KPI strip for the year, then the
@@ -132,15 +132,9 @@ export function YearSummary() {
 
   // The quote comes from a third party, so a failed call is retried and the
   // last good value is kept on screen instead of blanking the number.
-  const fx = useQuery<{ rate: number; date: string; stale?: boolean }>({
+  const fx = useQuery({
     queryKey: ["fx-latest"],
-    queryFn: async () => {
-      const res = await fetch(`/api/fx/usd-brl`, {
-        headers: { Authorization: pb.authStore.token },
-      });
-      if (!res.ok) throw new Error("falha");
-      return res.json();
-    },
+    queryFn: () => usdQuote(),
     retry: 2,
     staleTime: 5 * 60 * 1000,
   });

@@ -10,9 +10,10 @@ import {
   type CopyStatus,
 } from "../lib/backup";
 import { localDay } from "../lib/coverage";
-import { decodeBackup, failureReason } from "../lib/importFile";
+import { decodeBackup, failureReason, unsureReason } from "../lib/importFile";
+import { isUnreachable } from "../lib/errors";
 import { loadOf } from "../lib/load";
-import { fmtDate, num, pb } from "../lib/pb";
+import { fetchFile, fmtDate, num, pb } from "../lib/pb";
 import { useSubmit } from "../lib/useSubmit";
 import { LoadNotice } from "../components/loading";
 import { Button, Card, ErrorText, Modal } from "../components/ui";
@@ -21,14 +22,7 @@ const DANGER = "text-red-600 dark:text-red-400";
 const WARN = "text-amber-600 dark:text-amber-400";
 
 async function download(path: string, filename: string) {
-  const res = await fetch(path, {
-    headers: { Authorization: pb.authStore.token },
-  }).catch(() => {
-    throw { status: 0 };
-  });
-  if (!res.ok) throw { status: res.status, response: await res.json().catch(() => null) };
-  const blob = await res.blob();
-  const url = URL.createObjectURL(blob);
+  const url = URL.createObjectURL(await fetchFile(path));
   const a = document.createElement("a");
   a.href = url;
   a.download = filename;
@@ -118,6 +112,7 @@ function ImportModal({ onClose }: { onClose: () => void }) {
   const [text, setText] = useState("");
   const [preview, setPreview] = useState<BackupPreview | null>(null);
   const [reading, setReading] = useState(false);
+  const [picker, setPicker] = useState(0); // a new field takes the same file again
   const { saving, error, setError, run } = useSubmit();
   const busy = reading || saving;
   const [done, setDone] = useState<string[] | null>(null);
@@ -174,7 +169,15 @@ function ImportModal({ onClose }: { onClose: () => void }) {
       // Every collection was just replaced under the app's feet; drop the
       // cached lists so the pages behind the modal show the imported data.
       qc.invalidateQueries();
-    }, (e) => failureReason(e, "Não foi possível importar."));
+    }, (e) => {
+      if (isUnreachable(e)) {
+        // Maybe imported all the same: the comparison may be old, so the file is picked again.
+        setPreview(null);
+        setPicker((n) => n + 1);
+        qc.invalidateQueries();
+      }
+      return unsureReason(e, "Não foi possível importar.", "A importação");
+    });
   }
 
   if (done) {
@@ -199,6 +202,7 @@ function ImportModal({ onClose }: { onClose: () => void }) {
     <Modal title="Importar backup" busy={saving} onClose={onClose}>
       <div className="space-y-4">
         <input
+          key={picker}
           type="file"
           aria-label="Arquivo de backup (JSON)"
           accept="application/json,.json"
@@ -252,7 +256,10 @@ function Copies() {
     copying.run(
       async () =>
         qc.setQueryData(queryKey, await pb.send<CopyStatus>("/api/maintenance/copy", { method: "POST", requestKey: null })),
-      (e) => failureReason(e, "Não foi possível copiar."),
+      (e) => {
+        if (isUnreachable(e)) qc.invalidateQueries({ queryKey });
+        return unsureReason(e, "Não foi possível copiar.", "A cópia");
+      },
     );
   const { last, failures = [], count = 0, size = 0 } = status.data ?? {};
   return (

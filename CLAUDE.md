@@ -831,7 +831,8 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   is said in words ("Não foi possível salvar a remessa."), under the form (`FormActions`) or above the list
   (`ErrorText`). A form creates its record with an id picked when it opened (`recordId`, and `reset` on opening), so saving
   again after an answer that was lost updates that record (`createOnce`) instead of adding another. No request waits
-  forever (`answerTimeout`, set in `pb.ts`: 30 s, 5 min for imports), nor does a form wait for the lists to load again
+  forever (`answerTimeout`, set in `pb.ts` for the SDK, which every call goes through, and for `fetchFile`: 30 s, 5 min for imports, copies, exports and the routine; those
+  may still be done on the server, so `unsureReason` says to check before repeating), nor does a form wait for the lists to load again
   beyond 2 s (`reload`). What the backend refuses is limited in the input: length, a required amount above zero, dates 2000-2099.
 - **A page says when it has no data yet**: `loadOf(...lists)` (`lib/load.ts`) and, unless `ready`, `LoadCard`
   ("Carregando..." or "Não foi possível carregar ..." with "Tentar de novo") in place of tables and totals. An empty list

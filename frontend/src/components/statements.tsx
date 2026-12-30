@@ -11,7 +11,9 @@ import {
   type TransferMatch,
 } from "../lib/account";
 import { COMPANY_EXAMPLE, parseCompanyCsv } from "../lib/companyAccount";
-import { decodeText, failureReason } from "../lib/importFile";
+import { isUnreachable } from "../lib/errors";
+import { decodeText, failureReason, unsureReason } from "../lib/importFile";
+import { reload } from "../lib/useCollection";
 import { brl, fmtDate, num, pb } from "../lib/pb";
 import { anchor } from "../lib/pending";
 import { useSubmit } from "../lib/useSubmit";
@@ -182,10 +184,13 @@ export function ImportModal({
     if (!parsed || !last) return;
     await run(async () => {
       const did = await send(account, parsed, false);
-      await qc.invalidateQueries({ queryKey: [ACCOUNTS[account].collection] });
+      await reload(qc, ACCOUNTS[account].collection);
       if (JSON.stringify(did) !== JSON.stringify(change)) setOther(did);
       else onImported(last.date.slice(0, 7));
-    }, (e) => failureReason(e, "Não foi possível importar o extrato."));
+    }, (e) => {
+      if (isUnreachable(e)) reload(qc, ACCOUNTS[account].collection);
+      return unsureReason(e, "Não foi possível importar o extrato.", "A importação");
+    });
   }
 
   if (other && last) {

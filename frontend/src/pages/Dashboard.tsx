@@ -11,7 +11,7 @@ import { Card } from "../components/ui";
 import type { Client, Expense, ImportRecord, ProfitDistribution, RecurringService, Remittance } from "../lib/types";
 import { expenseCountsInBrl, INVOICE_MONTHLY_LIMIT, IRRF_MONTHLY_LIMIT, IRRF_START_YEAR } from "../lib/types";
 import { useTaxLists, useTaxYear } from "../lib/useTaxYear";
-import { pb, brl, usd, fmtDate, num, quote } from "../lib/pb";
+import { brl, usd, usdQuote, fmtDate, num, quote } from "../lib/pb";
 import {
   DistributionMeter,
   ExpensesMeter,
@@ -61,15 +61,9 @@ export default function Dashboard() {
 
   // Market quote, drawn as a rule across the effective-rate chart. Third-party
   // data: a failure just drops the rule, the chart still stands.
-  const fx = useQuery<{ rate: number; date: string; stale?: boolean }>({
+  const fx = useQuery({
     queryKey: ["fx-latest"],
-    queryFn: async () => {
-      const res = await fetch(`/api/fx/usd-brl`, {
-        headers: { Authorization: pb.authStore.token },
-      });
-      if (!res.ok) throw new Error("falha");
-      return res.json();
-    },
+    queryFn: () => usdQuote(),
     retry: 2,
     staleTime: 5 * 60 * 1000,
   });

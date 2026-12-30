@@ -21,7 +21,8 @@ test("only the refusal of the token in use ends the session", () => {
 
 test("an import waits longer for its answer than a record", () => {
   const record = answerTimeout("/api/collections/imports/records");
-  assert.equal(answerTimeout("/api/batch"), record);
-  for (const heavy of ["/api/card/import", "/api/account/import", "/api/maintenance/auto-register"])
+  for (const light of ["/api/batch", "/api/tax/compute", "/api/fx/usd-brl", "/api/invest/notifications/test"])
+    assert.equal(answerTimeout(light), record);
+  for (const heavy of ["/api/card/import", "/api/account/import", "/api/maintenance/auto-register", "/api/import/backup", "/api/maintenance/copy", "/api/export/backup"])
     assert.ok(answerTimeout(heavy) > record);
 });

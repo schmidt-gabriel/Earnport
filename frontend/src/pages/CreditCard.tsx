@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { useArrival } from "../lib/useArrival";
-import { useCollection } from "../lib/useCollection";
+import { reload, useCollection } from "../lib/useCollection";
 import { brl, fromDateInput, num, pb } from "../lib/pb";
 import { BILLS, POWER, WATER } from "../lib/account";
 import {
@@ -26,7 +26,8 @@ import {
   type MonthInvoice,
   type ParsedTransaction,
 } from "../lib/card";
-import { decodeText, failureReason } from "../lib/importFile";
+import { isUnreachable } from "../lib/errors";
+import { decodeText, unsureReason } from "../lib/importFile";
 import { loadOf } from "../lib/load";
 import { invoicesLabel, latestMonth, periodOf } from "../lib/period";
 import { usePicked } from "../lib/usePicked";
@@ -126,12 +127,11 @@ function ImportModal({
           })),
         },
       });
-      await Promise.all(
-        ["card_invoices_invest", "card_transactions_invest"].map((name) =>
-          qc.invalidateQueries({ queryKey: [name] }),
-        ),
-      );
-    }, (e) => failureReason(e, "Não foi possível importar a fatura."));
+      await reload(qc, "card_invoices_invest", "card_transactions_invest");
+    }, (e) => {
+      if (isUnreachable(e)) reload(qc, "card_invoices_invest", "card_transactions_invest");
+      return unsureReason(e, "Não foi possível importar a fatura.", "A importação");
+    });
     if (done) onImported(month);
   }
 
