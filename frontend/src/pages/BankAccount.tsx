@@ -7,6 +7,7 @@ import { brl, fmtDate, num } from "../lib/pb";
 import type { ProfitDistribution } from "../lib/types";
 import { useInvestSettings, type InvestSettings } from "../lib/useInvestSettings";
 import { isMonth, latestYear, periodOf } from "../lib/period";
+import { usePicked } from "../lib/usePicked";
 import { type CardInvoice, type CardTransaction } from "../lib/card";
 import {
   INVESTMENTS,
@@ -286,7 +287,7 @@ export default function BankAccount() {
   const invoices = useCollection<CardInvoice>("card_invoices_invest", { sort: "-month" });
   const purchases = useCollection<CardTransaction>("card_transactions_invest", { sort: "date,merchant" });
   const profits = useCollection<ProfitDistribution>("profit_distributions", { sort: "month" });
-  const [picked, setPicked] = useState("");
+  const [picked, setPicked] = usePicked();
   const [importing, setImporting] = useState(false);
   const [typing, setTyping] = useState(false);
   const [editing, setEditing] = useState<AccountTransaction | null>(null);

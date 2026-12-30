@@ -26,6 +26,7 @@ import {
   type ParsedTransaction,
 } from "../lib/card";
 import { latestMonth, periodOf } from "../lib/period";
+import { usePicked } from "../lib/usePicked";
 import { ColumnChart } from "../components/charts";
 import {
   CategoryBreakdown,
@@ -294,7 +295,7 @@ export default function CreditCard() {
   const invoices = useCollection<CardInvoice>("card_invoices_invest", { sort: "-month" });
   const transactions = useCollection<CardTransaction>("card_transactions_invest", { sort: "date,merchant" });
   const ruleRecords = useCollection<CardRule>("card_rules_invest", { sort: "merchant" });
-  const [picked, setPicked] = useState("");
+  const [picked, setPicked] = usePicked();
   const [importing, setImporting] = useState(false);
   const [editing, setEditing] = useState<CardTransaction | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();

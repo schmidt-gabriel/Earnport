@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { moduleOf } from "../src/lib/mode";
-import { ROUTES, cleanPath, redirectOf } from "../src/lib/routes";
+import { keepPicked, pickedOn, visitPage } from "../src/lib/picked";
+import { ROUTES, backTarget, cleanPath, lastPageOf, redirectOf } from "../src/lib/routes";
 
 const pages = (["pj", "pf"] as const).flatMap((side) => Object.values(ROUTES[side]).map((path) => [side, path] as const));
 
@@ -56,6 +57,33 @@ test("an unknown address opens the side last used", () => {
 test("case and slashes at the end do not count", () => {
   assert.equal(cleanPath("/PF/Geral/"), "/pf/geral");
   assert.equal(cleanPath("/CONFIG/Dados//"), "/config/dados");
+});
+
+const at = (pathname: string, search = "", hash = "") => ({ pathname, search, hash });
+
+test("Voltar leads to the last page outside Config, whole", () => {
+  let last = "";
+  for (const page of [at("/pj/conta"), at("/pf/cartao", "?p=2026-03", "#h"), at("/config"), at("/config/clientes"), at("/config/dados", "?x=1")]) {
+    last = lastPageOf(last, page);
+  }
+  assert.equal(backTarget(last, "pj"), "/pf/cartao?p=2026-03#h");
+});
+
+test("Voltar has the side last used when nothing came before Config", () => {
+  const last = lastPageOf("", at("/config/dados"));
+  assert.equal(backTarget(last, "pj"), "/pj/geral");
+  assert.equal(backTarget(last, "pf"), "/pf/geral");
+});
+
+test("a picked period waits for its page until another one is seen", () => {
+  visitPage("/pf/cartao");
+  keepPicked("/pf/cartao", "2026-03");
+  visitPage("/pf/cartao");
+  assert.equal(pickedOn("/pf/cartao"), "2026-03");
+  assert.equal(pickedOn("/pf/conta"), "");
+  visitPage("/pj/conta");
+  visitPage("/pf/cartao");
+  assert.equal(pickedOn("/pf/cartao"), "");
 });
 
 // The components are not loaded here (no JSX), so these two read their source.

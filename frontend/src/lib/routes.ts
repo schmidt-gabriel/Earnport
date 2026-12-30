@@ -1,6 +1,6 @@
 // Every address of the two sides, and where the ones that moved lead now. Pure, no
 // React/IO. The sections of Config are listed in pages/Config.tsx.
-import type { Mode } from "./mode";
+import { moduleOf, type Mode } from "./mode";
 
 export const ROUTES = {
   pj: {
@@ -55,3 +55,10 @@ export function redirectOf(pathname: string, search: string, side: Mode): string
   if (path === "/pf" && (params.has("t") || params.has("new"))) return pf.fixedIncome;
   return MOVED[path] ?? ROUTES[side].overview;
 }
+
+// The last page seen outside Config, with its query, or "" before any.
+export const lastPageOf = (last: string, { pathname, search, hash }: { pathname: string; search: string; hash: string }) =>
+  moduleOf(pathname) === "config" ? last : pathname + search + hash;
+
+// Where Voltar leads. A load straight into Config has no last page.
+export const backTarget = (last: string, side: Mode): string => last || ROUTES[side].overview;

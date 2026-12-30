@@ -244,7 +244,7 @@ period, and clicking it does not clear it. With no month selected Despesas offer
 **Config** (everything under `/config`) is a third module that belongs to neither side: the
 switch shows with nothing selected, and visiting it never changes the remembered side. While in it, the Config item of
 the menu is **Voltar**, which leads to the last page outside it, with its query (kept in memory by `Shell`; after a load, the
-Geral of the side last used). It is a link like any other, so the browser's back button returns to Config. A phone has
+Geral of the side last used). A period picked on a CPF page survives that visit, and only that one (`usePicked`). It is a link like any other, so the browser's back button returns to Config. A phone has
 it in the top bar too, beside the menu button, as the sections are only in the menu. Each
 section is its own route, `/config/<key>`; `/config` and unknown keys redirect to the first
 one. The sections and their sidebar groups (**CNPJ**, **CPF**, **Geral**) are listed

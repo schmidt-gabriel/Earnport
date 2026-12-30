@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { ColumnChart } from "../components/charts";
 import { CategoryBreakdown, PeriodHeader, StatCards, TopSpending, monthLabel } from "../components/spending";
 import StatementAlerts from "../components/StatementAlerts";
@@ -19,6 +18,7 @@ import type { ProfitDistribution } from "../lib/types";
 import { useArrival } from "../lib/useArrival";
 import { useCollection } from "../lib/useCollection";
 import { usePersonalCoverage } from "../lib/usePersonalCoverage";
+import { usePicked } from "../lib/usePicked";
 import { currentOrLatestMonth, isMonth, periodOf } from "../lib/period";
 
 const RECEIVED = "var(--viz-s1)";
@@ -37,7 +37,7 @@ export default function PersonalOverview() {
   const purchases = useCollection<CardTransaction>("card_transactions_invest", { sort: "date,merchant" });
   const cardRules = useCollection<CardRule>("card_rules_invest", { sort: "merchant" });
   const profits = useCollection<ProfitDistribution>("profit_distributions", { sort: "month" });
-  const [picked, setPicked] = useState("");
+  const [picked, setPicked] = usePicked();
 
   const { today, periods, ...coverage } = usePersonalCoverage();
   const alerts = [...statementAlerts(periods.statement, today, true), ...invoiceAlerts(periods.invoices)];

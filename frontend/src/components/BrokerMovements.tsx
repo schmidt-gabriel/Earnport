@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { brl, fmtDate, num } from "../lib/pb";
 import {
   INVESTMENTS,
@@ -13,6 +12,7 @@ import {
 import { assetDifferences, assetNote, type AssetMatch } from "../lib/assets";
 import { anchor } from "../lib/pending";
 import { isMonth, latestYear, periodOf } from "../lib/period";
+import { usePicked } from "../lib/usePicked";
 import { ColumnChart, LineChart } from "./charts";
 import { PeriodHeader, monthLabel } from "./spending";
 import { InvestmentTransfers, WARN, dayMonth } from "./statements";
@@ -96,7 +96,7 @@ export function BrokerMovements({
   bank: AccountTransaction[];
   rules: Map<string, string>;
 }) {
-  const [picked, setPicked] = useState("");
+  const [picked, setPicked] = usePicked();
 
   const months = [...new Set(broker.map((t) => t.date.slice(0, 7)))];
   const years = [...new Set(months.map((m) => m.slice(0, 4)))];

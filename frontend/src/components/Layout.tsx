@@ -3,7 +3,8 @@ import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from "react
 import { applyTheme } from "../lib/theme";
 import { MODULE_NAME, moduleOf, saveMode, savedMode, type Mode, type Module } from "../lib/mode";
 import { num, pb } from "../lib/pb";
-import { ROUTES, cleanPath } from "../lib/routes";
+import { visitPage } from "../lib/picked";
+import { ROUTES, backTarget, cleanPath, lastPageOf } from "../lib/routes";
 import { readCollapsed, saveCollapsed } from "../lib/sidebar";
 import { CHECK_FAILED, PendingProvider, usePending } from "../lib/usePending";
 import { useNumberFormat } from "../lib/useNumberFormat";
@@ -456,13 +457,13 @@ function Shell() {
     if (mode !== "config") saveMode(mode);
     document.title = titleOf(mode);
   }, [mode]);
-  // The last page outside Config, which Voltar leads to. A load straight into Config
-  // has none, and then it is the landing page of the side last used.
+  // What Voltar goes back to, and with which period.
   const lastPage = useRef("");
   useEffect(() => {
-    if (mode !== "config") lastPage.current = pathname + search + hash;
+    lastPage.current = lastPageOf(lastPage.current, { pathname, search, hash });
+    if (mode !== "config") visitPage(pathname);
   }, [mode, pathname, search, hash]);
-  const back = lastPage.current || ROUTES[savedMode()].overview;
+  const back = backTarget(lastPage.current, savedMode());
 
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const collapse = () => {
@@ -474,11 +475,13 @@ function Shell() {
   // Closing the drawer gives the focus back to the button, which Safari then
   // outlines even when it was tapped. Only the keyboard should see that.
   const [tapped, setTapped] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
   const page = pageName(pathname) ?? "Earnport";
   return (
     <div className="min-h-screen bg-neutral-50 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
       <header className="sticky top-0 z-30 flex h-[calc(4rem+env(safe-area-inset-top))] items-center gap-1 border-b border-neutral-200 bg-white pl-[calc(0.875rem+env(safe-area-inset-left))] pr-2 pt-[env(safe-area-inset-top)] lg:hidden dark:border-neutral-800 dark:bg-neutral-900">
         <button
+          ref={menuButton}
           type="button"
           onClick={(e) => {
             setTapped(e.detail > 0); // 0 from the keyboard
@@ -504,6 +507,11 @@ function Shell() {
           <Link
             to={back}
             aria-label={BACK}
+            onClick={(e) => {
+              // It leaves the bar with Config, and the focus with it.
+              setTapped(e.detail > 0);
+              menuButton.current!.focus();
+            }}
             className="-mr-1 flex size-11 shrink-0 items-center justify-center rounded-lg text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800"
           >
             <CardIcon name="arrowLeft" size={22} className="" />
