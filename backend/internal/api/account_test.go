@@ -163,6 +163,19 @@ func TestStatementCutPartwayThroughADay(t *testing.T) {
 		"a description corrected on the last day": {company,
 			[]row{a, marked(b, "none")}, []row{a, {day: 1, name: "B Ltda", amount: -2}},
 			[]row{a, marked(row{day: 1, name: "B Ltda", amount: -2}, "none")}, 0, 0},
+		"another payee for the same amount is another payment": {company,
+			[]row{a, marked(row{1, "Pix enviado - João", -100, 0, ""}, "none"), d}, []row{a, {1, "Pix enviado - Maria", -100, 0, ""}, d},
+			[]row{a, marked(row{1, "Pix enviado - João", -100, 0, ""}, "none"), {1, "Pix enviado - Maria", -100, 0, ""}, d}, 1, 0},
+		"and is removed from a day in between": {company,
+			[]row{a, marked(row{2, "Pix enviado - João", -100, 0, ""}, "none"), e}, []row{a, {2, "Pix enviado - Maria", -100, 0, ""}, e},
+			[]row{a, {2, "Pix enviado - Maria", -100, 0, ""}, e}, 0, 1},
+		"two of the same amount are never taken as corrected": {company,
+			[]row{a, marked(row{2, "Ana", -5, 0, ""}, "none"), marked(row{2, "Bia", -5, 0, ""}, "personal"), e},
+			[]row{a, {2, "Bia Silva", -5, 0, ""}, {2, "Ana Silva", -5, 0, ""}, e},
+			[]row{a, {2, "Bia Silva", -5, 0, ""}, {2, "Ana Silva", -5, 0, ""}, e}, 0, 2},
+		"with a balance another description is a correction": {"account_transactions_invest",
+			[]row{{1, "A", 10, 10, ""}, {2, "Joao", -2, 8, "x"}, {3, "E", 1, 9, ""}}, []row{{1, "A", 10, 10, ""}, {2, "Maria", -2, 8, ""}, {3, "E", 1, 9, ""}},
+			[]row{{1, "A", 10, 10, ""}, {2, "Maria", -2, 8, "x"}, {3, "E", 1, 9, ""}}, 0, 0},
 		"with a balance, the same": {broker,
 			[]row{{1, "A", 10, 10, ""}, {1, "B", -2, 8, ""}, {1, "B", -2, 6, ""}}, []row{{1, "A", 10, 10, ""}, {1, "B", -2, 8, ""}},
 			[]row{{1, "A", 10, 10, ""}, {1, "B", -2, 8, ""}, {1, "B", -2, 6, ""}}, 1, 0},
@@ -187,7 +200,7 @@ func TestStatementCutPartwayThroughADay(t *testing.T) {
 			}
 			for i, r := range read() {
 				if tc.stored[i].mark != "" {
-					r.Set("link", tc.stored[i].mark)
+					r.Set(keptField(tc.collection), tc.stored[i].mark)
 					if err := app.Save(r); err != nil {
 						t.Fatal(err)
 					}
@@ -211,12 +224,49 @@ func TestStatementCutPartwayThroughADay(t *testing.T) {
 				records := read()
 				got := make([]row, len(records))
 				for i, r := range records {
-					got[i] = row{r.GetDateTime("date").Time().Day(), r.GetString("description"), r.GetFloat("amount"), r.GetFloat("balance"), r.GetString("link")}
+					got[i] = row{r.GetDateTime("date").Time().Day(), r.GetString("description"), r.GetFloat("amount"), r.GetFloat("balance"), r.GetString(keptField(tc.collection))}
 				}
 				if !slices.Equal(got, tc.want) {
 					t.Errorf("stored %v, want %v", got, tc.want)
 				}
 			}
 		})
+	}
+}
+
+func TestSameDescription(t *testing.T) {
+	for _, same := range [][2]string{
+		{"Pix enviado - João", "PIX ENVIADO JOAO"}, {"B", "B Ltda"}, {"Boleto pago - Loja S/A", "Boleto pago - LOJA SA"},
+		{"Pix enviado - Maria", "Pix enviado - Maria Souza"},
+	} {
+		if !sameDescription(same[0], same[1]) || !sameDescription(same[1], same[0]) {
+			t.Errorf("%q should be the same", same)
+		}
+	}
+	for _, other := range [][2]string{
+		{"Pix enviado - João", "Pix enviado - Maria"}, {"Pix enviado - Maria", "Pix enviado - Mariana"},
+		{"Pix enviado - Ana", "Boleto pago - Ana"}, {"-", "A"},
+	} {
+		if sameDescription(other[0], other[1]) || sameDescription(other[1], other[0]) {
+			t.Errorf("%q should not be the same", other)
+		}
+	}
+}
+
+func TestStatementTellsCorrections(t *testing.T) {
+	app := newTestApp(t)
+	const company = "account_transactions"
+	at := func(name string) []accountTransaction {
+		return []accountTransaction{{Date: "2026-10-01 12:00:00.000Z", Description: name, Amount: -2}}
+	}
+	if _, err := replaceStatementPeriod(app, company, at("Loja"), false); err != nil {
+		t.Fatal(err)
+	}
+	c, err := replaceStatementPeriod(app, company, at("Loja Ltda"), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Added != 0 || c.Updated != 0 || len(c.Corrected) != 1 || c.Corrected[0].Description != "Loja" || c.Corrected[0].To != "Loja Ltda" {
+		t.Errorf("change = %+v", c)
 	}
 }

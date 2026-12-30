@@ -4,11 +4,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
+	"unicode"
 
 	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tools/types"
+	"golang.org/x/text/unicode/norm"
 )
 
 type accountTransaction struct {
@@ -36,15 +39,17 @@ func keptField(collection string) string {
 
 // statementChange is what importing a statement does to what is stored.
 type statementChange struct {
-	Added   int            `json:"added"`
-	Updated int            `json:"updated"` // stored and in the file
-	Kept    []statementRow `json:"kept"`    // stored, not in the file, on a day it may have cut
-	Removed []statementRow `json:"removed"` // stored, not in the file, on a day it covers
+	Added     int            `json:"added"`
+	Updated   int            `json:"updated"`   // stored and in the file, the very same
+	Corrected []statementRow `json:"corrected"` // the same with another description
+	Kept      []statementRow `json:"kept"`      // stored, not in the file, on a day it may have cut
+	Removed   []statementRow `json:"removed"`   // stored, not in the file, on a day it covers
 }
 
 type statementRow struct {
 	Date        string  `json:"date"`
 	Description string  `json:"description"`
+	To          string  `json:"to,omitempty"` // the description it gets when corrected
 	Amount      float64 `json:"amount"`
 	Marked      bool    `json:"marked"` // something was set on it by hand
 }
@@ -92,7 +97,7 @@ func importStatement(app core.App, re *core.RequestEvent, preview bool) error {
 // in the file stays: the file may have been cut partway through that day, or second
 // where the bank gives the time. All or nothing. With `preview` nothing is written.
 func replaceStatementPeriod(app core.App, collection string, in []accountTransaction, preview bool) (statementChange, error) {
-	change := statementChange{Kept: []statementRow{}, Removed: []statementRow{}}
+	change := statementChange{Corrected: []statementRow{}, Kept: []statementRow{}, Removed: []statementRow{}}
 	dates := make([]types.DateTime, len(in))
 	for i, t := range in {
 		date, err := types.ParseDateTime(t.Date)
@@ -127,13 +132,21 @@ func replaceStatementPeriod(app core.App, collection string, in []accountTransac
 			if i == 0 || !date.Equal(old[i-1].GetDateTime("date")) {
 				slot = firstSlot(old[i:], sameAs[i:], dates)
 			}
+			row := statementRow{
+				Date: date.String(), Description: r.GetString("description"),
+				Amount: r.GetFloat("amount"), Marked: r.GetString(mark) != "",
+			}
 			if at := sameAs[i]; at >= 0 {
-				change.Updated++
+				if row.Description == in[at].Description {
+					change.Updated++
+				} else {
+					row.To = in[at].Description
+					change.Corrected = append(change.Corrected, row)
+				}
 				marks[at] = r.GetString(mark)
 				slot = at + 1
 				continue
 			}
-			row := statementRow{date.String(), r.GetString("description"), r.GetFloat("amount"), r.GetString(mark) != ""}
 			if date.Equal(first) || date.Equal(last) {
 				change.Kept = append(change.Kept, row)
 				kept[slot] = append(kept[slot], r)
@@ -141,7 +154,7 @@ func replaceStatementPeriod(app core.App, collection string, in []accountTransac
 				change.Removed = append(change.Removed, row)
 			}
 		}
-		change.Added = len(in) - change.Updated
+		change.Added = len(in) - change.Updated - len(change.Corrected)
 		if preview {
 			return nil
 		}
@@ -194,8 +207,11 @@ func replaceStatementPeriod(app core.App, collection string, in []accountTransac
 
 // matchStatement finds the row of the file each stored one came back as, -1 for none.
 // First the very same row, then one of the same date, amount and balance, whose
-// description the bank corrected. Equal rows are paired in order, and where the file
-// has fewer of them, those with something set by hand go first.
+// description the bank corrected. Where the bank gives no balance, two payments of a
+// day may well have the same amount: then only the last one left on each side is taken
+// as corrected, and only when the descriptions are alike (sameDescription). Equal rows
+// are paired in order, and where the file has fewer of them, those with something set
+// by hand go first.
 func matchStatement(old []*core.Record, in []accountTransaction, dates []types.DateTime, mark string) []int {
 	sameAs := make([]int, len(old))
 	for i := range sameAs {
@@ -220,6 +236,17 @@ func matchStatement(old []*core.Record, in []accountTransaction, dates []types.D
 			if sameAs[i] < 0 {
 				k := key(r.GetDateTime("date"), r.GetString("description"), r.GetFloat("amount"), r.GetFloat("balance"))
 				stored[k] = append(stored[k], i)
+			}
+		}
+		if !described {
+			for i, t := range in {
+				k := key(dates[i], t.Description, t.Amount, t.Balance)
+				if taken[i] || t.Balance != 0 || len(stored[k]) == 0 {
+					continue
+				}
+				if len(stored[k]) > 1 || inFile[k] > 1 || !sameDescription(old[stored[k][0]].GetString("description"), t.Description) {
+					delete(stored, k)
+				}
 			}
 		}
 		for k, rows := range stored {
@@ -250,6 +277,29 @@ func matchStatement(old []*core.Record, in []accountTransaction, dates []types.D
 		}
 	}
 	return sameAs
+}
+
+// sameDescription tells whether two descriptions may be of the same payment: equal but
+// for case, accents, spaces and punctuation, or one with more words at its end, as when
+// the bank completes a name. "Pix enviado - Maria" is not "Pix enviado - Mariana".
+func sameDescription(a, b string) bool {
+	words := func(s string) string {
+		var out strings.Builder
+		for _, r := range norm.NFD.String(strings.ToUpper(s)) {
+			switch {
+			case unicode.IsLetter(r), unicode.IsDigit(r):
+				out.WriteRune(r)
+			case !unicode.Is(unicode.Mn, r):
+				out.WriteRune(' ')
+			}
+		}
+		return strings.Join(strings.Fields(out.String()), " ")
+	}
+	a, b = words(a), words(b)
+	if len(a) > len(b) {
+		a, b = b, a
+	}
+	return a != "" && (strings.HasPrefix(b, a+" ") || strings.ReplaceAll(a, " ", "") == strings.ReplaceAll(b, " ", ""))
 }
 
 // firstSlot is where the rows of a date go until one of them is found in the file:
