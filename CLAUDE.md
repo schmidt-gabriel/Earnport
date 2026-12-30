@@ -496,18 +496,25 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   differs is "Receita mudou" on Impostos and in Pendências, settled by reopening and locking it. One left
   reopened is a line too ("Destravado"). There is one snapshot per quarter (unique index); a backup with
   another of the same quarter keeps the one updated last (`keepOnePeriod`).
-- **Which DARFs were paid** (`companyDarfs` in `lib/taxes.ts`, pure): the payments are the tax expenses plus what the
-  statement shows as paid to the tax authority without one, never the assessment, and what was paid rarely is
-  the forecast to the cent. One that names its tax (IRPJ, CSLL, IRRF or 1841) settles it whatever the
-  amount; one that does not, from half to one and a half of the forecast, the closest first. IRPJ and CSLL
-  may be paid at once and one DARF in parts; INSS, TFE and the like never count. The payments up to the next
-  DARF are looked at first, then those of up to a year later. What is past due and has none is "Sem pagamento" on
-  Impostos and in Pendências. Silent on purpose: when in doubt, DARFs due over a year ago or under
-  R$10, one entered as "a pagar" (Despesas tells it), and an amount that does not agree. A quarter
-  with no snapshot has no amount, and any tax payment in its time settles it. "Próximos pagamentos" on Geral shows those
-  due in the month of the cards, with what was paid once it was, if that is known.
   It is `GET /api/tax/compute` that locks, for the year asked and only quarters with revenue and
   no record; `preview=true` returns the same without writing.
+- **Which DARFs were paid** (`settleDarfs` in `lib/taxes.ts`, pure): the payments are the tax expenses plus what the
+  statement shows as paid to the tax authority without one, never the assessment. What was paid is rarely the
+  forecast to the cent: the IRPJ may be paid at the full presumption (the base of the CSLL), with interest or over
+  another revenue. So one that names its tax (IRPJ, CSLL, IRRF, "DARF 1841") may be up to 2,5 times more or less
+  than the forecast, and one that does not from half to one and a half of it, the closest first. Paid after the next
+  DARF it had interest, so it is never less than the forecast. A DARF not due yet is settled only by its
+  name or its amount (5%), after the ones past due, or a late payment would pass for an early one.
+  - IRPJ and CSLL paid at once count for both; one DARF may be in 2 or 3 parts that add up to it (without a
+    name, of R$1.000 or more, the least an instalment may be). Names swapped between the two follow the amounts.
+  - A complement ("COMPL", or named along with another tax after the due date) never settles a DARF: it
+    adds to what the last one due had paid. INSS, DCTFWEB, TFE and the like never count.
+  - Past due without a payment it is "Sem pagamento" on Impostos and in Pendências, once the statement goes past
+    the due date (without a statement, the day after). One left behind is waited for 15 days, as "Falta importar"
+    tells it too. A quarter reopened is compared with its old figures; one never locked with 1% of its revenue.
+  - Silent on purpose: due over a year ago, under R$10, entered as "a pagar" (Despesas tells it), and a payment
+    without a name of about its amount, which may be of another tax.
+  - "Próximos pagamentos" on Geral shows those due in the month of the cards, with what was paid once it was, if known.
 - **IRRF alta renda (Lei 15.270/2025, from 2026 on):** profit distribution above
   R$50k/month to the same PF is taxed 10% on the **full month's amount** (DARF cód.
   1841), recolhido até o dia 20 do mês seguinte, ou o dia útil anterior.
