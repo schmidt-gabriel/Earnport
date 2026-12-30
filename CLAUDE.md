@@ -61,7 +61,7 @@ frontend/
                                 # pendingBundle (the same rules for the backend),
                                 # labels (names at the end of the lines of a chart), confirm (before deleting),
                                 # distributions (IRRF of a month when one of its records changes),
-                                # useSubmit (saving and deleting), errors (what went wrong, in words),
+                                # useSubmit (saving and deleting; its rules in submit, pure), errors (what went wrong, in words),
                                 # load (loading, failed or ready), useDialog, session, useSession
   src/components/               # ui primitives, loading (LoadCard, LoadNotice), Layout,
                                 # OverviewSections (year strip + month cards of
@@ -121,13 +121,14 @@ during migration. The backend creates that superuser on the first start and appl
 (`internal/api/session.go`): the hash of the last pair applied stays in PocketBase's own `_params` table, so a
 restart with the same values touches nothing. Sessions stay, and an email or password changed in Config > Usuário is
 not undone. **Way back in after a lost password:** put a new value in `EARNPORT_MASTER_PASSWORD` and restart; a value
-already applied does nothing. The first start of a version without that mark still applies the values if they differ
+already applied does nothing. With a single superuser the values go to it, email included, whatever it was changed to in
+the app; with several, to the one of that email, created if missing. The first start of a version without that mark still applies the values if they differ
 from the login. Leave them unset to disable.
 
 A login lasts 24 hours from its last renewal. `useSession` (`lib/useSession.ts`) renews it on load, every 10 minutes
 in use and on coming back to the app, and goes to Login when the token is dead, in every tab. Only an answer 401 ends a session,
 never the lack of one: PocketBase takes a dead token as a visitor and answers lists with an empty 200, so
-`RefuseDeadSessions` turns that into 401.
+`RefuseDeadSessions` turns that into 401, for the records and the batch only: login, health, the admin and the page stay public.
 
 ### Working with data / resetting
 
@@ -754,7 +755,10 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
 - Every delete asks first, naming the item: `confirmDelete` in `lib/confirm.ts`.
 - **Saving and deleting go through `useSubmit`** (`lib/useSubmit.ts`): one at a time, whatever the clicks, and a failure
   is said in words ("Não foi possível salvar a remessa."), under the form (`FormActions`) or above the list
-  (`ErrorText`). What the backend refuses is limited in the input: length, a required amount above zero, dates 2000-2099.
+  (`ErrorText`). A form creates its record with an id picked when it opened (`recordId`, and `reset` on opening), so saving
+  again after an answer that was lost updates that record (`createOnce`) instead of adding another. No request waits
+  forever (`answerTimeout`, set in `pb.ts`: 30 s, 5 min for imports), nor does a form wait for the lists to load again
+  beyond 2 s (`reload`). What the backend refuses is limited in the input: length, a required amount above zero, dates 2000-2099.
 - **A page says when it has no data yet**: `loadOf(...lists)` (`lib/load.ts`) and, unless `ready`, `LoadCard`
   ("Carregando..." or "Não foi possível carregar ..." with "Tentar de novo") in place of tables and totals. An empty list
   or R$ 0,00 is only for what did load. A reload that fails keeps what was on the screen.

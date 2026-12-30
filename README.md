@@ -42,7 +42,7 @@ There is no separate `users` collection. Create the login in any of these ways:
   `EARNPORT_MASTER_PASSWORD`. The backend creates that login on the first start, so you can
   log in right away. Each value is applied once: restarting keeps the sessions and a password
   changed in the app. **Lost the password?** Set a new `EARNPORT_MASTER_PASSWORD`, different from
-  the last one, and restart.
+  the last one, and restart: it goes to the login there is, which takes the email of the variable too.
 - **CLI:** `cd backend && go run . superuser upsert EMAIL PASS` (local), or
   `docker compose exec backend /app/fin superuser upsert EMAIL PASS` (Docker).
 - **Install link:** on a fresh DB the backend prints a one-time `pbinstall` link
