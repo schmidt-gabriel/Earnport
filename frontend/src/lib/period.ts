@@ -16,11 +16,13 @@ export const MONTHS = [
   "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
 ];
 
-export const MONTH_SHORT = MONTHS.map((m) => m.slice(0, 3).toLowerCase());
+export const MONTH_SHORT = MONTHS.map((m) => m.slice(0, 3));
 
 // "2026-11" -> "Nov/26" and, from any date in it, "Novembro/2026"
 export const monthLabel = (month: string) =>
-  `${MONTHS[Number(month.slice(5, 7)) - 1].slice(0, 3)}/${month.slice(2, 4)}`;
+  `${MONTH_SHORT[Number(month.slice(5, 7)) - 1]}/${month.slice(2, 4)}`;
+// The same inside a sentence, where a month is in lower case: "nov/26".
+export const monthInText = (month: string) => monthLabel(month).toLowerCase();
 export const monthYear = (date: string) => `${MONTHS[Number(date.slice(5, 7)) - 1]}/${date.slice(0, 4)}`;
 
 // "2026-06-26 ..." -> "26/06/2026" for display.
@@ -87,3 +89,8 @@ export const currentOrLatestMonth = (months: string[], today = new Date()) =>
 // Nothing picked yet is "", which a picked year never is.
 export const periodOf = (picked: string, months: string[], opening: string) =>
   picked && months.some((m) => m.startsWith(picked)) ? picked : opening;
+
+// A list with dates as the pages show it, whatever the order it came in. Those of the
+// same day keep theirs.
+export const newestFirst = <T>(rows: T[], dateOf: (row: T) => string): T[] =>
+  [...rows].sort((a, b) => dateOf(b).localeCompare(dateOf(a)));

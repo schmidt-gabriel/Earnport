@@ -52,12 +52,14 @@ export function PageHeader({
   title,
   subtitle,
   center,
+  tools,
   section = false,
   children,
 }: {
   title: string;
   subtitle?: ReactNode;
   center?: ReactNode;
+  tools?: ReactNode; // what only changes the view: before the actions, or below the title on a phone
   section?: boolean; // heads a part of a page instead of the page
   children?: ReactNode;
 }) {
@@ -77,9 +79,10 @@ export function PageHeader({
   );
   if (!center)
     return (
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        {heading}
-        {children}
+      <div className="flex items-start gap-x-4 gap-y-3 max-sm:flex-wrap">
+        <div className="min-w-0 flex-1">{heading}</div>
+        {tools && <div className="max-sm:order-last max-sm:basis-full">{tools}</div>}
+        {children && <div className="shrink-0 max-lg:-mt-1">{children}</div>}
       </div>
     );
   return (
@@ -95,11 +98,76 @@ export function PageHeader({
   );
 }
 
+// Adds a record: beside the title of its page and where the page is empty.
+export function AddButton({ children = "+ Adicionar", ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
+  return <Button type="button" className="whitespace-nowrap" {...props}>{children}</Button>;
+}
+
+// Heads a card. What heads a group of cards is a PageHeader with `section` or an h2 of
+// text-lg, and the name of a record on its own card is text-base.
+export function CardTitle({ children, note }: { children: ReactNode; note?: ReactNode }) {
+  return (
+    <div>
+      <h2 className="text-sm font-semibold text-neutral-700 dark:text-neutral-300">{children}</h2>
+      {note && <p className="mt-0.5 text-[11px] text-neutral-400 dark:text-neutral-500">{note}</p>}
+    </div>
+  );
+}
+
+const BADGE = {
+  neutral: "bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400",
+  good: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400",
+  warn: "bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-400",
+  bad: "bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-400",
+};
+
+// The state of a record. The tones are those of lib/tone.ts.
+export function Badge({
+  tone = "neutral",
+  className = "",
+  children,
+}: {
+  tone?: keyof typeof BADGE;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${BADGE[tone]} ${className}`}>
+      {children}
+    </span>
+  );
+}
+
+const emptyText = "text-sm text-neutral-500 dark:text-neutral-400";
+
+// A page, or a part of one, with nothing to show yet: what is missing and, in
+// `children`, the button that brings it.
+export function EmptyCard({ message, children }: { message: string; children?: ReactNode }) {
+  return (
+    <Card className="p-10 text-center">
+      <p className={emptyText}>{message}</p>
+      {children && <div className="mt-4">{children}</div>}
+    </Card>
+  );
+}
+
+// The same as the only row of a table.
+export function EmptyRow({ columns, message, children }: { columns: number; message: string; children?: ReactNode }) {
+  return (
+    <tr>
+      <td colSpan={columns} className="px-4 py-8 text-center">
+        <span className={`block ${emptyText}`}>{message}</span>
+        {children && <span className="mt-4 block">{children}</span>}
+      </td>
+    </tr>
+  );
+}
+
 // Outcome of a form's last action, beside its buttons.
 export function SaveStatus({ status }: { status: { ok: boolean; text: string } | null }) {
   if (!status) return null;
   return (
-    <span className={`text-sm ${status.ok ? "text-emerald-700 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}>
+    <span className={`text-sm ${status.ok ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}>
       {status.text}
     </span>
   );
@@ -307,10 +375,14 @@ export function SortSelect({
   );
 }
 
-export function Field({ label, children }: { label: string; children: ReactNode }) {
+// `optional`: the form saves without it. Said here and nowhere else.
+export function Field({ label, optional = false, children }: { label: string; optional?: boolean; children: ReactNode }) {
   return (
     <label className="block space-y-1.5">
-      <span className="text-sm font-medium text-neutral-700 dark:text-neutral-300">{label}</span>
+      <span className="text-sm font-medium text-neutral-700 dark:text-neutral-300">
+        {label}
+        {optional && <span className="font-normal text-neutral-500 dark:text-neutral-400"> (opcional)</span>}
+      </span>
       {children}
     </label>
   );
@@ -334,7 +406,7 @@ export function Card({ children, className = "", ...props }: HTMLAttributes<HTML
 export function TableCard({ title, children }: { title?: string; children: ReactNode }) {
   return (
     <Card className="overflow-hidden lg:overflow-x-auto">
-      {title && <h2 className="px-4 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">{title}</h2>}
+      {title && <div className="px-4 py-3"><CardTitle>{title}</CardTitle></div>}
       <table className="stack w-full text-sm">{children}</table>
     </Card>
   );

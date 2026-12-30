@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
-import { spreadLabels } from "../lib/labels";
-import { num } from "../lib/pb";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { niceTicks, spreadLabels, textWidth } from "../lib/labels";
 import type { Client } from "../lib/types";
-import { Card } from "./ui";
+import { Card, CardTitle } from "./ui";
 
-// Small SVG chart kit used by the Dashboard. No chart library: every chart is a
-// plain <svg> with a viewBox, so it scales with the card and stays themeable
+// Small SVG chart kit. No chart library: every chart is a plain <svg> drawn at the
+// size its card has on screen (useBox), so a text of 11px is 11px in any card, themeable
 // through the --viz-* custom properties defined in index.css (series hues are
 // stepped per mode, not flipped).
 //
@@ -23,16 +22,6 @@ export type Line = Series & { muted?: boolean };
 // A line may end before the axis does: null from there on.
 export type LineDatum = { label: string; values: (number | null)[]; missing?: string };
 
-// Compact axis ticks; the exact values live in the tooltips and the table view.
-export const brlTick = (v: number) =>
-  v >= 1_000_000
-    ? `R$ ${num(v / 1_000_000, 1)}M`
-    : v >= 1000
-      ? `R$ ${num(Math.round(v / 1000))}k`
-      : `R$ ${num(Math.round(v))}`;
-export const usdTick = (v: number) =>
-  v >= 1000 ? `$${num(Math.round(v / 1000))}k` : `$${num(Math.round(v))}`;
-
 // Series of the remittances per client (receivedByClient). Only the biggest
 // clients get their own hue; the tail is a neutral "Outros" (never a generated 4th).
 export const TOP_CLIENTS = 3;
@@ -48,41 +37,53 @@ export const clientSeries = (
   ...(hasOthers ? [{ key: "others", label: "Outros", color: "var(--viz-neutral)" }] : []),
 ];
 
-// viewBox width; the svg itself is width:100%. A phone gets half of it, so the
-// text keeps a readable size.
+// The proportions of a chart's box: `height` for every 720 of width, or 360 on a phone.
 const WIDE = 720;
 const NARROW = 360;
 const NARROW_MAX_H = 220;
-const phone = window.matchMedia("(width < 40rem)");
-const useWidth = () =>
-  useSyncExternalStore(
-    (onChange) => {
-      phone.addEventListener("change", onChange);
-      return () => phone.removeEventListener("change", onChange);
-    },
-    () => (phone.matches ? NARROW : WIDE),
-  );
-const PAD = { top: 16, right: 16, bottom: 30, left: 62 };
+const FEW = 440; // a plot below this has less room for what goes beside the marks
+
+// The box a chart is drawn in, in pixels, so nothing in it is ever scaled.
+type Box = { ref: RefObject<HTMLDivElement | null>; W: number; height: number };
+function useBox(): Box {
+  const ref = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ W: 0, height: 0 });
+  useLayoutEffect(() => {
+    const el = ref.current!;
+    const measure = () =>
+      setSize((old) =>
+        old.W === el.clientWidth && old.height === el.clientHeight ? old : { W: el.clientWidth, height: el.clientHeight },
+      );
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return { ref, ...size };
+}
+
+const PAD = { top: 16, right: 16, bottom: 26 };
+const GUTTER = 8; // between the text of the axis and the plot
+const AXIS = 11; // px, and 12 for what names or measures a mark
+const MARK = 12;
 const BAR_MAX = 24; // never let a bar fill its band
 const GAP = 2; // the surface gap between touching fills
 
 type Tip = {
-  x: number; // in viewBox units
+  x: number; // in pixels of the box
   y: number;
   title: string;
   rows: { label: string; color: string; value: string }[];
 };
 
-function Tooltip({ tip, height }: { tip: Tip | null; height: number }) {
-  const W = useWidth();
+function Tooltip({ tip, W }: { tip: Tip | null; W: number }) {
   if (!tip) return null;
-  // Percent of the box, so it tracks the svg as it scales with the card. Below lg
-  // the box also shifts by that percent, so it never leaves the card.
+  // Below lg the tooltip shifts by that percent, of the box, so it never leaves the card.
   const left = Math.min(92, Math.max(8, (tip.x / W) * 100));
   return (
     <div
       className="pointer-events-none absolute z-10 w-max max-w-full -translate-y-[calc(100%+8px)] max-lg:translate-x-(--at) lg:-translate-x-1/2 rounded-lg bg-neutral-900 px-2.5 py-1.5 shadow-lg ring-1 ring-black/10 dark:bg-neutral-800 dark:ring-white/10"
-      style={{ left: `${left}%`, top: `${(tip.y / height) * 100}%`, "--at": `-${left}%` } as CSSProperties}
+      style={{ left: `${left}%`, top: tip.y, "--at": `-${left}%` } as CSSProperties}
     >
       <p className="mb-0.5 text-[11px] text-neutral-400">{tip.title}</p>
       {tip.rows.map((r) => (
@@ -96,18 +97,6 @@ function Tooltip({ tip, height }: { tip: Tip | null; height: number }) {
   );
 }
 
-// Round y up to a readable axis top and hand back the tick values.
-function niceTicks(max: number, count = 4): number[] {
-  if (!(max > 0)) return [0, 1];
-  const mag = Math.pow(10, Math.floor(Math.log10(max / count)));
-  const norm = max / count / mag;
-  const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10) * mag;
-  const ticks: number[] = [];
-  // Up to the first tick at or above the peak, so no mark is ever cut off.
-  for (let v = 0; v < max + step; v += step) ticks.push(Number(v.toFixed(6)));
-  return ticks;
-}
-
 // Bar with a 4px rounded data-end and a square foot at the baseline.
 function barPath(x: number, y: number, w: number, h: number, round: boolean) {
   if (h <= 0) return "";
@@ -116,9 +105,7 @@ function barPath(x: number, y: number, w: number, h: number, round: boolean) {
 }
 
 const axisText = "fill-[var(--viz-muted)] text-[11px]";
-// A half-width card shrinks the viewBox, so its axis text starts larger.
-const PAD_HALF = { ...PAD, right: 32, left: 76 };
-const axisTextHalf = "fill-[var(--viz-muted)] text-[16px]";
+const markText = "fill-[var(--viz-ink)] text-[12px]";
 
 // Box of the svg and its tooltip. A mouse hides the tooltip by leaving; a finger
 // always leaves when lifted, so there it stays until something else is touched.
@@ -160,6 +147,7 @@ function ChartFrame({
   data,
   format,
   height,
+  box,
   grow = false,
   className = "",
   legend = series.length > 1,
@@ -174,6 +162,7 @@ function ChartFrame({
   data: LineDatum[];
   format: (v: number) => string;
   height: number;
+  box: Box;
   grow?: boolean;
   className?: string;
   legend?: boolean;
@@ -183,17 +172,11 @@ function ChartFrame({
   children: ReactNode;
 }) {
   const [table, setTable] = useState(false);
-  const W = useWidth();
   return (
     <Card className={`viz ${grow ? "flex h-full flex-col " : ""}p-4 ${className}`}>
       <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-sm font-semibold text-neutral-700 dark:text-neutral-300">{title}</h2>
-          {/* Rendered even when empty: every chart card is the same height. */}
-          <p className="mt-0.5 text-[11px] text-neutral-400 dark:text-neutral-500">
-            {subtitle ?? "\u00A0"}
-          </p>
-        </div>
+        {/* The note is there even when empty: every chart card is the same height. */}
+        <CardTitle note={subtitle ?? "\u00A0"}>{title}</CardTitle>
         <button
           onClick={() => setTable((v) => !v)}
           className="shrink-0 rounded-lg px-2 py-0.5 text-[11px] font-medium text-neutral-500 max-lg:-my-2 max-lg:-mr-2 max-lg:min-h-10 max-lg:px-3 max-lg:text-xs hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800"
@@ -219,13 +202,15 @@ function ChartFrame({
 
       {/* The body is a fixed box, so switching to "Tabela" swaps what is inside
           it without changing the card height and knocking the grid row out of
-          line. A longer table scrolls in place. The box is the svg's own aspect
-          ratio, or, when the chart stands alone in its cell (`grow`), whatever
-          height the row gives it. */}
-      <div
-        className={`mt-2 ${grow ? "min-h-0 flex-1" : ""}`}
-        style={grow ? undefined : { aspectRatio: `${W} / ${height}` }}
-      >
+          line. A longer table scrolls in place. The box has the proportions of
+          `height`, or, when the chart stands alone in its cell (`grow`), whatever
+          height the row gives it beyond that. */}
+      <div ref={box.ref} className={`relative mt-2 ${grow ? "flex-1" : ""}`}>
+        <div
+          className="aspect-(--phone) sm:aspect-(--wide)"
+          style={{ "--phone": `${NARROW} / ${Math.min(height, NARROW_MAX_H)}`, "--wide": `${WIDE} / ${height}` } as CSSProperties}
+        />
+        <div className="absolute inset-0">
         {table ? (
           <div className="h-full overflow-auto">
             <table className="w-full text-sm">
@@ -267,8 +252,9 @@ function ChartFrame({
             </table>
           </div>
         ) : (
-          children
+          box.W > 0 && children
         )}
+        </div>
       </div>
     </Card>
   );
@@ -286,8 +272,7 @@ export function ColumnChart({
   stacked = false,
   threshold,
   directLabels = false,
-  halfWidth: half = false,
-  height: fullHeight = 210,
+  height: ratio = 210,
   grow = false,
   className,
 }: {
@@ -301,23 +286,14 @@ export function ColumnChart({
   threshold?: { value: number; label: string };
   // Writes each column's value above it and drops the axis it replaces.
   directLabels?: boolean;
-  halfWidth?: boolean;
   height?: number;
   grow?: boolean;
   className?: string;
 }) {
   const [tip, setTip] = useState<Tip | null>(null);
-  const W = useWidth();
-  const narrow = W === NARROW;
-  const halfWidth = half && !narrow;
-  const height = narrow ? Math.min(fullHeight, NARROW_MAX_H) : fullHeight;
-  // Without an axis there is no gutter to reserve, and the labels grow so they
-  // stay readable in a half-width card.
-  const axis = halfWidth ? axisTextHalf : axisText;
-  const padLeft = directLabels ? PAD.right : (halfWidth ? PAD_HALF : PAD).left;
-  const plotW = W - padLeft - PAD.right;
-  const padTop = directLabels ? 34 : PAD.top;
-  const directText = narrow ? "text-[11px]" : "text-[18px]";
+  const box = useBox();
+  const { W, height } = box;
+  const padTop = directLabels ? 26 : PAD.top;
   const plotH = height - padTop - PAD.bottom;
 
   const totals = data.map((d) =>
@@ -325,17 +301,24 @@ export function ColumnChart({
     stacked ? d.values.reduce((s, v) => s + Math.max(v, 0), 0) : Math.max(...d.values, 0),
   );
   const peak = Math.max(...totals, threshold?.value ?? 0, 0);
-  const ticks = directLabels ? [] : niceTicks(peak);
+  const ticks = directLabels ? [] : niceTicks(peak, plotH);
   const top = directLabels ? peak || 1 : ticks[ticks.length - 1];
   const y = (v: number) => padTop + plotH - (v / top) * plotH;
 
+  // Without an axis there is no gutter to reserve.
+  const axisLabels = [...ticks.map(tick), threshold?.label ?? ""];
+  const padLeft = directLabels ? PAD.right : Math.max(...axisLabels.map((t) => textWidth(t, AXIS))) + GUTTER;
+  const plotW = W - padLeft - PAD.right;
+  // The label of the threshold takes the place of a tick it would touch.
+  const besideThreshold = (t: number) => !!threshold?.label && Math.abs(y(t) - y(threshold.value)) < AXIS - 1;
+
   const band = plotW / Math.max(data.length, 1);
-  // Skip labels when the widest one (about 10 units per character, 7 in the
-  // smaller text of a phone) would touch its neighbour.
-  const widest =
-    Math.max(0, ...data.map((d, i) => Math.max(d.label.length, directLabels ? tick(totals[i]).length : 0))) *
-    (narrow ? 7 : 10);
-  const labelEvery = directLabels || narrow ? Math.ceil(widest / band) || 1 : 1;
+  // Skip labels when the widest one would touch its neighbour.
+  const widest = Math.max(
+    0,
+    ...data.map((d, i) => Math.max(textWidth(d.label, AXIS), directLabels ? textWidth(tick(totals[i]), MARK) : 0)),
+  );
+  const labelEvery = Math.ceil((widest + 4) / band) || 1;
   const barW = Math.min(directLabels ? 36 : BAR_MAX, (band * 0.62) / (stacked ? 1 : series.length));
   const groupW = stacked ? barW : barW * series.length + GAP * (series.length - 1);
 
@@ -351,7 +334,8 @@ export function ColumnChart({
       series={series}
       data={data}
       format={format}
-      height={height}
+      height={ratio}
+      box={box}
       grow={grow}
       className={className}
     >
@@ -359,7 +343,7 @@ export function ColumnChart({
         <Empty />
       ) : (
         <Plot onLeave={() => setTip(null)}>
-          <svg viewBox={`0 0 ${W} ${height}`} className="block h-full w-full" role="img">
+          <svg width={W} height={height} className="absolute inset-0" role="img">
             {ticks.map((t) => (
               <g key={t}>
                 <line
@@ -370,9 +354,11 @@ export function ColumnChart({
                   stroke="var(--viz-grid)"
                   strokeWidth="1"
                 />
-                <text x={padLeft - 8} y={y(t) + 4} textAnchor="end" className={axis}>
-                  {tick(t)}
-                </text>
+                {!besideThreshold(t) && (
+                  <text x={padLeft - GUTTER} y={y(t) + 4} textAnchor="end" className={axisText}>
+                    {tick(t)}
+                  </text>
+                )}
               </g>
             ))}
 
@@ -386,13 +372,8 @@ export function ColumnChart({
                   stroke="var(--viz-axis)"
                   strokeWidth="1.5"
                 />
-                {/* On a phone the columns would cover it, so it sits on the axis. */}
-                <text
-                  x={narrow ? padLeft - 8 : W - PAD.right}
-                  y={y(threshold.value) + (narrow ? 4 : -5)}
-                  textAnchor="end"
-                  className={axis}
-                >
+                {/* On the axis, where no column covers it. */}
+                <text x={padLeft - GUTTER} y={y(threshold.value) + 4} textAnchor="end" className={axisText}>
                   {threshold.label}
                 </text>
               </g>
@@ -450,7 +431,7 @@ export function ColumnChart({
                       x={padLeft + band * di + band / 2}
                       y={padTop + plotH - 8}
                       textAnchor="middle"
-                      className={axis}
+                      className={axisText}
                       role="img"
                       aria-label={`${d.label}: ${d.missing}`}
                       tabIndex={0}
@@ -481,7 +462,7 @@ export function ColumnChart({
                       x={padLeft + band * di + band / 2}
                       y={y(totals[di]) - 6}
                       textAnchor="middle"
-                      className={`pointer-events-none fill-[var(--viz-ink)] ${directText} tabular-nums`}
+                      className={`pointer-events-none ${markText} tabular-nums`}
                     >
                       {tick(totals[di])}
                     </text>
@@ -489,9 +470,9 @@ export function ColumnChart({
                   {di % labelEvery === 0 && (
                     <text
                       x={padLeft + band * di + band / 2}
-                      y={height - 10}
+                      y={height - 8}
                       textAnchor="middle"
-                      className={directLabels ? `fill-[var(--viz-muted)] ${directText}` : axis}
+                      className={axisText}
                     >
                       {d.label}
                     </text>
@@ -509,7 +490,7 @@ export function ColumnChart({
               strokeWidth="1"
             />
           </svg>
-          <Tooltip tip={tip} height={height} />
+          <Tooltip tip={tip} W={W} />
         </Plot>
       )}
     </ChartFrame>
@@ -526,13 +507,12 @@ export function BarChart({
   data,
   color,
   format,
-  height = 210,
+  height: ratio = 210,
   grow = false,
   className,
   columns = ["Valor"],
   note,
   controls,
-  halfWidth: half = false,
 }: {
   title: string;
   subtitle?: string;
@@ -545,21 +525,19 @@ export function BarChart({
   columns?: string[];
   note?: Note;
   controls?: ReactNode;
-  halfWidth?: boolean;
 }) {
-  const W = useWidth();
-  const narrow = W === NARROW;
-  const halfWidth = half && !narrow;
-  const text = halfWidth ? 17 : 12;
+  const box = useBox();
+  const { W, height } = box;
   const series: Series[] = columns.map((label) => ({ key: label, label, color }));
   // Rows share the same box as every other chart, so a short list spreads out
   // instead of making its card shorter than the one beside it.
   const rowH = Math.min(34, (height - 16) / Math.max(data.length, 1));
-  const labelW = halfWidth ? 210 : note && narrow ? 118 : 150;
-  const labelMax = note && narrow ? 17 : 22;
-  const noteW = note ? (halfWidth ? 78 : 52) : 0;
-  const valueW = (halfWidth ? 138 : 96) + noteW;
-  const plotW = W - labelW - valueW;
+  const labelMax = W < FEW ? 17 : 22;
+  const shown = data.map((d) => (d.label.length > labelMax ? `${d.label.slice(0, labelMax - 1)}…` : d.label));
+  const labelW = Math.max(0, ...shown.map((l) => textWidth(l, MARK))) + GUTTER;
+  const noteW = note ? Math.max(...note.values.map((v) => textWidth(v, AXIS))) + GUTTER : 0;
+  const valueW = Math.max(0, ...data.map((d) => textWidth(format(d.values[0] ?? 0), MARK))) + GUTTER + noteW;
+  const plotW = Math.max(W - labelW - valueW, 0);
   const peak = Math.max(...data.map((d) => d.values[0] ?? 0), 0) || 1;
 
   return (
@@ -569,7 +547,8 @@ export function BarChart({
       series={series}
       data={data}
       format={format}
-      height={height}
+      height={ratio}
+      box={box}
       grow={grow}
       className={className}
       legend={false}
@@ -580,15 +559,15 @@ export function BarChart({
       {!data.length ? (
         <Empty />
       ) : (
-        <svg viewBox={`0 0 ${W} ${height}`} className="block h-full w-full" role="img">
+        <svg width={W} height={height} className="absolute inset-0" role="img">
           {data.map((d, i) => {
             const v = d.values[0] ?? 0;
             const w = (v / peak) * plotW;
             const y = 8 + i * rowH + (rowH - 22) / 2;
             return (
               <g key={d.label}>
-                <text x={0} y={y + 15} className="fill-[var(--viz-ink)]" fontSize={text}>
-                  {d.label.length > labelMax ? `${d.label.slice(0, labelMax - 1)}…` : d.label}
+                <text x={0} y={y + 15} className={markText}>
+                  {shown[i]}
                 </text>
                 {/* Horizontal bar: rounded at the value end, square at the axis. */}
                 {v > 0 && (
@@ -601,13 +580,12 @@ export function BarChart({
                   x={W - noteW}
                   y={y + 15}
                   textAnchor="end"
-                  className="fill-[var(--viz-ink)] tabular-nums"
-                  fontSize={text}
+                  className={`${markText} tabular-nums`}
                 >
                   {format(v)}
                 </text>
                 {note && (
-                  <text x={W} y={y + 15} textAnchor="end" className="fill-[var(--viz-muted)] tabular-nums" fontSize={text - 1}>
+                  <text x={W} y={y + 15} textAnchor="end" className={`${axisText} tabular-nums`}>
                     {note.values[i]}
                   </text>
                 )}
@@ -633,10 +611,9 @@ export function LineChart({
   lines,
   format,
   tick,
-  height: fullHeight = 210,
+  height: ratio = 210,
   grow = false,
   reference,
-  halfWidth: half = false,
   className,
 }: {
   title: string;
@@ -653,19 +630,13 @@ export function LineChart({
   // rates the imports actually converted at). Unlabelled inside the plot: the
   // subtitle says what it is.
   reference?: { value: number };
-  halfWidth?: boolean;
   className?: string;
 }) {
-  const W = useWidth();
-  const narrow = W === NARROW;
-  const halfWidth = half && !narrow;
-  const height = narrow ? Math.min(fullHeight, NARROW_MAX_H) : fullHeight;
-  const pad = lines ? { ...PAD, right: 46 } : halfWidth ? PAD_HALF : PAD;
-  const axis = halfWidth ? axisTextHalf : axisText;
+  const box = useBox();
+  const { W, height } = box;
   const [hover, setHover] = useState<number | null>(null);
   const series: Line[] = lines ?? [{ key: "v", label, color }];
-  const plotW = W - pad.left - pad.right;
-  const plotH = height - pad.top - pad.bottom;
+  const plotH = height - PAD.top - PAD.bottom;
   const values = data.flatMap((d) => d.values.map((v) => v ?? 0));
   const max = Math.max(...values, reference?.value ?? 0);
   const min = Math.min(...values, reference?.value ?? max, max);
@@ -674,9 +645,18 @@ export function LineChart({
   const spread = max - min;
   const below = min - (spread ? spread * 0.25 : Math.abs(min) * 0.02);
   // No negative axis for values that never go below zero.
-  const round = lines ? niceTicks(max) : null;
+  const round = lines ? niceTicks(max, plotH) : null;
   const lo = round ? 0 : min >= 0 ? Math.max(0, below) : below;
   const hi = round ? round[round.length - 1] : max + (spread ? spread * 0.15 : Math.abs(max) * 0.02 || 1);
+  const ticks = round ?? [lo, (lo + hi) / 2, hi];
+  const pad = {
+    ...PAD,
+    left: Math.max(...ticks.map((t) => textWidth(tick(t), AXIS))) + GUTTER,
+    right: lines
+      ? Math.max(0, ...series.map((s) => textWidth(s.label, MARK))) + 12
+      : Math.max(PAD.right, textWidth(data.at(-1)?.label ?? "", AXIS) / 2),
+  };
+  const plotW = W - pad.left - pad.right;
   const x = (i: number) => pad.left + (data.length === 1 ? plotW / 2 : (i / (data.length - 1)) * plotW);
   const y = (v: number) => pad.top + plotH - ((v - lo) / (hi - lo || 1)) * plotH;
 
@@ -690,7 +670,6 @@ export function LineChart({
   // The one that matters is drawn last, over the muted ones.
   const drawn = [...marks.filter((m) => m.muted), ...marks.filter((m) => !m.muted)].filter((m) => m.points.length);
   const area = `${marks[0]?.path} L${x(data.length - 1)},${pad.top + plotH} L${x(0)},${pad.top + plotH} Z`;
-  const ticks = round ?? [lo, (lo + hi) / 2, hi];
   // The lines that reach the end are named in the margin, where the names never
   // touch; one that stops before is named over its last point.
   const ends = drawn.map((m) => ({ ...m, last: m.points[m.points.length - 1] }));
@@ -701,8 +680,11 @@ export function LineChart({
     const p = m.points.find((q) => q.i === hover);
     return p ? [{ ...m, v: p.v }] : [];
   });
+  // The value of the last point goes over it, clear of the line that leads to it.
+  const endFrom = W - pad.right - textWidth(format(values.at(-1) ?? 0), MARK);
+  const endY = Math.max(12, Math.min(...values.filter((_, i) => x(i + 1) > endFrom).map(y)) - 10);
   // Thin the x labels so they never collide.
-  const every = Math.ceil(data.length / (narrow ? 5 : 8));
+  const every = Math.ceil((data.length * (Math.max(0, ...data.map((d) => textWidth(d.label, AXIS))) + 12)) / plotW) || 1;
 
   return (
     <ChartFrame
@@ -711,7 +693,8 @@ export function LineChart({
       series={series}
       data={data}
       format={format}
-      height={height}
+      height={ratio}
+      box={box}
       grow={grow}
       className={className}
       legend={false}
@@ -720,7 +703,7 @@ export function LineChart({
         <Empty />
       ) : (
         <Plot onLeave={() => setHover(null)}>
-          <svg viewBox={`0 0 ${W} ${height}`} className="block h-full w-full" role="img">
+          <svg width={W} height={height} className="absolute inset-0" role="img">
             {ticks.map((t) => (
               <g key={t}>
                 <line
@@ -731,7 +714,7 @@ export function LineChart({
                   stroke="var(--viz-grid)"
                   strokeWidth="1"
                 />
-                <text x={pad.left - 8} y={y(t) + 4} textAnchor="end" className={axis}>
+                <text x={pad.left - GUTTER} y={y(t) + 4} textAnchor="end" className={axisText}>
                   {tick(t)}
                 </text>
               </g>
@@ -777,9 +760,9 @@ export function LineChart({
             {!lines && (
               <text
                 x={W - pad.right}
-                y={y(values[values.length - 1]) - 10}
+                y={endY}
                 textAnchor="end"
-                className="fill-[var(--viz-ink)] font-semibold" fontSize={halfWidth ? 17 : 12}
+                className={`${markText} font-semibold`}
               >
                 {format(values[values.length - 1])}
               </text>
@@ -829,7 +812,7 @@ export function LineChart({
 
             {data.map((d, i) =>
               i % every === 0 ? (
-                <text key={d.label} x={x(i)} y={height - 10} textAnchor="middle" className={axis}>
+                <text key={d.label} x={x(i)} y={height - 8} textAnchor="middle" className={axisText}>
                   {d.label}
                 </text>
               ) : null,
@@ -875,7 +858,7 @@ export function LineChart({
                     rows: hovered.map((m) => ({ label: m.label, color: m.color, value: format(m.v) })),
                   }
             }
-            height={height}
+            W={W}
           />
         </Plot>
       )}
