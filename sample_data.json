@@ -78,7 +78,6 @@
     {
       "id": "smpsettings0001",
       "company_name": "Empresa Exemplo LTDA",
-      "cnpj": "00.000.000/0001-00",
       "irpj_presumption_reduced": 0.16,
       "irpj_presumption_standard": 0.32,
       "irpj_reduced_annual_limit": 120000,

@@ -117,6 +117,9 @@ curl -s -X POST "http://localhost:8090/api/import/backup?mode=overwrite" \
 
 Regenerate it from the running DB: `GET /api/export/backup` piped to the file.
 
+A backup from before the company's CNPJ number was dropped still carries `settings.cnpj`: the import ignores it, like
+any field the schema does not have.
+
 A backup exported **before** platforms became relations stores platform names and is
 refused by the import (422). Convert it first; names missing from the platform list
 become inactive platforms, listed on stderr:
@@ -201,7 +204,6 @@ The names come from `MODULE_NAME` (`lib/mode.ts`). Whenever the menu is closed t
 page's name in the top bar of a phone ("Config" there) and in the switch of the collapsed sidebar. Every menu item has an icon of
 `components/cardIcons.tsx`. From `lg` up the sidebar collapses to those icons, each with its name for screen readers and as a
 tooltip, the counts on the corner of the icon and no "+"; the choice is kept in localStorage (`lib/sidebar.ts`).
-The company's CNPJ number (`settings.cnpj`) is stored and exported, but shown on no screen.
 
 The mode is **derived from the route** (`lib/mode.ts`), never held in state, so the
 two can never disagree; localStorage only remembers which side to land on after a

@@ -72,7 +72,6 @@ erDiagram
     settings {
         text id PK
         text company_name
-        text cnpj
         number irpj_presumption_reduced
         number irpj_presumption_standard
         number irpj_reduced_annual_limit
