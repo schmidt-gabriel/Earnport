@@ -4,7 +4,8 @@ import { inColumns } from "../lib/columns";
 import { brl, fmtDate, num, pct } from "../lib/pb";
 import { MONTHS, isMonth, monthLabel, periodLabel } from "../lib/period";
 import { CardIcon, categoryIcon, type IconName } from "./cardIcons";
-import { Button, Card, Field, Input, Modal, PageHeader, Select } from "./ui";
+import { useSubmit } from "../lib/useSubmit";
+import { Button, Card, ErrorText, Field, Input, Modal, PageHeader, Select } from "./ui";
 
 // Pieces shared by the Cartão and Conta pages: period picker, totals, spending
 // by category, top 10 and the category correction.
@@ -476,19 +477,11 @@ export function CategoryModal({
   const [selected, setSelected] = useState(current);
   const [name, setName] = useState("");
   const [onlyThis, setOnlyThis] = useState(own);
-  const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
+  const submission = useSubmit();
+  const { saving, error } = submission;
 
   async function run(action: () => Promise<void>) {
-    setSaving(true);
-    setError("");
-    try {
-      await action();
-      onClose();
-    } catch {
-      setError("Não foi possível salvar a categoria.");
-      setSaving(false);
-    }
+    if (await submission.run(action, "Não foi possível salvar a categoria.")) onClose();
   }
 
   function submit(e: React.FormEvent) {
@@ -503,7 +496,7 @@ export function CategoryModal({
   }
 
   return (
-    <Modal title="Corrigir categoria" onClose={onClose}>
+    <Modal title="Corrigir categoria" busy={saving} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
         <p className="text-sm tabular-nums text-neutral-500 dark:text-neutral-400">
           {party} · {brl(amount)}
@@ -523,15 +516,15 @@ export function CategoryModal({
           <input type="checkbox" checked={onlyThis} onChange={(e) => setOnlyThis(e.target.checked)} />
           {ownLabel}
         </label>
-        {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+        <ErrorText>{error}</ErrorText>
         <div className="flex flex-wrap justify-end gap-2 pt-2">
           {corrected && (
             <Button type="button" variant="ghost" className="mr-auto" disabled={saving} onClick={() => run(onReset)}>
               Desfazer correção
             </Button>
           )}
-          <Button type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
-          <Button type="submit" disabled={saving}>Salvar</Button>
+          <Button type="button" variant="ghost" disabled={saving} onClick={onClose}>Cancelar</Button>
+          <Button type="submit" disabled={saving}>{saving ? "Salvando..." : "Salvar"}</Button>
         </div>
       </form>
     </Modal>

@@ -1,9 +1,13 @@
 import { useEffect, useState } from "react";
 import type { ClientResponseError } from "pocketbase";
+import { failureText } from "../lib/errors";
+import { loadOf } from "../lib/load";
 import { MODULE_NAME, type Mode } from "../lib/mode";
 import { pb } from "../lib/pb";
 import { appOrigin } from "../lib/routes";
 import { useInvestSettings } from "../lib/useInvestSettings";
+import { useSubmit } from "../lib/useSubmit";
+import { LoadCard } from "../components/loading";
 import { Button, Card, Field, Input, SaveStatus, Select } from "../components/ui";
 
 type Side = "both" | Mode;
@@ -12,7 +16,8 @@ const BAD_ADDRESS = { ok: false, text: "Endereço do app inválido: comece com h
 
 // Where the webhook is and what it is told: the notices of both sides.
 export default function Notifications() {
-  const { list, record, save: saveSettings, saving } = useInvestSettings();
+  const { list, record, save: saveSettings } = useInvestSettings();
+  const { saving, run } = useSubmit();
   const [url, setUrl] = useState("");
   const [weekly, setWeekly] = useState(true);
   const [side, setSide] = useState<Side>("both");
@@ -38,21 +43,23 @@ export default function Notifications() {
     const app_url = appOrigin(address);
     if (app_url === null) return setStatus(BAD_ADDRESS);
     setStatus(null);
-    try {
-      await saveSettings({
-        notification_webhook_url: url.trim(),
-        pending_notice: weekly ? "on" : "off",
-        pending_notice_side: side,
-        app_url,
-      });
-      setAddress(app_url);
-      setStatus({ ok: true, text: "Salvo" });
-    } catch (err) {
-      // PocketBase puts field validation (e.g. an invalid URL) under response.data.
-      const e = err as ClientResponseError;
-      const reason = e.response?.data?.notification_webhook_url?.message ?? e.message;
-      setStatus({ ok: false, text: `Não foi possível salvar: ${reason}` });
-    }
+    const settings = {
+      notification_webhook_url: url.trim(),
+      pending_notice: weekly ? ("on" as const) : ("off" as const),
+      pending_notice_side: side,
+      app_url,
+    };
+    let failure = "";
+    const done = await run(
+      () => saveSettings(settings),
+      (error) => {
+        // PocketBase puts what it refused of each field under response.data.
+        const refused = !!(error as ClientResponseError).response?.data?.notification_webhook_url;
+        return (failure = refused ? "URL do webhook inválida." : failureText("Não foi possível salvar.", error));
+      },
+    );
+    if (done) setAddress(app_url);
+    setStatus(done ? { ok: true, text: "Salvo" } : { ok: false, text: failure });
   };
 
   // Tests both addresses as typed, so they can be checked before saving.
@@ -80,8 +87,11 @@ export default function Notifications() {
     }
   };
 
-  const busy = list.isPending || saving;
+  const busy = saving;
+  const load = loadOf(list);
   const configured = Boolean(record?.notification_webhook_url);
+
+  if (load.status !== "ready") return <LoadCard load={load} what="a configuração" />;
 
   return (
     <div className="max-w-xl space-y-4">

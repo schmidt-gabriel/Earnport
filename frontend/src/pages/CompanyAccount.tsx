@@ -8,7 +8,10 @@ import CompanyHeader from "../components/CompanyHeader";
 import { ImportButton } from "../components/importing";
 import { StatCards } from "../components/spending";
 import { Figure, ImportModal, WARN } from "../components/statements";
-import { Button, Card, Field, Modal, Select } from "../components/ui";
+import { LoadCard } from "../components/loading";
+import { loadOf } from "../lib/load";
+import { useSubmit } from "../lib/useSubmit";
+import { Button, Card, ErrorText, Field, Modal, Select } from "../components/ui";
 import { cents } from "../lib/account";
 import { confirmDelete } from "../lib/confirm";
 import { pb, fmtDate, brl, fromDateInput, num } from "../lib/pb";
@@ -148,8 +151,7 @@ function Movements({
 // the selection by itself, so after a failure only what is left stays selected.
 function useSelection<T>(items: T[], idOf: (item: T) => string) {
   const [ids, setIds] = useState<Set<string>>(new Set());
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+  const { saving, error, run } = useSubmit();
   const chosen = items.filter((item) => ids.has(idOf(item)));
 
   function toggle(id: string) {
@@ -158,15 +160,7 @@ function useSelection<T>(items: T[], idOf: (item: T) => string) {
     setIds(next);
   }
   async function save(change: (chosen: T[]) => Promise<unknown>) {
-    setSaving(true);
-    setError("");
-    try {
-      await change(chosen);
-      setIds(new Set());
-    } catch {
-      setError("Não foi possível salvar tudo.");
-    }
-    setSaving(false);
+    if (await run(() => change(chosen), "Não foi possível salvar tudo.")) setIds(new Set());
   }
   return {
     ids,
@@ -224,7 +218,7 @@ function SelectionHeader({
           {options && <div className="flex flex-wrap justify-end gap-2">{children}</div>}
         </div>
       )}
-      {error && <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p>}
+      <ErrorText className="mt-2">{error}</ErrorText>
     </>
   );
 }
@@ -347,20 +341,10 @@ function PersonalMonths({
   months: PersonalMonth[];
   onSave: (months: PersonalMonth[]) => Promise<unknown>;
 }) {
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+  const { saving, error, run } = useSubmit();
   const filled = months.filter((m) => m.amount > 0); // the others would be deleted
 
-  async function save(list: PersonalMonth[]) {
-    setSaving(true);
-    setError("");
-    try {
-      await onSave(list);
-    } catch {
-      setError("Não foi possível salvar tudo.");
-    }
-    setSaving(false);
-  }
+  const save = (list: PersonalMonth[]) => run(() => onSave(list), "Não foi possível salvar tudo.");
 
   return (
     <div className="mt-4 border-t border-neutral-100 pt-2 dark:border-neutral-800">
@@ -391,7 +375,7 @@ function PersonalMonths({
           );
         })}
       </ul>
-      {error && <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p>}
+      <ErrorText className="mt-2">{error}</ErrorText>
       {filled.length > 1 && (
         <div className="mt-2 flex justify-end">
           <Button disabled={saving} onClick={() => save(filled)}>
@@ -489,8 +473,7 @@ function LinkModal({
   const own = standingLink(t, records);
   const [link, setLink] = useState(own || (unrelated && byName) || "");
   const [wholeName, setWholeName] = useState(!own);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+  const { saving, error, run } = useSubmit();
   const offered = records
     .filter((r) => r.key === own || (r.amounts[0] > 0 === t.amount > 0 && daysApart(r.date, t.date) <= LINK_DAYS))
     .sort((a, b) => daysApart(a.date, t.date) - daysApart(b.date, t.date));
@@ -500,19 +483,11 @@ function LinkModal({
   const correction = isMark(link) || (!link && own) ? null : correctionFor(match, transactions, chosen);
 
   async function save(correct: boolean) {
-    setSaving(true);
-    setError("");
-    try {
-      await onSave(link, wholeName, correct ? correction : null);
-      onClose();
-    } catch {
-      setError("Não foi possível salvar.");
-      setSaving(false);
-    }
+    if (await run(() => onSave(link, wholeName, correct ? correction : null), "Não foi possível salvar.")) onClose();
   }
 
   return (
-    <Modal title="Relacionar" onClose={onClose}>
+    <Modal title="Relacionar" busy={saving} onClose={onClose}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -555,7 +530,7 @@ function LinkModal({
         {link === "" && byName && !own && (
           <p className={`text-sm ${WARN}`}>Volta a conferir todos deste nome.</p>
         )}
-        {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+        <ErrorText>{error}</ErrorText>
         {correction && (
           <div className="space-y-1 text-sm tabular-nums">
             <p className="flex justify-between gap-4">
@@ -586,7 +561,7 @@ function LinkModal({
               Adicionar pró-labore
             </Button>
           )}
-          <Button type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
+          <Button type="button" variant="ghost" disabled={saving} onClick={onClose}>Cancelar</Button>
           {correction ? (
             <>
               <Button type="submit" variant="ghost" disabled={saving}>Manter</Button>
@@ -629,8 +604,8 @@ export default function CompanyAccount() {
   }, [searchParams, setSearchParams]);
 
   const lists = [transactions.list, rules.list, imports.list, expenses.list, profits.list, taxes.list];
-  const ready = lists.every((l) => l.data);
-  const failed = lists.some((l) => l.isError);
+  const load = loadOf(...lists);
+  const ready = load.status === "ready";
 
   const all = transactions.list.data ?? [];
   const matched = relateCompany({
@@ -763,9 +738,11 @@ export default function CompanyAccount() {
         <ImportButton disabled={!ready} onClick={() => setImporting(true)}>Importar extrato</ImportButton>
       </CompanyHeader>
 
-      {!ready || !all.length ? (
+      {load.status !== "ready" ? (
+        <LoadCard load={load} what="o extrato" />
+      ) : !all.length ? (
         <Card className="p-10 text-center text-sm text-neutral-500 dark:text-neutral-400">
-          {failed ? "Não foi possível carregar o extrato." : ready ? "Nenhum extrato importado." : "Carregando..."}
+          Nenhum extrato importado.
         </Card>
       ) : (
         <>

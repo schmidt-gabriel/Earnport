@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { irRate, portfolioTotals, positionOf, positions, type Investment } from "../src/lib/invest";
+import { irRate, maturesTooSoon, portfolioTotals, positionOf, positions, type Investment } from "../src/lib/invest";
 
 const RATES = { cdi: 10, ipca: null, selic: null };
 const TODAY = new Date(2026, 9, 1, 8);
@@ -38,4 +38,11 @@ test("the typed value wins over the estimate, and a missing IPCA leaves the tota
   const list = positions([title({ current_value: 1200 }), title({ indexer: "ipca", rate_pct: 6 })], RATES, TODAY);
   const totals = portfolioTotals(list);
   assert.deepEqual([totals.amount, totals.value, totals.result, totals.incomplete], [2000, 2200, 200, true]);
+});
+
+test("a title cannot mature before it was applied", () => {
+  assert.equal(maturesTooSoon("2026-03-10", "2026-03-09"), true);
+  assert.equal(maturesTooSoon("2026-03-10", "2026-03-10"), false);
+  assert.equal(maturesTooSoon("2026-03-10", ""), false);
+  assert.equal(maturesTooSoon("", "2026-03-09"), false);
 });

@@ -4,6 +4,8 @@ import { useArrival } from "../lib/useArrival";
 import { useCollection } from "../lib/useCollection";
 import { confirmDelete } from "../lib/confirm";
 import { localDay } from "../lib/coverage";
+import { loadOf } from "../lib/load";
+import { useSubmit } from "../lib/useSubmit";
 import { useYear } from "../lib/year";
 import type { Expense, RecurringService } from "../lib/types";
 import {
@@ -19,7 +21,8 @@ import {
 } from "../lib/types";
 import { brl, usd, fmtDate, toDateInput, fromDateInput } from "../lib/pb";
 import CompanyHeader from "../components/CompanyHeader";
-import { Button, Field, Input, Modal, MoneyInput, Select, TableCard } from "../components/ui";
+import { LoadCard } from "../components/loading";
+import { Button, ErrorText, Field, FormActions, Input, Modal, MoneyInput, Select, TableCard } from "../components/ui";
 
 const empty = {
   date: "",
@@ -42,6 +45,9 @@ export default function Expenses() {
   // mirroring the Overview "Próximos pagamentos" card.
   const services = useCollection<RecurringService>("recurring_services", { sort: "exp_day" });
   const { period, setPeriod, periodName } = useYear();
+  // Saving the form, and deleting a row.
+  const saving = useSubmit();
+  const deleting = useSubmit();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Expense | null>(null);
   const [form, setForm] = useState<Record<string, string>>(empty);
@@ -73,6 +79,7 @@ export default function Expenses() {
     setPaga(true);
     setElsewhere(false);
     setRegistering(false);
+    saving.setError("");
     setOpen(true);
   }
   function openEdit(x: Expense) {
@@ -89,6 +96,7 @@ export default function Expenses() {
     setPaga(expensePaid(x));
     setElsewhere(!!x.paid_elsewhere);
     setRegistering(false);
+    saving.setError("");
     setOpen(true);
   }
   // "Registrar" on an upcoming service row: opens the new-expense modal
@@ -115,6 +123,7 @@ export default function Expenses() {
     setPaga(true);
     setElsewhere(false);
     setRegistering(true);
+    saving.setError("");
     setOpen(true);
   }
   // What the company's statement could show: it has no USD, nor what is still to pay.
@@ -138,9 +147,11 @@ export default function Expenses() {
       // Conta meanwhile. What the statement cannot show never keeps one.
       ...(marked !== !!editing?.paid_elsewhere || (editing && !canBeElsewhere) ? { paid_elsewhere: marked } : {}),
     };
-    if (editing) await update.mutateAsync({ id: editing.id, data });
-    else await create.mutateAsync(data);
-    setOpen(false);
+    const done = await saving.run(
+      () => (editing ? update.mutateAsync({ id: editing.id, data }) : create.mutateAsync(data)),
+      "Não foi possível salvar a despesa.",
+    );
+    if (done) setOpen(false);
   }
 
   const today = localDay(new Date());
@@ -209,149 +220,159 @@ export default function Expenses() {
     ]),
   );
 
+  const load = loadOf(list, services.list);
+
+  function removeOne(x: Expense) {
+    if (!confirmDelete(`${expenseLabel(x)}, ${fmtDate(x.date)}`)) return;
+    deleting.run(() => remove.mutateAsync(x.id), "Não foi possível excluir a despesa.");
+  }
+
   return (
     <div className="space-y-6">
       <CompanyHeader title="Despesas">
-        <Button onClick={openNew}>+ Adicionar</Button>
+        <Button disabled={load.status !== "ready"} onClick={openNew}>+ Adicionar</Button>
       </CompanyHeader>
 
-      <TableCard>
-        <thead className="bg-neutral-50 text-neutral-500 dark:bg-neutral-800/50 dark:text-neutral-400">
-          <tr>
-            <th className="px-4 py-3 text-left">Data</th>
-            <th className="px-4 py-3 text-left">Recebedor</th>
-            <th className="px-4 py-3 text-left">Categoria</th>
-            <th className="px-4 py-3 text-left">Observação</th>
-            <th className="px-4 py-3 text-left">Pagamento</th>
-            <th className="px-4 py-3 text-right">Valor</th>
-            <th className="px-4 py-3" />
-          </tr>
-        </thead>
-        <tbody>
-          {upcoming.map((u) => (
-            <tr key={u.key} className="border-t border-neutral-100 dark:border-neutral-800">
-              <td className="px-4 py-3 text-neutral-500 dark:text-neutral-400">
-                {fmtDate(u.date)}
-              </td>
-              <td data-cell="main" className="px-4 py-3 font-medium">
-                {u.payee}
-                <span
-                  className={`ml-2 rounded-full px-2 py-0.5 text-xs font-medium ${
-                    u.overdue
-                      ? "bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-400"
-                      : "bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400"
-                  }`}
-                >
-                  {u.overdue ? "atrasada" : "a pagar"}
-                </span>
-              </td>
-              <td className="px-4 py-3 text-neutral-500 dark:text-neutral-400">{u.category}</td>
-              <td className={`px-4 py-3 text-neutral-500 dark:text-neutral-400 ${u.notes ? "" : "max-lg:hidden"}`}>
-                {u.notes || "—"}
-              </td>
-              <td className="px-4 py-3 text-neutral-600 dark:text-neutral-400">
-                {paymentLabel(u.payment_type as "auto" | "manual")}
-              </td>
-              <td data-cell="value" className="px-4 py-3 text-right">{u.amount ? brl(u.amount) : "—"}</td>
-              <td data-cell="actions" className="px-4 py-3 text-right whitespace-nowrap">
-                <Button variant="ghost" onClick={() => registerUpcoming(u)}>
-                  Registrar
-                </Button>
-              </td>
+      <ErrorText>{deleting.error}</ErrorText>
+      {load.status !== "ready" ? (
+        <LoadCard load={load} what="as despesas" />
+      ) : (
+        <TableCard>
+          <thead className="bg-neutral-50 text-neutral-500 dark:bg-neutral-800/50 dark:text-neutral-400">
+            <tr>
+              <th className="px-4 py-3 text-left">Data</th>
+              <th className="px-4 py-3 text-left">Recebedor</th>
+              <th className="px-4 py-3 text-left">Categoria</th>
+              <th className="px-4 py-3 text-left">Observação</th>
+              <th className="px-4 py-3 text-left">Pagamento</th>
+              <th className="px-4 py-3 text-right">Valor</th>
+              <th className="px-4 py-3" />
             </tr>
-          ))}
-          {rows.map((x) => (
-            <tr key={x.id} className="border-t border-neutral-100 dark:border-neutral-800">
-              <td className="px-4 py-3">{fmtDate(x.date)}</td>
-              <td data-cell="main" className="px-4 py-3 font-medium">
-                {expenseLabel(x)}
-                {!expensePaid(x) && (
+          </thead>
+          <tbody>
+            {upcoming.map((u) => (
+              <tr key={u.key} className="border-t border-neutral-100 dark:border-neutral-800">
+                <td className="px-4 py-3 text-neutral-500 dark:text-neutral-400">
+                  {fmtDate(u.date)}
+                </td>
+                <td data-cell="main" className="px-4 py-3 font-medium">
+                  {u.payee}
                   <span
                     className={`ml-2 rounded-full px-2 py-0.5 text-xs font-medium ${
-                      isOverdue(x.date, today)
+                      u.overdue
                         ? "bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-400"
                         : "bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400"
                     }`}
                   >
-                    {isOverdue(x.date, today) ? "atrasada" : "a pagar"}
+                    {u.overdue ? "atrasada" : "a pagar"}
                   </span>
-                )}
-                {x.paid_elsewhere && (
-                  <span className="ml-2 inline-block whitespace-nowrap rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400">
-                    Outra conta
-                  </span>
-                )}
-              </td>
-              <td className="px-4 py-3 text-neutral-500 dark:text-neutral-400">{x.category}</td>
-              <td className={`px-4 py-3 text-neutral-500 dark:text-neutral-400 ${x.notes ? "" : "max-lg:hidden"}`}>
-                {x.notes || "—"}
-              </td>
-              <td className="px-4 py-3 text-neutral-600 dark:text-neutral-400">
-                {paymentLabel(x.payment_type)}
-              </td>
-              <td data-cell="value" className="px-4 py-3 text-right">{fmtAmount(x)}</td>
-              <td data-cell="actions" className="px-4 py-3 text-right whitespace-nowrap">
-                <Button variant="ghost" onClick={() => openEdit(x)}>
-                  Editar
-                </Button>
-                <Button
-                  variant="danger"
-                  onClick={() => confirmDelete(`${expenseLabel(x)}, ${fmtDate(x.date)}`) && remove.mutate(x.id)}
-                >
-                  Excluir
-                </Button>
-              </td>
-            </tr>
-          ))}
-          {rows.length === 0 && upcoming.length === 0 && (
-            <tr>
-              <td colSpan={7} className="px-4 py-8 text-center text-neutral-400 dark:text-neutral-500">
-                Nenhuma despesa registrada em {periodName}.
-              </td>
-            </tr>
-          )}
-        </tbody>
-        <tfoot className="bg-neutral-50 font-semibold dark:bg-neutral-800/50">
-          <tr className="border-t border-neutral-200 dark:border-neutral-700">
-            <td data-cell="main" className="px-4 py-3" colSpan={5}>
-              Total
-            </td>
-            <td data-cell="value" className="px-4 py-3 text-right">{brl(total)}</td>
-            <td />
-          </tr>
-          {pendingTotal > 0 && (
-            <tr className="border-t border-neutral-200 text-amber-600 dark:border-neutral-700 dark:text-amber-400">
-              <td data-cell="main" className="px-4 py-3" colSpan={5}>
-                A pagar
-              </td>
-              <td data-cell="value" className="px-4 py-3 text-right">{brl(pendingTotal)}</td>
-              <td />
-            </tr>
-          )}
-          {usdRows.length > 0 && (
+                </td>
+                <td className="px-4 py-3 text-neutral-500 dark:text-neutral-400">{u.category}</td>
+                <td className={`px-4 py-3 text-neutral-500 dark:text-neutral-400 ${u.notes ? "" : "max-lg:hidden"}`}>
+                  {u.notes || "—"}
+                </td>
+                <td className="px-4 py-3 text-neutral-600 dark:text-neutral-400">
+                  {paymentLabel(u.payment_type as "auto" | "manual")}
+                </td>
+                <td data-cell="value" className="px-4 py-3 text-right">{u.amount ? brl(u.amount) : "—"}</td>
+                <td data-cell="actions" className="px-4 py-3 text-right whitespace-nowrap">
+                  <Button variant="ghost" onClick={() => registerUpcoming(u)}>
+                    Registrar
+                  </Button>
+                </td>
+              </tr>
+            ))}
+            {rows.map((x) => (
+              <tr key={x.id} className="border-t border-neutral-100 dark:border-neutral-800">
+                <td className="px-4 py-3">{fmtDate(x.date)}</td>
+                <td data-cell="main" className="px-4 py-3 font-medium">
+                  {expenseLabel(x)}
+                  {!expensePaid(x) && (
+                    <span
+                      className={`ml-2 rounded-full px-2 py-0.5 text-xs font-medium ${
+                        isOverdue(x.date, today)
+                          ? "bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-400"
+                          : "bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400"
+                      }`}
+                    >
+                      {isOverdue(x.date, today) ? "atrasada" : "a pagar"}
+                    </span>
+                  )}
+                  {x.paid_elsewhere && (
+                    <span className="ml-2 inline-block whitespace-nowrap rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400">
+                      Outra conta
+                    </span>
+                  )}
+                </td>
+                <td className="px-4 py-3 text-neutral-500 dark:text-neutral-400">{x.category}</td>
+                <td className={`px-4 py-3 text-neutral-500 dark:text-neutral-400 ${x.notes ? "" : "max-lg:hidden"}`}>
+                  {x.notes || "—"}
+                </td>
+                <td className="px-4 py-3 text-neutral-600 dark:text-neutral-400">
+                  {paymentLabel(x.payment_type)}
+                </td>
+                <td data-cell="value" className="px-4 py-3 text-right">{fmtAmount(x)}</td>
+                <td data-cell="actions" className="px-4 py-3 text-right whitespace-nowrap">
+                  <Button variant="ghost" onClick={() => openEdit(x)}>
+                    Editar
+                  </Button>
+                  <Button variant="danger" onClick={() => removeOne(x)}>
+                    Excluir
+                  </Button>
+                </td>
+              </tr>
+            ))}
+            {rows.length === 0 && upcoming.length === 0 && (
+              <tr>
+                <td colSpan={7} className="px-4 py-8 text-center text-neutral-400 dark:text-neutral-500">
+                  Nenhuma despesa registrada em {periodName}.
+                </td>
+              </tr>
+            )}
+          </tbody>
+          <tfoot className="bg-neutral-50 font-semibold dark:bg-neutral-800/50">
             <tr className="border-t border-neutral-200 dark:border-neutral-700">
               <td data-cell="main" className="px-4 py-3" colSpan={5}>
-                Total em USD
+                Total
               </td>
-              <td data-cell="value" className="px-4 py-3 text-right">{usd(usdTotal)}</td>
+              <td data-cell="value" className="px-4 py-3 text-right">{brl(total)}</td>
               <td />
             </tr>
-          )}
-          {usdPending > 0 && (
-            <tr className="border-t border-neutral-200 text-amber-600 dark:border-neutral-700 dark:text-amber-400">
-              <td data-cell="main" className="px-4 py-3" colSpan={5}>
-                A pagar em USD
-              </td>
-              <td data-cell="value" className="px-4 py-3 text-right">{usd(usdPending)}</td>
-              <td />
-            </tr>
-          )}
-        </tfoot>
-      </TableCard>
+            {pendingTotal > 0 && (
+              <tr className="border-t border-neutral-200 text-amber-600 dark:border-neutral-700 dark:text-amber-400">
+                <td data-cell="main" className="px-4 py-3" colSpan={5}>
+                  A pagar
+                </td>
+                <td data-cell="value" className="px-4 py-3 text-right">{brl(pendingTotal)}</td>
+                <td />
+              </tr>
+            )}
+            {usdRows.length > 0 && (
+              <tr className="border-t border-neutral-200 dark:border-neutral-700">
+                <td data-cell="main" className="px-4 py-3" colSpan={5}>
+                  Total em USD
+                </td>
+                <td data-cell="value" className="px-4 py-3 text-right">{usd(usdTotal)}</td>
+                <td />
+              </tr>
+            )}
+            {usdPending > 0 && (
+              <tr className="border-t border-neutral-200 text-amber-600 dark:border-neutral-700 dark:text-amber-400">
+                <td data-cell="main" className="px-4 py-3" colSpan={5}>
+                  A pagar em USD
+                </td>
+                <td data-cell="value" className="px-4 py-3 text-right">{usd(usdPending)}</td>
+                <td />
+              </tr>
+            )}
+          </tfoot>
+        </TableCard>
+      )}
 
       {open && (
         <Modal
           title={editing ? "Editar despesa" : registering ? "Registrar pagamento" : "Nova despesa"}
+          busy={saving.saving}
           onClose={() => setOpen(false)}
         >
           <form onSubmit={submit} className="space-y-4">
@@ -366,6 +387,7 @@ export default function Expenses() {
             <Field label="Recebedor">
               <Input
                 list="expense-payees"
+                maxLength={100}
                 placeholder="Ex.: Unimed"
                 value={form.payee}
                 onChange={(e) => setForm({ ...form, payee: e.target.value })}
@@ -380,6 +402,7 @@ export default function Expenses() {
               <Input
                 required
                 list="expense-categories"
+                maxLength={100}
                 placeholder="Selecione ou digite…"
                 value={form.category}
                 onChange={(e) => setForm({ ...form, category: e.target.value })}
@@ -408,6 +431,7 @@ export default function Expenses() {
             </Field>
             <Field label="Observação">
               <Input
+                maxLength={500}
                 value={form.notes}
                 onChange={(e) => setForm({ ...form, notes: e.target.value })}
               />
@@ -451,12 +475,12 @@ export default function Expenses() {
                 {PAID_ELSEWHERE}
               </label>
             )}
-            <div className="flex justify-end gap-2 pt-2">
-              <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
-                Cancelar
-              </Button>
-              <Button type="submit">{registering ? "Registrar" : "Salvar"}</Button>
-            </div>
+            <FormActions
+              saving={saving.saving}
+              error={saving.error}
+              submit={registering ? "Registrar" : "Salvar"}
+              onCancel={() => setOpen(false)}
+            />
           </form>
         </Modal>
       )}
