@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http/httptest"
 	"strings"
@@ -179,6 +180,30 @@ func TestBackupWithARepeatedQuarter(t *testing.T) {
 	expect("an older one", 10)
 	restore("append", period("d", 40, "2025-06-01"))
 	expect("a newer one", 40)
+
+	// One that cannot be stored does not take the other along.
+	app.OnRecordValidate("tax_periods").BindFunc(func(*core.RecordEvent) error { return errors.New("invalid") })
+	col, err := app.FindCollectionByNameOrId("tax_periods")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := core.NewRecord(col)
+	rec.Load(map[string]any{"year": 2025, "quarter": 1, "total": 50})
+	if err := app.Save(rec); err == nil {
+		t.Error("an invalid quarter was stored")
+	}
+	expect("an invalid one", 40)
+}
+
+// Older snapshots had each amount rounded apart: the total is of what shows beside it.
+func TestTotalIsTheSumOfItsTaxes(t *testing.T) {
+	app := newTestApp(t)
+	add(t, app, "tax_periods", map[string]any{
+		"year": 2025, "quarter": 1, "irpj": 100.005, "irpj_adicional": 0, "csll": 50.005, "total": 150.01, "locked": true,
+	})
+	if q := snapshotToResult(findPeriod(app, 2025, 1)); q.Total != tax.Round(q.IRPJ+q.CSLL) || q.Total != 150.02 {
+		t.Errorf("%v + %v = %v", q.IRPJ, q.CSLL, q.Total)
+	}
 }
 
 // The same days as quarterDueDate in frontend/tests/taxes.test.ts.
