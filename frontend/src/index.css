@@ -14,6 +14,18 @@
   }
 }
 
+/* A category card in a row of three, unless a third of the page is wide enough. On a
+   phone, where the three are stacked, it is a card like the others. */
+@custom-variant tight {
+  @container cards (width >= 44rem) {
+    @container category (width < 24rem) {
+      [data-row] & {
+        @slot;
+      }
+    }
+  }
+}
+
 html {
   color-scheme: light;
 }

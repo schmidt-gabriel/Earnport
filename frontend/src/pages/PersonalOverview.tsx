@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ColumnChart } from "../components/charts";
-import { CategoryBreakdown, PeriodHeader, StatCards, SummaryCard, TopSpending, monthLabel } from "../components/spending";
+import { CategoryBreakdown, PeriodHeader, StatCards, TopSpending, monthLabel } from "../components/spending";
 import StatementAlerts from "../components/StatementAlerts";
 import { GapWarnings } from "../components/statements";
 import { Card } from "../components/ui";
@@ -14,7 +14,7 @@ import {
 } from "../lib/account";
 import type { CardInvoice, CardRule, CardTransaction } from "../lib/card";
 import { invoiceAlerts, statementAlerts } from "../lib/coverage";
-import { cardByMonth, cardGap, monthlyAverage, paidPurchases, spentByCategory, topSpent, type SpentRow } from "../lib/overview";
+import { cardByMonth, cardGap, monthlyAverage, paidPurchases, spentByCategory, topSpent, type MonthlyAverage, type SpentRow } from "../lib/overview";
 import { brl, num } from "../lib/pb";
 import type { ProfitDistribution } from "../lib/types";
 import { useArrival } from "../lib/useArrival";
@@ -30,11 +30,17 @@ const CHART_MONTHS = 6;
 
 const rowOf = (r: SpentRow) => ({ ...r, detail: r.source === "card" ? "Cartão" : "Conta" });
 
-// "12% acima", against the average.
-function changeText(change: number, soFar: boolean) {
-  const percent = Math.round(Math.abs(change) * 100);
-  const text = percent ? `${num(percent)}% ${change > 0 ? "acima" : "abaixo"}` : "Na média";
-  return soFar ? `${text} até agora` : text;
+// What a month usually adds up to, in the pieces of a StatCards note. Being below it is
+// no news in a month in progress, so there it is never said without "até agora".
+function averageNote(result: MonthlyAverage | null, wholeYear: boolean) {
+  if (!result) return undefined;
+  const average = `Média ${brl(result.average)}`;
+  if (wholeYear) return [average, " por mês"];
+  if (result.change === null) return [average];
+  const percent = Math.round(Math.abs(result.change) * 100);
+  const change = ` · ${percent ? `${num(percent)}% ${result.change > 0 ? "acima" : "abaixo"}` : "na média"}`;
+  if (!result.soFar) return [average, change];
+  return result.change > 0 ? [average, change, " até agora"] : [average, `${change} até agora`];
 }
 
 // Landing page of the PF side: what came in and where it was spent. Read only;
@@ -79,20 +85,8 @@ export default function PersonalOverview() {
   // Twelve names only fit in half of the page without the year.
   const labelOf = (m: string) => (isMonth(period) ? monthLabel(m) : monthLabel(m).slice(0, 3));
   const summaryOf = (m: string) => accountSummary(all.filter((t) => t.date.startsWith(m)), rules);
-  const averageCard = (side: "income" | "spending") => {
-    const result = monthlyAverage(period, periods.statement, (m) => summaryOf(m)[side]);
-    return (
-      result && (
-        <SummaryCard
-          icon="bars"
-          title="Média por mês"
-          detail={`${isMonth(period) ? "Últimos " : ""}${num(result.months)} meses`}
-          value={result.average}
-          note={result.change === null ? undefined : changeText(result.change, result.soFar)}
-        />
-      )
-    );
-  };
+  const averageOf = (side: "income" | "spending") =>
+    averageNote(monthlyAverage(period, periods.statement, (m) => summaryOf(m)[side]), !isMonth(period));
   const flows = chartMonths.map((m) => {
     const s = summaryOf(m);
     return { label: labelOf(m), values: [s.income, s.spending] };
@@ -127,8 +121,8 @@ export default function PersonalOverview() {
           <GapWarnings transactions={all} />
           <StatCards
             items={[
-              { label: "Recebido", value: summary.income, icon: "arrowIn" },
-              { label: "Gasto", value: summary.spending, icon: "arrowOut" },
+              { label: "Recebido", value: summary.income, icon: "arrowIn", note: averageOf("income") },
+              { label: "Gasto", value: summary.spending, icon: "arrowOut", note: averageOf("spending") },
               { label: "Sobrou", value: summary.income - summary.spending, icon: "wallet" },
               { label: "Investido", value: summary.investments.net, icon: "trend" },
             ]}
@@ -148,7 +142,6 @@ export default function PersonalOverview() {
             }))}
             total={summary.income}
             columns
-            spare={averageCard("income")}
           />
           <div className="@container">
             <div className="grid items-start gap-x-3 gap-y-6 @4xl:grid-cols-2">
@@ -204,7 +197,6 @@ export default function PersonalOverview() {
             }))}
             total={summary.spending}
             columns
-            spare={averageCard("spending")}
           />
           <TopSpending
             subtitle="Conta + Cartão"
