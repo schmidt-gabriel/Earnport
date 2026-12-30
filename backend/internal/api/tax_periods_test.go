@@ -180,3 +180,15 @@ func TestBackupWithARepeatedQuarter(t *testing.T) {
 	restore("append", period("d", 40, "2025-06-01"))
 	expect("a newer one", 40)
 }
+
+// The same days as quarterDueDate in frontend/tests/taxes.test.ts.
+func TestDueDate(t *testing.T) {
+	for quarter, want := range map[[2]int]string{
+		{2026, 1}: "2026-04-30", {2026, 2}: "2026-07-31", {2026, 3}: "2026-10-30", {2026, 4}: "2027-01-29",
+		{2027, 2}: "2027-07-30", {2027, 3}: "2027-10-29",
+	} {
+		if got := dueDate(quarter[0], quarter[1]).Format("2006-01-02"); got != want {
+			t.Errorf("%v: %s, want %s", quarter, got, want)
+		}
+	}
+}

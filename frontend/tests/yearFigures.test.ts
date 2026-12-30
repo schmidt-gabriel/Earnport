@@ -9,6 +9,7 @@ import {
   invoicedToDate,
   receivedByClient,
   revenueSplit,
+  usdToBring,
   yearFigures,
 } from "../src/lib/yearFigures";
 
@@ -241,4 +242,18 @@ test("Outros in any spelling is the one the small categories fold into", () => {
     { category: "Outros", amount: 100, previous: 55, change: changePct(100, 55), isNew: false });
   // None filed there: the name is ours.
   assert.deepEqual(categoryTotals(expenses.slice(3, 5), 1).map((c) => c.category), ["A", "Outros"]);
+});
+
+test("the dollars still to bring carry over from one year to the next", () => {
+  const remittances = [received("a", "2025-12-20", 1000.1), received("a", "2026-01-20", 500), received("a", "2026-12-20", 300)];
+  const imports = [nota("2025-12-28", 1, 400), nota("2026-02-10", 1, 700.1)];
+  const expenses = [
+    expense("2025-06-01", 100, { currency: "USD" as const }),
+    expense("2025-06-02", 40, { currency: "USD" as const, scheduled: true }), // not paid yet
+    expense("2025-06-03", 70),
+  ];
+  assert.equal(usdToBring(2024, remittances, imports, expenses), 0);
+  assert.equal(usdToBring(2025, remittances, imports, expenses), 500.1);
+  assert.equal(usdToBring(2026, remittances, imports, expenses), 600);
+  assert.equal(usdToBring(2027, remittances, imports, expenses), 600); // nothing in January yet
 });

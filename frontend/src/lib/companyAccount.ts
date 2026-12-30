@@ -209,7 +209,7 @@ const sameName = (t: CompanyTransaction, r: CompanyRecord) => {
 };
 
 // A payment to the tax authority, by what the bank writes on it.
-const isTaxPayment = (t: CompanyTransaction) =>
+export const isTaxPayment = (t: CompanyTransaction) =>
   t.amount < 0 && /MINISTERIO DA FAZENDA|RECEITA FEDERAL|\b(DARF|IRPJ|CSLL)\b/.test(merchantKey(t.description));
 
 // What to fill in the expense of a tax payment; null when it is not one. Which tax

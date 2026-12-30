@@ -1,5 +1,5 @@
 import { addMonths } from "./card";
-import { addDays, createdDay, monthsBetween } from "./coverage";
+import { addDays, createdDay, groupBy, monthsBetween } from "./coverage";
 import { isMonth } from "./period";
 
 // A platform reference is the id of a `platforms` record (a relation), so a
@@ -109,6 +109,14 @@ export const serviceStarted = (service: RecurringService, expenses: Expense[], y
 // Due today is not late yet. `today` is "YYYY-MM-DD".
 export const isOverdue = (due: string, today: string) => due.slice(0, 10) < today;
 
+// The day of a month something falls on: its last one when it has no such day, as the
+// backend does for the services it registers (autoregister.go).
+export function dayInMonth(month: string, day: number) {
+  const date = `${month}-${String(day).padStart(2, "0")}`;
+  const last = addDays(`${addMonths(month, 1)}-01`, -1);
+  return date < last ? date : last;
+}
+
 export interface DuePayment {
   date: string; // "YYYY-MM-DD"
   paid: boolean;
@@ -135,7 +143,7 @@ export function duePayments(
         const paid = expenses.some(
           (e) => expensePaid(e) && expenseMatchesService(e, service.name) && e.date.startsWith(ym),
         );
-        return { ...entry(`${ym}-${String(service.exp_day).padStart(2, "0")}`, paid), service };
+        return { ...entry(dayInMonth(ym, service.exp_day), paid), service };
       }),
     ...expenses
       .filter((e) => e.scheduled && e.date.startsWith(period))
@@ -144,13 +152,8 @@ export function duePayments(
 }
 
 // The date to register a payment on: today or, for one due in a past month, its due
-// day (the month's last when it has no such day), as only an expense of that month
-// settles it.
-export function paymentDate(due: string, today: string) {
-  if (due.slice(0, 7) >= today.slice(0, 7)) return today;
-  const last = addDays(`${addMonths(due.slice(0, 7), 1)}-01`, -1);
-  return due < last ? due : last;
-}
+// day, as only an expense of that month settles it.
+export const paymentDate = (due: string, today: string) => (due.slice(0, 7) >= today.slice(0, 7) ? today : due);
 
 // Everything late, of any month, oldest first. A service counts from the day it was
 // added, so a new one never brings up what was due before it; when that is not known,
@@ -188,6 +191,13 @@ export interface ProfitDistribution extends BaseRecord {
 export const IRRF_MONTHLY_LIMIT = 50000;
 export const IRRF_RATE = 0.1;
 export const IRRF_START_YEAR = 2026;
+// What a person may receive in a year with the IRRF withheld still refundable in the
+// annual return.
+export const IRRF_ANNUAL_LIMIT = 600000;
+
+// Invoices of a month from which the accountant charges the next tier. Not a tax rule,
+// though the amount is the same as the IRRF's.
+export const INVOICE_MONTHLY_LIMIT = 50000;
 
 // Notes of the distribution that stands for a month's personal expenses paid by
 // the company, created on the CNPJ Conta. From IRRF_START_YEAR on the note means
@@ -202,20 +212,40 @@ export const notesAfterEdit = (before: Pick<ProfitDistribution, "month" | "notes
   isPersonalDistribution(before) && Number(month.slice(0, 4)) >= IRRF_START_YEAR ? "" : notes;
 
 // What the law charges on a month's total. Every stored `irrf` is a share of
-// this, and it is what flags a stored value that diverges from the rule.
+// this, and it is what flags a stored value that diverges from the rule. To the cent,
+// as the DARF.
+const round2 = (v: number) => Math.round(v * 100) / 100;
 export const suggestedIrrf = (monthTotal: number, year: number) =>
-  year >= IRRF_START_YEAR && monthTotal > IRRF_MONTHLY_LIMIT ? monthTotal * IRRF_RATE : 0;
+  year >= IRRF_START_YEAR && monthTotal > IRRF_MONTHLY_LIMIT ? round2(monthTotal * IRRF_RATE) : 0;
 
-// What one distribution owes: its share of what the law charges on its month, the
-// other records of the month included. `excludeId` is the record itself, when stored.
-export function irrfShare(month: string, amount: number, distributions: ProfitDistribution[], excludeId?: string) {
+type Distributed = Pick<ProfitDistribution, "id" | "month" | "amount">;
+
+// What each distribution of one month owes, by id, always adding up to the month's
+// DARF: each its share to the cent and the last one, by date, what is left.
+export function irrfShares(records: Distributed[]): Map<string, number> {
+  const total = records.reduce((s, d) => s + d.amount, 0);
+  const monthIrrf = records.length ? suggestedIrrf(total, Number(records[0].month.slice(0, 4))) : 0;
+  const ordered = [...records].sort((a, b) => a.month.slice(0, 10).localeCompare(b.month.slice(0, 10)) || (a.id < b.id ? -1 : 1));
+  let left = monthIrrf;
+  return new Map(
+    ordered.map((d, i) => {
+      const share = !monthIrrf ? 0 : i === ordered.length - 1 ? round2(left) : round2((monthIrrf * d.amount) / total);
+      left -= share;
+      return [d.id, share];
+    }),
+  );
+}
+
+// After any id: a record not stored yet comes last among those of its day.
+const NEW_RECORD = "~";
+
+// What one distribution owes, the other records of its month included. `excludeId` is
+// the record itself, when stored.
+export function irrfShare(month: string, amount: number, distributions: Distributed[], excludeId?: string) {
   if (!month || !amount) return 0;
-  const ym = month.slice(0, 7);
-  const others = distributions
-    .filter((d) => d.id !== excludeId && d.month.slice(0, 7) === ym)
-    .reduce((s, d) => s + d.amount, 0);
-  const monthIrrf = suggestedIrrf(others + amount, Number(ym.slice(0, 4)));
-  return monthIrrf ? Math.round(((monthIrrf * amount) / (others + amount)) * 100) / 100 : 0;
+  const id = excludeId ?? NEW_RECORD;
+  const others = distributions.filter((d) => d.id !== id && d.month.slice(0, 7) === month.slice(0, 7));
+  return irrfShares([...others, { id, month, amount }]).get(id)!;
 }
 
 // Whether the IRRF stored, of a record or added up, is not what the rule gives.
@@ -228,13 +258,17 @@ export const irrfApplies = (monthTotal: number, stored: number, year: number) =>
   year >= IRRF_START_YEAR && (stored > 0 || suggestedIrrf(monthTotal, year) > 0);
 
 // The distributions, of any year, whose stored IRRF is not their share of the month's.
+// What rounding each share may have moved, before the last took the remainder, is not
+// a divergence: half a cent for each record of the month.
 export const irrfDivergences = (distributions: ProfitDistribution[]) =>
-  distributions
-    .map((distribution) => {
-      const { id, month, amount } = distribution;
-      return { distribution, expected: irrfShare(month, amount, distributions, id) };
-    })
-    .filter(({ distribution: d, expected }) => irrfDiverges(d.irrf ?? 0, expected, Number(d.month.slice(0, 4))));
+  [...groupBy(distributions, (d) => d.month.slice(0, 7))].flatMap(([month, records]) => {
+    if (Number(month.slice(0, 4)) < IRRF_START_YEAR) return [];
+    const shares = irrfShares(records);
+    return records
+      .map((distribution) => ({ distribution, expected: shares.get(distribution.id)! }))
+      .filter(({ distribution: d, expected }) =>
+        Math.round(Math.abs((d.irrf ?? 0) - expected) * 100) > Math.floor(records.length / 2));
+  });
 
 // Easter Sunday, in days counted on from the start of March (35 is April 4th).
 // Carter's method, good from 1900 to 2099.
@@ -274,6 +308,8 @@ export function irrfDueDate(ym: string): string {
 export interface TaxPeriod extends BaseRecord {
   year: number;
   quarter: number; // 1..4
+  revenue: number;
+  locked: boolean; // false: reopened for correction, the figures are of before that
   irpj: number;
   irpj_adicional: number;
   csll: number;

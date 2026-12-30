@@ -11,7 +11,7 @@ const TODAY = "2026-10-15";
 
 const company = (more: Partial<CompanyData> = {}) =>
   companyPending(
-    { transactions: [], rules: [], imports: [], expenses: [], profits: [], platforms: [], services: [], ...more },
+    { transactions: [], rules: [], imports: [], expenses: [], profits: [], platforms: [], services: [], taxes: [], ...more },
     TODAY,
   );
 const personal = (more: Partial<PersonalData> = {}, today = TODAY) =>
@@ -107,13 +107,13 @@ test("a service stays, a line per month, until each one is settled", () => {
   assert.deepEqual(run(), [
     ["31/07/2026", "/pj/despesas?p=2026-07&t=s"],
     ["31/08/2026", "/pj/despesas?p=2026-08&t=s"],
-    ["31/09/2026", "/pj/despesas?p=2026-09&t=s"], // as Despesas writes it
+    ["30/09/2026", "/pj/despesas?p=2026-09&t=s"], // the last day of the month
   ]);
   assert.equal(new Set(company({ services: [service] }).map((i) => i.key)).size, 3);
   // Neither an older expense nor an unknown date brings up older months.
   assert.equal(run([expense("e", "2026-03-31", { payee: "Aluguel" })]).length, 3);
   assert.deepEqual(run([], { created: undefined, exp_day: 5 }), [["05/10/2026", "/pj/despesas?p=2026-10&t=s"]]);
-  assert.deepEqual(run([expense("e", "2026-08-02", { payee: "ALUGUEL" })]).map(([day]) => day), ["31/07/2026", "31/09/2026"]);
+  assert.deepEqual(run([expense("e", "2026-08-02", { payee: "ALUGUEL" })]).map(([day]) => day), ["31/07/2026", "30/09/2026"]);
   // The bill of the month stands for the service, late or not due yet.
   assert.deepEqual(run([expense("e", "2026-08-02", { payee: "Aluguel", scheduled: true })]).map(([, to]) => to), [
     "/pj/despesas?p=2026-07&t=s", "/pj/despesas?p=2026-08&t=e", "/pj/despesas?p=2026-09&t=s",
@@ -129,7 +129,32 @@ test("an IRRF off the rule tells by how much", () => {
       { id: "ok", month: "2026-06-10 12:00:00.000Z", amount: 60_000, irrf: 6000 },
     ],
   });
-  assert.deepEqual(lines(items), [["/pj/lucros", "IRRF fora da regra", "Distribuição de lucros", "10/05/2026", -1000]]);
+  assert.deepEqual(lines(items).filter(([page]) => page === "/pj/lucros"), [
+    ["/pj/lucros", "IRRF fora da regra", "Distribuição de lucros", "10/05/2026", -1000],
+  ]);
+});
+
+test("a DARF past due without a payment, and a quarter that no longer agrees with its invoices", () => {
+  const quarter = (quarter: number, more: object = {}) =>
+    ({ id: `q${quarter}`, year: 2026, quarter, revenue: 1000, irpj: 24, irpj_adicional: 0, csll: 28.8, locked: true, ...more });
+  const invoice = (id: string, day: string, amount_brl: number) =>
+    ({ id, platform: "p", amount_usd: 200, convert_day: `${day} 12:00:00.000Z`, rate: 5, amount_brl });
+  const items = company({
+    taxes: [quarter(1), quarter(2, { locked: false })],
+    imports: [invoice("a", "2026-02-10", 1000), invoice("b", "2026-03-10", 230.5), invoice("c", "2026-05-10", 1000)],
+    expenses: [
+      expense("e", "2026-04-29", { payee: "DARF IRPJ", category: "Imposto", amount: 25.1 }),
+      expense("f", "2026-07-30", { payee: "DARF", category: "Imposto", amount: 60 }),
+    ],
+    profits: [{ id: "d", month: "2026-08-10 12:00:00.000Z", amount: 60_000, irrf: 6000 }],
+  });
+  assert.deepEqual(lines(items), [
+    ["/pj/impostos", "Sem pagamento", "CSLL T1 de 2026", "Venceu em 30/04/2026", 28.8],
+    ["/pj/impostos", "Sem pagamento", "IRRF Agosto/2026", "Venceu em 18/09/2026", 6000],
+    ["/pj/impostos", "Receita mudou", "T1 de 2026", "Destrave e trave de novo", 230.5],
+    ["/pj/impostos", "Destravado", "T2 de 2026", "Trave de novo", undefined],
+  ]);
+  assert.equal(items[0].to, "/pj/impostos?p=2026&t=darf%3A2026-1%3ACSLL");
 });
 
 // Balances that follow, so only the test at hand has something to say.

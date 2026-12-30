@@ -1,7 +1,7 @@
 // The company's years: their totals in BRL, shared by the Dashboard's strip and
 // the Comparativo page so both always agree, and what that page charts. Pure, no
 // React/IO.
-import { expenseCountsInBrl, isTaxExpense, type Expense, type ImportRecord, type ProfitDistribution, type Remittance } from "./types";
+import { expenseCountsInBrl, expenseIsUsd, expensePaid, isTaxExpense, type Expense, type ImportRecord, type ProfitDistribution, type Remittance } from "./types";
 
 const sumOf = <T,>(rows: T[], amount: (r: T) => number) => rows.reduce((s, r) => s + amount(r), 0);
 const inPeriod = <T,>(rows: T[], date: (r: T) => string, period: string | number) =>
@@ -21,6 +21,21 @@ export function yearFigures(
     net: invoiced - spent,
     distributed: sumOf(inPeriod(profits, (d) => d.month, year), (d) => d.amount), // registered ones only
   };
+}
+
+// USD received and not converted yet at the end of a year, whatever year it came in,
+// less the expenses paid straight from it. To the cent.
+export function usdToBring(
+  year: number,
+  remittances: Remittance[] = [],
+  imports: ImportRecord[] = [],
+  expenses: Expense[] = [],
+) {
+  const upTo = <T,>(rows: T[], date: (r: T) => string) => rows.filter((r) => date(r).slice(0, 4) <= String(year));
+  const received = sumOf(upTo(remittances, (r) => r.pay_day), (r) => r.amount_usd);
+  const converted = sumOf(upTo(imports, (i) => i.convert_day), (i) => i.amount_usd);
+  const spent = sumOf(upTo(expenses, (e) => e.date).filter((e) => expensePaid(e) && expenseIsUsd(e)), (e) => e.amount);
+  return Math.round((received - converted - spent) * 100) / 100;
 }
 
 // The rows of a year up to today's day and month, that day included, so a year
