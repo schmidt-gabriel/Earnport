@@ -62,6 +62,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # The backend runs these rules from a committed bundle, and is tested with what
+      # node answers to the same data.
+      - name: Pending rules in the backend are up to date
+        run: npm run bundle:pending && git diff --exit-code ../backend/internal/pending
+
       # Type-checks before building.
       - name: Build
         run: npm run build

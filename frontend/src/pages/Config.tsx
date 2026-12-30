@@ -14,8 +14,8 @@ import type { IconName } from "../components/cardIcons";
 import { PageHeader } from "../components/ui";
 
 // Each section lives at /config/<key>; the sidebar (Layout) lists them in
-// these groups. "Rotinas" is shared: it posts CNPJ expenses and sends the
-// CPF maturity notices.
+// these groups. "Notificações" and "Rotinas" are shared: the notices are of both
+// sides, and the routines also post CNPJ expenses.
 export const configGroups: {
   label: string;
   sections: { key: string; label: string; icon: IconName; Page: ComponentType }[];
@@ -33,13 +33,13 @@ export const configGroups: {
     sections: [
       { key: "taxas", label: "Taxas", icon: "percent", Page: Rates },
       { key: "cartao", label: "Cartão", icon: "card", Page: CardDaysForm },
-      { key: "notificacoes", label: "Notificações", icon: "bell", Page: Notifications },
     ],
   },
   {
     label: "Geral",
     sections: [
       { key: "dados", label: "Dados", icon: "database", Page: Export },
+      { key: "notificacoes", label: "Notificações", icon: "bell", Page: Notifications },
       { key: "rotinas", label: "Rotinas", icon: "clock", Page: Maintenance },
       { key: "usuario", label: "Usuário", icon: "user", Page: Account },
       { key: "preferencias", label: "Preferências", icon: "sliders", Page: Preferences },

@@ -1,10 +1,14 @@
 import type { CardDays } from "./coverage";
 import type { StoredRates } from "./invest";
+import type { Mode } from "./mode";
 import { useCollection } from "./useCollection";
 
 export type InvestSettings = { id: string } & StoredRates &
   CardDays & {
     notification_webhook_url?: string;
+    pending_notice?: "on" | "off" | ""; // weekly; "" counts as on
+    pending_notice_side?: "both" | Mode | ""; // "" counts as both
+    app_url?: string; // for the link in the notice
   };
 
 // The `settings_invest` singleton, shared by several forms: each one saves only

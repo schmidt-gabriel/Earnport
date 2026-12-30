@@ -34,13 +34,21 @@ export const UNKNOWN = "Não identificado";
 // Known but not worth a category. Only ever picked by hand, never inferred.
 export const OTHER = "Outros";
 
-const plain = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toUpperCase()
-    .replace(/\s+/g, " ")
-    .trim();
+// Every rule compares names this way and few of them are new, so each is worked out once.
+const plainNames = new Map<string, string>();
+function plain(s: string) {
+  let name = plainNames.get(s);
+  if (name === undefined) {
+    name = s
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toUpperCase()
+      .replace(/\s+/g, " ")
+      .trim();
+    plainNames.set(s, name);
+  }
+  return name;
+}
 
 // Identity of a merchant across invoices, whatever the spacing or accents.
 export const merchantKey = (merchant: string) => plain(merchant);

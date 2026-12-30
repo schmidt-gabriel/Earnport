@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "bundle:pending": "esbuild src/lib/pendingBundle.ts --bundle --format=iife --global-name=pending --target=es2022 --charset=utf8 --outfile=../backend/internal/pending/bundle.js && node --disable-warning=ExperimentalWarning --experimental-strip-types --import ./tests/resolve.mjs tests/pendingFixture.ts",
     "preview": "vite preview",
     "lint": "tsc --noEmit",
     "test": "node --disable-warning=ExperimentalWarning --experimental-strip-types --import ./tests/resolve.mjs --test --test-reporter=spec \"tests/*.test.ts\""

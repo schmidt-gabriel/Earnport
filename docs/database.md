@@ -363,6 +363,9 @@ erDiagram
         bool selic_rate_set
         number card_closing_day
         number card_due_day
+        select pending_notice "on, off"
+        select pending_notice_side "both, pj, pf"
+        text app_url
     }
     investments_invest {
         text id PK
@@ -395,8 +398,8 @@ erDiagram
 | `fiis_invest` | Real estate funds (FIIs) held | `ticker` | Deletes its dividends (cascade) |
 | `fii_dividends_invest` | Distributions received from a fund | | |
 | `broker_transactions_invest` | The broker's statement | | |
-| `notifications_invest` | Maturity notices already sent. Left out of exports and backups | `key` | |
-| `settings_invest` | Reference rates, card days and webhook address, in a single record. `cash_balance` is no longer used | None: the code reads one record | |
+| `notifications_invest` | Maturity notices already sent and the last week whose pending count was dealt with. Left out of exports and backups | `key` | |
+| `settings_invest` | Reference rates, card days, webhook address and what the weekly notice of pending items covers (`pending_notice` empty is on, `pending_notice_side` empty is both), in a single record. `cash_balance` is no longer used | None: the code reads one record | |
 
 Links made only in code:
 
@@ -409,6 +412,8 @@ Links made only in code:
 - **Position to notice:** `notifyUpcomingMaturities` (`backend/internal/api/notify.go`) stores the key
   `maturity:<investment id>:<maturity>:<days>`, so each notice goes out once. Deleting the position leaves
   its notices behind.
+- **Weekly notice of pending items:** `pendingNotifier` (`backend/internal/api/pending.go`) stores the key
+  `pending:<ISO week>`, as in `pending:2026-W45`, and drops the one before. It ties to no record.
 - **Rates to positions:** the estimates use the CDI, IPCA and Selic of `settings_invest`, read by
   `ratesOf` (`frontend/src/lib/invest.ts`). They are never stored.
 

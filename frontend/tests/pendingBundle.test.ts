@@ -1,0 +1,61 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { formEncode } from "../src/lib/pending";
+import { count, items, lists } from "../src/lib/pendingBundle";
+import { DATA, DAYS } from "./pendingFixture";
+
+const run = <T>(answer: (side: "pj" | "pf", data: string, today: string) => T, side: "pj" | "pf") =>
+  answer(side, JSON.stringify(DATA[side]), DAYS[0]);
+
+test("the data the backend is checked with has every kind of line", () => {
+  const kinds = (["pj", "pf"] as const).flatMap((side) => run(items, side).map((i) => `${i.page} ${i.kind}`));
+  assert.deepEqual([...new Set(kinds)].sort(), [
+    "/pf/cartao Não identificado",
+    "/pf/conta Diferença",
+    "/pf/conta Faltam lançamentos",
+    "/pf/conta Fatura não importada",
+    "/pf/conta Não chegou na corretora",
+    "/pf/conta Não está na conta",
+    "/pf/conta Não identificado",
+    "/pf/conta Sem pagamento no extrato",
+    "/pf/conta Sem registro no CNPJ",
+    "/pf/conta-investimento Diferença",
+    "/pf/conta-investimento Faltam lançamentos",
+    "/pf/conta-investimento Não está em Fundos Imobiliários",
+    "/pf/conta-investimento Não está em Renda Fixa",
+    "/pf/conta-investimento Não está em Tesouro Direto",
+    "/pf/conta-investimento Não está no extrato",
+    "/pf/geral Falta importar",
+    "/pf/renda-fixa Estimativa pendente",
+    "/pf/renda-fixa Sem data de aplicação",
+    "/pf/renda-fixa Vencido",
+    "/pf/tesouro Estimativa pendente",
+    "/pf/tesouro Sem data de aplicação",
+    "/pf/tesouro Vencido",
+    "/pj/conta Adicionar distribuição",
+    "/pj/conta Atualizar distribuição",
+    "/pj/conta Diferença",
+    "/pj/conta Falta importar",
+    "/pj/conta Fora do extrato",
+    "/pj/conta Sem registro",
+    "/pj/despesas Atrasada",
+    "/pj/lucros IRRF fora da regra",
+  ]);
+});
+
+test("the notice gets the lines of each page and nothing about them", () => {
+  const { pages, ...side } = run(count, "pj");
+  assert.deepEqual(side, { name: "CNPJ", route: "/pj/pendencias" });
+  assert.deepEqual(pages.map((p) => p.page), ["Despesas", "Conta", "Distribuição de Lucros"]);
+  assert.equal(pages.reduce((sum, p) => sum + p.count, 0), run(items, "pj").length);
+  assert.deepEqual(Object.keys(pages[0]), ["page", "count"]);
+  assert.equal(run(count, "pf").route, "/pf/pendencias");
+  const nothing = Object.fromEntries(lists("pf").map((l) => [l.name, []]));
+  assert.deepEqual(count("pf", JSON.stringify(nothing), DAYS[0]).pages, []);
+});
+
+test("an address is written as URLSearchParams does", () => {
+  for (const text of ["asset:Renda Fixa:João & Cia (ME) d'Ávila!*~-._+%/#", "😀\ud83d a", "expenses:abc"]) {
+    assert.equal(`t=${formEncode(text)}`, new URLSearchParams({ t: text }).toString());
+  }
+});

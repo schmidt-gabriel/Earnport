@@ -1,0 +1,1209 @@
+"use strict";
+var pending = (() => {
+  var __defProp = Object.defineProperty;
+  var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+  var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __export = (target, all) => {
+    for (var name in all)
+      __defProp(target, name, { get: all[name], enumerable: true });
+  };
+  var __copyProps = (to, from, except, desc) => {
+    if (from && typeof from === "object" || typeof from === "function") {
+      for (let key of __getOwnPropNames(from))
+        if (!__hasOwnProp.call(to, key) && key !== except)
+          __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+    }
+    return to;
+  };
+  var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
+  // src/lib/pendingBundle.ts
+  var pendingBundle_exports = {};
+  __export(pendingBundle_exports, {
+    count: () => count,
+    items: () => items,
+    lists: () => lists
+  });
+
+  // src/lib/card.ts
+  var UNKNOWN = "Não identificado";
+  var OTHER = "Outros";
+  var plainNames = /* @__PURE__ */ new Map();
+  function plain(s) {
+    let name = plainNames.get(s);
+    if (name === void 0) {
+      name = s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
+      plainNames.set(s, name);
+    }
+    return name;
+  }
+  var merchantKey = (merchant) => plain(merchant);
+  var INFERENCE = [
+    [
+      "Assinaturas",
+      /APPLE\.COM|MELIMAIS|\bVIVO\b|\bCLARO\b|\bTIM\b|NETFLIX|SPOTIFY|YOUTUBE|GOOGLE ONE|DISNEY|\bHBO|GLOBOPLAY|PRIME VIDEO|AMAZON ?PRIME|ICLOUD|OPENAI|CLAUDE|ANTHROPIC/
+    ],
+    ["Compras", /SHOPEE|AMAZON|MERCADO ?LIVRE|MAGALU|MAGAZINE LUIZA|ALIEXPRESS|SHEIN|TEMU/],
+    [
+      "Viagem",
+      /DECOLAR|\bLATAM|\bGOL LINHAS|AZUL LINHAS|AIRBNB|BOOKING|HOTEL|POUSADA|\bCVC\b|123MILHAS|BUSER|LOCALIZA/
+    ],
+    ["Seguro", /YELUM|SEGURO|SEGURADORA|PORTO SEG|TOKIO MARINE/],
+    [
+      "Farmácia e beleza",
+      /DROGA|FARMA|RD SAUDE|BOTICARIO|NATURA\b|SEPHORA|PERFUMARIA|BARBEARIA|SALAO/
+    ],
+    ["Combustível", /COMBUST|\bPOSTOS?\b|\bSHELL|IPIRANGA|PETROBRAS/],
+    [
+      "Carro",
+      /PNEU|CENTRO AUTO|AUTO ?CENTER|AUTO PECAS|PEDAGIO|SEM PARAR|CONECTCAR|VELOE|ESTACIONAMENTO|ESTAPAR|OFICINA|\bBR ?\d{3}\b/
+    ],
+    [
+      "Reforma",
+      /VIDRAC|PEDRAS|MARMOR|GRANITO|LEROY|TELHANORTE|CONSTRU|\bTINTAS|FERRAGE|MADEIREIRA/
+    ],
+    ["Cinema", /CINEMA|CINEPOLIS|KINOPLEX|\bCINE\b|INGRESSO\.COM/],
+    [
+      "Mercado",
+      /SUPERMERCADO|\bMERCADO\b|MERCEARIA|ARMAZEM|SAM ?'?S CLUB|CASA DE CARNE|ACOUGUE|HORTIFRUTI|SACOLAO|PADARIA|ATACAD|ASSAI|CARREFOUR/
+    ],
+    [
+      "Restaurantes",
+      /RESTAURA|BURG(UE)?R|KALZONE|OUTBACK|PIZZ|LANCH|\bBAR\b|\bCAFE\b|CAFETERIA|CHURRASC|SUSHI|SORVET|IFOOD|MCDONALD|SUBWAY/
+    ],
+    [
+      "Compras",
+      /AMERICANAS|RIACHUELO|RENNER|\bC&A\b|\bZARA\b|OUTLET|STANLEY|\bSTORE\b|DECATHLON|CENTAURO|KALUNGA|FLOR\b|FLORES\b|FLORICULTURA/
+    ]
+  ];
+  function inferCategory(merchant) {
+    const name = plain(merchant);
+    return INFERENCE.find(([, pattern]) => pattern.test(name))?.[0] ?? UNKNOWN;
+  }
+  var purchaseUnidentified = (t, rules) => !t.category && !rules.get(merchantKey(t.merchant)) && inferCategory(t.merchant) === UNKNOWN;
+  function addMonths(month, count2) {
+    const at = Number(month.slice(5, 7)) - 1 + count2;
+    const years = Math.floor(at / 12);
+    return `${Number(month.slice(0, 4)) + years}-${String(at - years * 12 + 1).padStart(2, "0")}`;
+  }
+
+  // src/lib/period.ts
+  var MONTHS = [
+    "Janeiro",
+    "Fevereiro",
+    "Março",
+    "Abril",
+    "Maio",
+    "Junho",
+    "Julho",
+    "Agosto",
+    "Setembro",
+    "Outubro",
+    "Novembro",
+    "Dezembro"
+  ];
+  var MONTH_SHORT = MONTHS.map((m) => m.slice(0, 3).toLowerCase());
+  var monthLabel = (month) => `${MONTHS[Number(month.slice(5, 7)) - 1].slice(0, 3)}/${month.slice(2, 4)}`;
+  var monthYear = (date) => `${MONTHS[Number(date.slice(5, 7)) - 1]}/${date.slice(0, 4)}`;
+  var fmtDate = (pbDate) => {
+    if (!pbDate) return "";
+    const [y, m, d] = pbDate.slice(0, 10).split("-");
+    return `${d}/${m}/${y}`;
+  };
+  var isMonth = (period) => period.length > 4;
+
+  // src/lib/coverage.ts
+  var pad = (n) => String(n).padStart(2, "0");
+  var localDay = (moment) => `${moment.getFullYear()}-${pad(moment.getMonth() + 1)}-${pad(moment.getDate())}`;
+  var createdDay = (created) => localDay(new Date(created.replace(" ", "T")));
+  var importedOn = (rows) => createdDay(rows.reduce((last, r) => r.created > last ? r.created : last, ""));
+  var monthsBetween = (first, last) => {
+    const months = [];
+    for (let m = first; m <= last; m = addMonths(m, 1)) months.push(m);
+    return months;
+  };
+  function groupBy(rows, keyOf) {
+    const groups = /* @__PURE__ */ new Map();
+    for (const row of rows) {
+      const group = groups.get(keyOf(row));
+      if (group) group.push(row);
+      else groups.set(keyOf(row), [row]);
+    }
+    return groups;
+  }
+  function statementPeriods(rows, today) {
+    if (!rows.length) return [];
+    const byMonth = groupBy(rows, (r) => r.date.slice(0, 7));
+    const first = rows[0].date;
+    const latest = rows[rows.length - 1].date.slice(0, 7);
+    const current2 = today.slice(0, 7);
+    return monthsBetween(first.slice(0, 7), current2).map((month) => {
+      const stored = byMonth.get(month) ?? [];
+      const ended = () => latest > month || importedOn(stored) >= `${addMonths(month, 1)}-01`;
+      const state = month === current2 ? "open" : !stored.length ? "missing" : ended() ? "complete" : "partial";
+      return {
+        month,
+        state,
+        whole: state === "complete" && (month > first.slice(0, 7) || first.slice(8, 10) === "01"),
+        lastDay: stored.at(-1)?.date.slice(0, 10) ?? ""
+      };
+    });
+  }
+  function closingDate(month, { card_closing_day: closing, card_due_day: due }) {
+    if (!closing || !due) return "";
+    const at = closing >= due ? addMonths(month, -1) : month;
+    const length = new Date(Number(at.slice(0, 4)), Number(at.slice(5, 7)), 0).getDate();
+    return `${at}-${pad(Math.min(closing, length))}`;
+  }
+  function invoicePeriods(invoices, purchases, days, today) {
+    if (!invoices.length) return [];
+    const byInvoice = groupBy(purchases, (p) => p.invoice);
+    const stored = new Map(invoices.map((i) => [i.month, byInvoice.get(i.id) ?? []]));
+    const months = [...stored.keys()].sort();
+    const latest = months[months.length - 1];
+    const current2 = today.slice(0, 7);
+    const next = addMonths(current2, 1);
+    return monthsBetween(months[0], latest > next ? latest : next).flatMap((month) => {
+      const rows = stored.get(month) ?? [];
+      const closing = closingDate(month, days);
+      const closed = closing ? closing < today : month < current2 || month === current2 && latest > month;
+      let state;
+      if (rows.length) state = !closed ? "open" : closing && importedOn(rows) <= closing ? "partial" : "complete";
+      else if (closing ? closed : month <= current2) state = "missing";
+      else return [];
+      return [{ month, state, whole: state === "complete", lastDay: rows.reduce((d, r) => r.date > d ? r.date : d, "").slice(0, 10) }];
+    });
+  }
+  var EXPORT_DAYS = 90;
+  var addDays = (day, count2) => new Date(Date.parse(day) + count2 * 864e5).toISOString().slice(0, 10);
+  function statementAlerts(periods, today, exportable = false) {
+    return periods.flatMap((p) => {
+      if (p.state === "complete" || p.state === "open" && p.lastDay) return [];
+      const alert = { key: `statement:${p.month}`, source: "statement", month: p.month, state: p.state, lastDay: p.lastDay };
+      if (!exportable || p.state === "open") return [alert];
+      const until = addDays(p.lastDay || `${p.month}-01`, EXPORT_DAYS);
+      const lastUntil = addDays(`${addMonths(p.month, 1)}-01`, EXPORT_DAYS - 1);
+      return [{ ...alert, download: until >= today ? until : lastUntil >= today ? "part" : "gone" }];
+    });
+  }
+  function alertText({ source, month, state, lastDay, download }, today) {
+    const dayMonth = (day) => fmtDate(day).slice(0, 5);
+    const name = month.slice(0, 4) === today.slice(0, 4) ? MONTHS[Number(month.slice(5, 7)) - 1] : monthYear(month);
+    if (source === "invoice") {
+      return state === "missing" ? `Fatura de ${name} não importada` : `Fatura de ${name} importada antes de fechar`;
+    }
+    if (state === "open") return `${name} ainda sem extrato`;
+    const stored = `${name} ${state === "partial" ? `só até ${dayMonth(lastDay)}` : "sem extrato"}`;
+    if (!download) return stored;
+    if (download === "part") return `${stored}, o banco só tem uma parte`;
+    if (download === "gone") return `${stored}, o banco não exporta mais`;
+    return `${stored}, baixe até ${dayMonth(download)}`;
+  }
+  var invoiceAlerts = (periods) => periods.flatMap(
+    (p) => p.state === "missing" || p.state === "partial" ? [{ key: `invoice:${p.month}`, source: "invoice", month: p.month, state: p.state, lastDay: p.lastDay }] : []
+  );
+
+  // src/lib/mode.ts
+  var MODULE_NAME = { pj: "CNPJ", pf: "CPF", config: "Config" };
+
+  // src/lib/types.ts
+  var expensePaid = (e) => !e.scheduled || !!e.paid;
+  var expenseIsUsd = (e) => e.currency === "USD";
+  var expenseLabel = (e) => e.payee?.trim() || e.category;
+  var expenseMatchesService = (e, service) => {
+    const s = service.trim().toUpperCase();
+    return (e.payee ?? "").trim().toUpperCase() === s || e.category.trim().toUpperCase() === s;
+  };
+  var serviceStarted = (service, expenses, ym) => !service.created || createdDay(service.created).slice(0, 7) <= ym || expenses.some((e) => e.date.slice(0, 7) <= ym && expenseMatchesService(e, service.name));
+  var isOverdue = (due, today) => due.slice(0, 10) < today;
+  function duePayments(services, expenses, period, today) {
+    const ym = isMonth(period) ? period : today.slice(0, 7);
+    const entry = (date, paid) => ({ date, paid, overdue: !paid && isOverdue(date, today) });
+    return [
+      ...(ym.startsWith(period) ? services : []).filter((s) => serviceStarted(s, expenses, ym)).map((service) => {
+        const paid = expenses.some(
+          (e) => expensePaid(e) && expenseMatchesService(e, service.name) && e.date.startsWith(ym)
+        );
+        return { ...entry(`${ym}-${String(service.exp_day).padStart(2, "0")}`, paid), service };
+      }),
+      ...expenses.filter((e) => e.scheduled && e.date.startsWith(period)).map((expense) => ({ ...entry(expense.date.slice(0, 10), expensePaid(expense)), expense }))
+    ];
+  }
+  function overduePayments(services, expenses, today) {
+    const current2 = today.slice(0, 7);
+    const late = services.flatMap((service) => {
+      const own = expenses.filter((e) => expenseMatchesService(e, service.name));
+      const added = service.created ? createdDay(service.created) : current2;
+      return monthsBetween(added.slice(0, 7), current2).filter((month) => !own.some((e) => e.date.startsWith(month))).flatMap((month) => duePayments([service], [], month, today)).filter((d) => d.date >= added);
+    });
+    return [...late, ...duePayments([], expenses, "", today)].filter((d) => d.overdue).sort((a, b) => a.date.localeCompare(b.date));
+  }
+  var IRRF_MONTHLY_LIMIT = 5e4;
+  var IRRF_RATE = 0.1;
+  var IRRF_START_YEAR = 2026;
+  var PERSONAL_NOTES = "Gastos pessoais";
+  var isPersonalDistribution = (d) => d.notes?.trim() === PERSONAL_NOTES && Number(d.month.slice(0, 4)) < IRRF_START_YEAR;
+  var suggestedIrrf = (monthTotal, year) => year >= IRRF_START_YEAR && monthTotal > IRRF_MONTHLY_LIMIT ? monthTotal * IRRF_RATE : 0;
+  function irrfShare(month, amount, distributions, excludeId) {
+    if (!month || !amount) return 0;
+    const ym = month.slice(0, 7);
+    const others = distributions.filter((d) => d.id !== excludeId && d.month.slice(0, 7) === ym).reduce((s, d) => s + d.amount, 0);
+    const monthIrrf = suggestedIrrf(others + amount, Number(ym.slice(0, 4)));
+    return monthIrrf ? Math.round(monthIrrf * amount / (others + amount) * 100) / 100 : 0;
+  }
+  var irrfDiverges = (stored, expected, year) => year >= IRRF_START_YEAR && Math.abs(stored - expected) >= 0.01;
+  var irrfDivergences = (distributions) => distributions.map((distribution) => {
+    const { id, month, amount } = distribution;
+    return { distribution, expected: irrfShare(month, amount, distributions, id) };
+  }).filter(({ distribution: d, expected }) => irrfDiverges(d.irrf ?? 0, expected, Number(d.month.slice(0, 4))));
+  var TAX_CATEGORIES = ["DARF INSS", "DARF CSLL", "DARF IRPJ", "IMPOSTOS", "IMPOSTO"];
+  var isTaxCategory = (category) => TAX_CATEGORIES.includes(category.trim().toUpperCase());
+  var isTaxExpense = (e) => isTaxCategory(e.category);
+
+  // src/lib/account.ts
+  var INVESTMENTS = "Investimentos";
+  var CARD_BILL = "Cartão";
+  var PROFITS = "Distribuição de lucros";
+  var WATER = "Água";
+  var POWER = "Luz";
+  var BILLS = "Contas da casa";
+  var CASH = "Saque";
+  var YIELD = "Rendimento";
+  var cents = (v) => Math.round(v * 100);
+  var follows = (previous, next) => cents(previous.balance) + cents(next.amount) === cents(next.balance);
+  var BROKER_COLUMNS = ["Liquidação", "Lançamento", "Valor (R$)", "Saldo (R$)"];
+  var BROKER_HEADERS = BROKER_COLUMNS.map(merchantKey);
+  var isReturned = (description) => /DEVOLVID|ESTORN/.test(merchantKey(description));
+  var directionOf = (t) => t.amount > 0 !== isReturned(t.description) ? "in" : "out";
+  var partyOf = (description) => description.replace(/^(pix|pagamento|transfer[eê]ncia|ted|doc)\s+(enviad|recebid|devolvid)[oa]\s+(para|de|da|do)\s+(a\s+)?/i, "").replace(/^(rendimento autom[aá]tico) do dia .*$/i, "$1").trim() || description;
+  var partyKey = (t) => `${directionOf(t)}:${merchantKey(partyOf(t.description))}`;
+  var isCardBill = (t) => t.amount < 0 && /^PAGAMENTO D[EA] FATURA/.test(merchantKey(t.description));
+  function inferAccountCategory(t) {
+    const description = merchantKey(t.description);
+    if (/^(TRANSFERENCIA|APLICACAO|RESGATE)\b.*INVESTIMENTO/.test(description)) return INVESTMENTS;
+    if (directionOf(t) === "in") return /^RENDIMENTO/.test(description) ? YIELD : UNKNOWN;
+    if (isCardBill(t)) return CARD_BILL;
+    if (/^SAQUE\b/.test(description)) return CASH;
+    if (/COPASA|SANEAMENTO|SABESP/.test(description)) return WATER;
+    if (/CEMIG|ENERGIA|\bENEL\b|LIGHT S|\bCPFL\b/.test(description)) return POWER;
+    if (/COMGAS|GASMIG|CONDOMINIO/.test(description)) return BILLS;
+    return inferCategory(partyOf(t.description));
+  }
+  var accountCategoryOf = (t, rules) => t.category || rules.get(partyKey(t)) || inferAccountCategory(t);
+  var accountUnidentified = (t, rules) => !t.category && !rules.get(partyKey(t)) && inferAccountCategory(t) === UNKNOWN;
+  function statementGaps(transactions) {
+    return transactions.flatMap((t, i) => {
+      const previous = transactions[i - 1];
+      if (!previous || follows(previous, t)) return [];
+      return [{ from: previous.date, to: t.date, amount: (cents(t.balance) - cents(t.amount) - cents(previous.balance)) / 100 }];
+    });
+  }
+  function matchCardBills(transactions, invoices) {
+    const first = transactions[0]?.date.slice(0, 7) ?? "";
+    const bills = invoices.filter((i) => first && i.month >= first).sort((a, b) => a.month.localeCompare(b.month)).map((i) => ({ ...i, paid: 0, paidAt: "", elsewhere: !!i.elsewhere }));
+    const pay = (bill, t) => {
+      bill.paid -= t.amount;
+      bill.paidAt = t.date;
+    };
+    const rest = transactions.filter(isCardBill).filter((t) => {
+      const exact = bills.find((b) => !b.paidAt && cents(b.total) === -cents(t.amount));
+      if (exact) pay(exact, t);
+      return !exact;
+    });
+    const unmatched = rest.filter((t) => {
+      const [year, month] = t.date.split("-").map(Number);
+      const next = month === 12 ? `${year + 1}-01` : `${year}-${String(month + 1).padStart(2, "0")}`;
+      const near2 = [next, t.date.slice(0, 7)].map((m) => bills.find((b) => b.month === m && !b.elsewhere && cents(b.paid) < cents(b.total))).find(Boolean);
+      if (near2) pay(near2, t);
+      return !near2;
+    });
+    return { bills, unmatched };
+  }
+  var cardBills = (transactions, invoices, purchases) => matchCardBills(
+    transactions,
+    invoices.map((i) => ({
+      month: i.month,
+      elsewhere: i.paid_elsewhere,
+      total: purchases.filter((p) => p.invoice === i.id).reduce((s, p) => s + p.amount, 0)
+    }))
+  );
+  var billDate = (b, latest) => b.paidAt || (b.elsewhere && b.month < latest ? b.month : latest);
+  function billDueDate(billMonth, dueDay = 0) {
+    const [year, month] = billMonth.split("-").map(Number);
+    const length = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const due = new Date(Date.UTC(year, month - 1, Math.min(dueDay || length, length)));
+    while (due.getUTCDay() % 6 === 0) due.setUTCDate(due.getUTCDate() + 1);
+    return due.toISOString().slice(0, 10);
+  }
+  function billUnpaid(b, statement, dueDay = 0) {
+    if (b.paidAt || b.elsewhere || cents(b.total) <= 0) return false;
+    const day = billDueDate(b.month, dueDay);
+    return statement.from.slice(0, 10) <= day && statement.to.slice(0, 10) > day;
+  }
+  var netOf = (p) => p.amount - (p.irrf ?? 0);
+  var dayOf = (date) => Date.parse(date.slice(0, 10)) / 864e5;
+  var profitPayers = (transactions, profits) => new Set(
+    transactions.filter(
+      (t) => directionOf(t) === "in" && profits.some((p) => !isPersonalDistribution(p) && p.month.slice(0, 10) === t.date.slice(0, 10) && cents(netOf(p)) === cents(t.amount))
+    ).map(partyKey)
+  );
+  var accountRuleMap = (transactions, rules, profits) => new Map([
+    ...[...profitPayers(transactions, profits)].map((party) => [party, PROFITS]),
+    ...rules.map((r) => [r.party, r.category])
+  ]);
+  var PROFIT_DAYS = 5;
+  function matchProfits(statement, received, profits) {
+    const first = statement[0]?.date.slice(0, 10) ?? "";
+    const last = statement.at(-1)?.date.slice(0, 10) ?? "";
+    const left = [...received];
+    const matches = profits.flatMap((p) => {
+      if (isPersonalDistribution(p)) return [];
+      const distance2 = (t) => Math.abs(dayOf(t.date) - dayOf(p.month));
+      const [pair2] = left.filter((t) => cents(t.amount) === cents(netOf(p)) && distance2(t) <= PROFIT_DAYS).sort((a, b) => distance2(a) - distance2(b));
+      if (pair2) {
+        left.splice(left.indexOf(pair2), 1);
+        return [{ date: pair2.date, registered: netOf(p), received: pair2.amount }];
+      }
+      const day = p.month.slice(0, 10);
+      return first && day >= first && day <= last ? [{ date: p.month, registered: netOf(p), received: 0 }] : [];
+    });
+    return [...matches, ...left.map((t) => ({ date: t.date, registered: 0, received: t.amount }))].sort(
+      (a, b) => a.date.localeCompare(b.date)
+    );
+  }
+  var TRANSFER = "Transferências";
+  var EARNINGS = "Rendimentos";
+  var BROKER_KINDS = [
+    [TRANSFER, /^TRANSFERENCIA|\bTED\b|\bPIX\b/],
+    ["Tesouro Direto", /TESOURO/],
+    ["Bolsa", /BOLSA/],
+    ["Renda Fixa", /\b(CDB|LCI|LCA|CRI|CRA|LF|DEBENTURE)/],
+    [EARNINGS, /RENDIMENTO|DIVIDENDO|JUROS|PROVENTO/]
+  ];
+  var brokerKind = (t) => BROKER_KINDS.find(([, pattern]) => pattern.test(merchantKey(t.description)))?.[0] ?? OTHER;
+  var TRANSFER_STATUS = {
+    ok: "",
+    // only what does not match is worth a word
+    "not-in-broker": "Não chegou na corretora",
+    "not-in-bank": "Não está na conta",
+    unknown: "Sem extrato da corretora"
+  };
+  var TRANSFER_DAYS = 3;
+  function matchTransfers(sent, bank, broker) {
+    const covers = (statement, date) => statement.length > 0 && date.slice(0, 10) >= statement[0].date.slice(0, 10) && date.slice(0, 10) <= statement[statement.length - 1].date.slice(0, 10);
+    const left = broker.filter((t) => brokerKind(t) === TRANSFER);
+    const matches = sent.map((t) => {
+      const distance2 = (b) => Math.abs(dayOf(b.date) - dayOf(t.date));
+      const [pair2] = left.filter((b) => cents(b.amount) === -cents(t.amount) && distance2(b) <= TRANSFER_DAYS).sort((a, b) => distance2(a) - distance2(b));
+      if (pair2) left.splice(left.indexOf(pair2), 1);
+      return { date: t.date, amount: t.amount, status: pair2 ? "ok" : covers(broker, t.date) ? "not-in-broker" : "unknown" };
+    });
+    const orphans = left.filter((b) => covers(bank, b.date)).map((b) => ({ date: b.date, amount: -b.amount, status: "not-in-bank" }));
+    return [...matches, ...orphans].sort((a, b) => a.date.localeCompare(b.date));
+  }
+
+  // src/lib/fiis.ts
+  var holdingCost = (fii) => fii.quantity * fii.average_price;
+
+  // src/lib/numberFormat.ts
+  var KEY = "number_format";
+  function load() {
+    try {
+      const saved = localStorage.getItem(KEY);
+      if (saved === "comma" || saved === "dot") return saved;
+    } catch {
+    }
+    return "comma";
+  }
+  var current = load();
+
+  // src/lib/invest.ts
+  var DEFAULT_CDI = 13.9;
+  var isTesouro = (inv) => inv.kind === "tesouro";
+  var isTaxed = (k) => k !== "lci_lca";
+  var indexerOf = (inv) => inv.indexer || "cdi";
+  var contractedRateOf = (inv) => inv.indexer ? inv.rate_pct ?? 0 : inv.cdi_pct ?? inv.rate_pct ?? 0;
+  var fromPct = (v) => v / 100;
+  var BUSINESS_DAYS_PER_YEAR = 252;
+  var CALENDAR_DAYS_PER_YEAR = 365;
+  var IR_BRACKETS = [
+    { upTo: 180, rate: 0.225 },
+    { upTo: 360, rate: 0.2 },
+    { upTo: 720, rate: 0.175 },
+    { upTo: Infinity, rate: 0.15 }
+  ];
+  var irRate = (calendarDays) => IR_BRACKETS.find((b) => calendarDays <= b.upTo).rate;
+  var TESOURO_CUSTODY_RATE = 2e-3;
+  var TESOURO_SELIC_CUSTODY_EXEMPT = 1e4;
+  function tesouroCustody(amount, grossGain, indexer, calendarDays) {
+    const average = amount + grossGain / 2;
+    const base = indexer === "selic" ? Math.max(0, average - TESOURO_SELIC_CUSTODY_EXEMPT) : average;
+    return base * TESOURO_CUSTODY_RATE * (calendarDays / CALENDAR_DAYS_PER_YEAR);
+  }
+  var dailyCdi = (cdiAnnualPct) => Math.pow(1 + fromPct(cdiAnnualPct), 1 / BUSINESS_DAYS_PER_YEAR) - 1;
+  var growthFactor = (cdiAnnualPct, cdiPct, businessDays) => Math.pow(1 + dailyCdi(cdiAnnualPct) * fromPct(cdiPct), businessDays);
+  var annualGrowthFactor = (annualPct, businessDays) => Math.pow(1 + fromPct(annualPct), businessDays / BUSINESS_DAYS_PER_YEAR);
+  var businessDaysIn = (calendarDays) => Math.max(
+    0,
+    Math.round(calendarDays * BUSINESS_DAYS_PER_YEAR / CALENDAR_DAYS_PER_YEAR)
+  );
+  function yieldOf(amount, cdiAnnualPct, cdiPct, kind, calendarDays) {
+    const businessDays = businessDaysIn(calendarDays);
+    const grossGain = amount * (growthFactor(cdiAnnualPct, cdiPct, businessDays) - 1);
+    return settle(amount, grossGain, kind, "cdi", cdiAnnualPct, calendarDays);
+  }
+  function settle(amount, grossGain, kind, indexer, cdiAnnualPct, calendarDays) {
+    const businessDays = businessDaysIn(calendarDays);
+    const custody = kind === "tesouro" ? tesouroCustody(amount, grossGain, indexer, calendarDays) : 0;
+    const taxRate = isTaxed(kind) ? irRate(calendarDays) : 0;
+    const tax = Math.max(0, grossGain - custody) * taxRate;
+    const netGain = grossGain - custody - tax;
+    const cdi100Gain = amount * (growthFactor(cdiAnnualPct, 100, businessDays) - 1);
+    return {
+      businessDays,
+      grossGain,
+      custody,
+      taxRate,
+      tax,
+      net: amount + netGain,
+      netGain,
+      netCdiPct: cdi100Gain > 0 ? netGain / cdi100Gain * 100 : 0
+    };
+  }
+  var storedRates = (s) => ({
+    cdi: s?.cdi_rate || null,
+    ipca: s?.ipca_rate_set ? s.ipca_rate ?? 0 : null,
+    selic: s?.selic_rate_set ? s.selic_rate ?? 0 : null
+  });
+  var ratesOf = (s) => {
+    const stored = storedRates(s);
+    return { ...stored, cdi: stored.cdi ?? DEFAULT_CDI };
+  };
+  function yieldFor(amount, inv, rates, calendarDays) {
+    const indexer = indexerOf(inv);
+    const rate = contractedRateOf(inv);
+    if (indexer === "cdi") return yieldOf(amount, rates.cdi, rate, inv.kind, calendarDays);
+    const reference = indexer === "ipca" ? rates.ipca : indexer === "selic" ? rates.selic : 0;
+    if (reference === null) return null;
+    const businessDays = businessDaysIn(calendarDays);
+    const annualPct = indexer === "fixed" ? rate : ((1 + fromPct(reference)) * (1 + fromPct(rate)) - 1) * 100;
+    const grossGain = amount * (annualGrowthFactor(annualPct, businessDays) - 1);
+    return settle(amount, grossGain, inv.kind, indexer, rates.cdi, calendarDays);
+  }
+  var parseDate = (pb) => pb ? /* @__PURE__ */ new Date(`${pb.slice(0, 10)}T12:00:00`) : null;
+  var maturityOf = (inv) => parseDate(inv.maturity);
+  var daysBetween = (from, to) => Math.max(0, Math.round((to.getTime() - from.getTime()) / 864e5));
+  function positionOf(inv, rates, now = /* @__PURE__ */ new Date()) {
+    const amount = inv.amount ?? 0;
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12);
+    const applied = parseDate(inv.applied_at);
+    const maturity = maturityOf(inv);
+    const until = maturity && maturity < today ? maturity : today;
+    const days = applied ? daysBetween(applied, until) : 0;
+    const maturityDays = applied && maturity ? daysBetween(applied, maturity) : 0;
+    const maturityYield = applied && maturity ? yieldFor(amount, inv, rates, maturityDays) : null;
+    return {
+      investment: inv,
+      amount,
+      days,
+      today: yieldFor(amount, inv, rates, days),
+      atMaturity: maturityYield ? { days: maturityDays, ...maturityYield } : null,
+      daysUntilMaturity: maturity ? daysBetween(today, maturity) : null,
+      matured: !!maturity && maturity < today,
+      pending: !applied || applied > today
+    };
+  }
+
+  // src/lib/assets.ts
+  var assetDifferences = (matches) => matches.filter((m) => m.status !== "ok" && m.status !== "unknown");
+  var assetNote = (m) => {
+    if (m.status === "not-in-statement") return "Não está no extrato";
+    if (m.status === "different") return "Diferença";
+    if (m.group === "Tesouro Direto" || m.group === "Renda Fixa") return `Não está em ${m.group}`;
+    return "Não está em Fundos Imobiliários";
+  };
+  var MATCH_DAYS = 5;
+  var FEES = 1e-3;
+  var sum = (list2) => list2.reduce((total, s) => total + s.amount, 0);
+  var near = (a, b) => !a || !b || Math.abs(dayOf(a) - dayOf(b)) <= MATCH_DAYS;
+  function pair(group, bought, records, options) {
+    const same = (a, b) => Math.abs(cents(a) - cents(b)) <= Math.round(cents(b) * options.tolerance);
+    const matches = [];
+    let purchases = [...bought];
+    let left = [];
+    for (const r of records) {
+      const p = purchases.find((x) => same(x.amount, r.amount) && near(x.date, r.date));
+      if (!p) {
+        left.push(r);
+        continue;
+      }
+      purchases = purchases.filter((x) => x !== p);
+      matches.push({ group, name: r.name, date: p.date, statement: p.amount, registered: r.amount, status: "ok" });
+    }
+    left = left.filter((r) => {
+      const parts = [];
+      for (const p of purchases) {
+        if (r.date && dayOf(p.date) < dayOf(r.date) - MATCH_DAYS) continue;
+        parts.push(p);
+        if (same(sum(parts), r.amount)) break;
+      }
+      if (parts.length < 2 || !same(sum(parts), r.amount)) return true;
+      purchases = purchases.filter((p) => !parts.includes(p));
+      matches.push({
+        group,
+        name: r.name,
+        date: parts[parts.length - 1].date,
+        statement: sum(parts),
+        registered: r.amount,
+        status: "ok"
+      });
+      return false;
+    });
+    const older = left.filter((r) => r.date && dayOf(r.date) < dayOf(options.from));
+    left = left.filter((r) => !older.includes(r));
+    if (group === "Renda Fixa") {
+      left = left.filter((r) => {
+        const p = purchases.find((x) => r.date && near(x.date, r.date));
+        if (!p) return true;
+        purchases = purchases.filter((x) => x !== p);
+        const status = options.redeemed ? "unknown" : "different";
+        matches.push({ group, name: r.name, date: p.date, statement: p.amount, registered: r.amount, status });
+        return false;
+      });
+    } else if (purchases.length && left.length) {
+      const statement = sum(purchases);
+      const registered = sum(left);
+      matches.push({
+        group,
+        name: left.map((r) => r.name).join(", "),
+        date: purchases[purchases.length - 1].date,
+        statement,
+        registered,
+        status: same(statement, registered) ? "ok" : options.redeemed ? "unknown" : "different"
+      });
+      return matches;
+    }
+    for (const p of purchases) {
+      matches.push({
+        group,
+        name: p.name,
+        date: p.date,
+        statement: p.amount,
+        registered: 0,
+        status: options.redeemed ? "unknown" : "not-registered"
+      });
+    }
+    for (const r of left) {
+      const status = r.date ? "not-in-statement" : "unknown";
+      matches.push({ group, name: r.name, date: r.date, statement: 0, registered: r.amount, status });
+    }
+    return matches;
+  }
+  var titleOf = (t) => t.description.split("|").pop().trim();
+  function matchAssets(broker, assets) {
+    const last = broker[broker.length - 1];
+    if (!last) return [];
+    const from = broker[0].date;
+    const rows = (kind) => broker.filter((t) => brokerKind(t) === kind);
+    const compare = (group, records, tolerance = 0) => {
+      const all = rows(group);
+      return pair(
+        group,
+        all.filter((t) => t.amount < 0).map((t) => ({ name: titleOf(t), date: t.date, amount: -t.amount })),
+        [...records].sort((a, b) => a.date.localeCompare(b.date)),
+        { tolerance, from, redeemed: all.some((t) => t.amount > 0) }
+      );
+    };
+    const covered = (s) => !s.date || dayOf(s.date) <= dayOf(last.date);
+    const titles = (tesouro) => assets.titles.filter((i) => isTesouro(i) === tesouro && (i.amount ?? 0) > 0).map((i) => ({ name: i.name, date: i.applied_at ?? "", amount: i.amount ?? 0 })).filter(covered);
+    const tickers = new Map(assets.fiis.map((f) => [f.id, f.ticker.toUpperCase()]));
+    const paid = assets.dividends.map((d) => ({ name: tickers.get(d.fii) ?? "", date: d.payment_date, amount: d.amount })).filter((d) => covered(d) && dayOf(d.date) >= dayOf(from));
+    const received = rows("Rendimentos").map((t) => ({
+      name: t.description.match(/\b[A-Z]{4}\d{1,2}\b/)?.[0] ?? t.description,
+      date: t.date,
+      amount: t.amount
+    }));
+    const earnings = [...new Set([...received, ...paid].map((s) => s.name))].flatMap(
+      (name) => received.filter((s) => s.name === name).map((s) => {
+        const i = paid.findIndex((d2) => d2.name === name && cents(d2.amount) === cents(s.amount) && near(d2.date, s.date));
+        const [d] = i < 0 ? [] : paid.splice(i, 1);
+        return {
+          group: "Rendimentos",
+          name,
+          date: s.date,
+          statement: s.amount,
+          registered: d?.amount ?? 0,
+          status: d ? "ok" : "not-registered"
+        };
+      })
+    );
+    const unpaid = paid.map(
+      (d) => ({
+        group: "Rendimentos",
+        name: d.name,
+        date: d.date,
+        statement: 0,
+        registered: d.amount,
+        status: "not-in-statement"
+      })
+    );
+    return [
+      ...compare("Tesouro Direto", titles(true)),
+      ...compare("Renda Fixa", titles(false)),
+      ...compare(
+        "Bolsa",
+        assets.fiis.filter((f) => holdingCost(f) > 0).map((f) => ({ name: f.ticker, date: "", amount: holdingCost(f) })),
+        FEES
+      ),
+      ...earnings,
+      ...unpaid
+    ];
+  }
+
+  // src/lib/companyAccount.ts
+  var MARK_LABEL = { none: "Não relacionar", personal: "Gasto pessoal" };
+  var isMark = (link) => link === "none" || link === "personal";
+  var companyParty = (description) => description.replace(/^(pix (enviado|recebido)|boleto pago|compra pre-pago visa)\s*-?\s*/i, "") || description;
+  var companyKey = (t) => `${t.amount > 0 ? "in" : "out"}:${merchantKey(companyParty(t.description)).replace(/[^A-Z0-9 ]/g, "")}`;
+  var KIND_LABEL = {
+    imports: "Notas Fiscais",
+    expenses: "Despesas",
+    profit_distributions: "Distribuição de Lucros"
+  };
+  function companyRecords(imports, expenses, profits, platformName) {
+    const make = (kind, id, day, label, ...amounts) => {
+      const date = day.slice(0, 10);
+      return { key: `${kind}:${id}`, kind, date, wholeMonth: date.endsWith("-01"), label, amounts };
+    };
+    return [
+      ...imports.map((i) => make("imports", i.id, i.convert_day, `Nota ${platformName(i.platform)}`.trim(), i.amount_brl)),
+      ...expenses.filter((e) => !expenseIsUsd(e)).map((e) => ({
+        ...make("expenses", e.id, e.date, expenseLabel(e), -e.amount),
+        tax: isTaxExpense(e),
+        elsewhere: !!e.paid_elsewhere
+      })),
+      ...profits.map(
+        (p) => isPersonalDistribution(p) ? { ...make("profit_distributions", p.id, p.month, "Distribuição · gastos pessoais", -p.amount), personal: true } : make("profit_distributions", p.id, p.month, "Distribuição de lucros", -p.amount, -(p.amount - (p.irrf ?? 0)))
+      )
+    ];
+  }
+  var monthOf = (r) => r.date.slice(0, 7);
+  var DAY = 864e5;
+  var MAX_DAYS = 10;
+  var NEAR = 0.05;
+  var MAX_PARTS = 12;
+  var parsedDays = /* @__PURE__ */ new Map();
+  function timeOf(date) {
+    const day = date.slice(0, 10);
+    let time = parsedDays.get(day);
+    if (time === void 0) parsedDays.set(day, time = Date.parse(day));
+    return time;
+  }
+  var daysApart = (a, b) => Math.abs(timeOf(a) - timeOf(b)) / DAY;
+  function distance(t, r) {
+    if (r.wholeMonth) return r.date.slice(0, 7) === t.date.slice(0, 7) ? MAX_DAYS : null;
+    const days = daysApart(t.date, r.date);
+    return days <= MAX_DAYS ? days : null;
+  }
+  var words = (text) => new Set(
+    merchantKey(text.replace(/minist[eé]rio da fazenda/i, "DARF")).split(/[^A-Z0-9]+/).filter((w) => w.length >= 4)
+  );
+  var sameName = (t, r) => {
+    const name = words(r.label);
+    return [...words(t.description)].some((w) => name.has(w));
+  };
+  var isTaxPayment = (t) => t.amount < 0 && /MINISTERIO DA FAZENDA|RECEITA FEDERAL|\b(DARF|IRPJ|CSLL)\b/.test(merchantKey(t.description));
+  function partsOf(target, items2, limit, from = 0) {
+    if (target === 0) return [];
+    if (limit === 0) return null;
+    for (let i = from; i < items2.length; i++) {
+      const rest = target - cents(items2[i].amount);
+      if (rest > 0) continue;
+      const found = partsOf(rest, items2, limit - 1, i + 1);
+      if (found) return [items2[i], ...found];
+    }
+    return null;
+  }
+  var PRO_LABORE = "Pró-labore";
+  function matchCompany(transactions, records, marks = /* @__PURE__ */ new Map()) {
+    const byKey = new Map(records.map((r) => [r.key, r]));
+    const tied = /* @__PURE__ */ new Map();
+    const used = /* @__PURE__ */ new Set();
+    const tie = (t, r) => {
+      tied.set(t.id, r);
+      used.add(r.key);
+    };
+    for (const t of transactions) {
+      const chosen = t.link ? byKey.get(t.link) : void 0;
+      if (chosen) tie(t, chosen);
+    }
+    const open = () => transactions.filter((t) => !tied.has(t.id) && !isMark(t.link));
+    const pair2 = (score) => {
+      const free = /* @__PURE__ */ new Map();
+      records.forEach((r, nth) => {
+        if (used.has(r.key) || r.personal || r.elsewhere) return;
+        const month = free.get(monthOf(r)) ?? [];
+        free.set(monthOf(r), month);
+        month.push({ r, nth });
+      });
+      open().flatMap((t) => {
+        const month = t.date.slice(0, 7);
+        return [addMonths(month, -1), month, addMonths(month, 1)].flatMap((m) => free.get(m) ?? []).flatMap(({ r, nth }) => {
+          const s = score(t, r);
+          return s === null ? [] : [{ t, r, nth, s }];
+        }).sort((a, b) => a.nth - b.nth);
+      }).sort((a, b) => a.s - b.s).forEach(({ t, r }) => {
+        if (!tied.has(t.id) && !used.has(r.key)) tie(t, r);
+      });
+    };
+    pair2((t, r) => {
+      const off = Math.min(...r.amounts.map((a) => Math.abs(cents(a) - cents(t.amount))));
+      if (off > 1 || off > 0 && !(r.tax && isTaxPayment(t))) return null;
+      const sameMonth = r.kind === "expenses" && r.date.slice(0, 7) === t.date.slice(0, 7);
+      const days = distance(t, r) ?? (sameMonth ? daysApart(t.date, r.date) : null);
+      if (days === null) return null;
+      return days + (sameName(t, r) ? 0 : 100) + off * 1e3;
+    });
+    pair2((t, r) => {
+      const [amount] = r.amounts;
+      if (r.kind !== "expenses" || !(Math.abs(t.amount - amount) <= Math.abs(amount) * NEAR)) return null;
+      const days = distance(t, r);
+      return days !== null && sameName(t, r) ? days : null;
+    });
+    for (const r of records) {
+      const distribution = r.kind === "profit_distributions" && r.wholeMonth;
+      if (used.has(r.key) || r.personal || r.elsewhere || !(distribution || r.kind === "expenses")) continue;
+      const month = open().filter(
+        (t) => t.amount < 0 && t.date.startsWith(r.date.slice(0, 7)) && !(distribution && isTaxPayment(t))
+      );
+      if (distribution && month.length > MAX_PARTS) continue;
+      const parts = r.amounts.map((a) => partsOf(cents(a), month, distribution ? MAX_PARTS : 2)).find((p) => p?.length);
+      parts?.forEach((t) => tie(t, r));
+    }
+    const refunded = /* @__PURE__ */ new Set();
+    for (const back of open().filter((t) => t.amount > 0)) {
+      const out = open().filter((t) => !refunded.has(t.id) && cents(t.amount) === -cents(back.amount) && daysApart(t.date, back.date) <= MAX_DAYS).sort((a, b) => daysApart(a.date, back.date) - daysApart(b.date, back.date))[0];
+      if (out) refunded.add(out.id).add(back.id);
+    }
+    const markOf = (t) => {
+      if (tied.has(t.id) || refunded.has(t.id)) return void 0;
+      return isMark(t.link) ? t.link : marks.get(companyKey(t));
+    };
+    for (const t of transactions) {
+      if (t.amount >= 0 || markOf(t) !== "personal") continue;
+      const [own, ...rest] = records.filter((r) => r.personal && monthOf(r) === t.date.slice(0, 7));
+      if (!own) continue;
+      tie(t, own);
+      rest.forEach((r) => used.add(r.key));
+    }
+    const paid = /* @__PURE__ */ new Map();
+    for (const t of transactions) {
+      const r = tied.get(t.id);
+      if (r) paid.set(r.key, (paid.get(r.key) ?? 0) + cents(t.amount));
+    }
+    const differenceOf = (r) => {
+      if (r.personal) return 0;
+      const all = r.amounts.map((a) => paid.get(r.key) - cents(a)).sort((a, b) => Math.abs(a) - Math.abs(b));
+      return all[0] / 100;
+    };
+    const withProLabore = /* @__PURE__ */ new Set();
+    for (const r of records) {
+      if (r.kind !== "profit_distributions" || r.personal || !paid.has(r.key)) continue;
+      const extra = cents(differenceOf(r));
+      const salary = records.find(
+        (e) => e.kind === "expenses" && !used.has(e.key) && !e.elsewhere && e.label === PRO_LABORE && e.date.slice(0, 7) === r.date.slice(0, 7) && cents(e.amounts[0]) === extra
+      );
+      if (!salary) continue;
+      used.add(salary.key);
+      withProLabore.add(r.key);
+    }
+    const matches = transactions.map((transaction) => {
+      const found = tied.get(transaction.id);
+      const settled = !!found && withProLabore.has(found.key);
+      const record = settled ? { ...found, label: `${found.label} + pró-labore` } : found;
+      return {
+        transaction,
+        record,
+        mark: markOf(transaction),
+        refunded: refunded.has(transaction.id),
+        difference: record && !settled ? differenceOf(record) : 0
+      };
+    });
+    const first = transactions[0]?.date.slice(0, 10) ?? "";
+    const last = transactions.at(-1)?.date.slice(0, 10) ?? "";
+    const covered = (r) => r.wholeMonth ? r.date.slice(0, 7) >= first.slice(0, 7) && r.date <= last : r.date >= first && r.date <= last;
+    const missing = records.filter((r) => !used.has(r.key) && !r.elsewhere && !!first && covered(r));
+    return { matches, missing };
+  }
+  function relateCompany(stored) {
+    const records = companyRecords(stored.imports, paidExpenses(stored.expenses), stored.profits, stored.platformName);
+    const marks = new Map(stored.rules.map((r) => [r.party, r.mark]));
+    return { records, ...matchCompany(stored.transactions, records, marks) };
+  }
+  var recordDate = (r) => r.wholeMonth ? monthYear(r.date) : fmtDate(r.date);
+  function personalMonths({ matches, missing }, records) {
+    const months = /* @__PURE__ */ new Map();
+    const entry = (month) => {
+      const found = months.get(month) ?? { count: 0, amount: 0, registered: 0 };
+      months.set(month, found);
+      return found;
+    };
+    for (const { transaction: t, record, mark } of matches) {
+      if (!record?.personal && !(mark === "personal" && t.amount < 0)) continue;
+      const month = entry(record ? monthOf(record) : t.date.slice(0, 7));
+      month.count += 1;
+      month.amount -= cents(t.amount);
+    }
+    for (const r of records) {
+      if (r.personal && (months.has(monthOf(r)) || missing.includes(r))) entry(monthOf(r)).registered -= cents(r.amounts[0]);
+    }
+    return [...months].filter(([month, m]) => Number(month.slice(0, 4)) < IRRF_START_YEAR && m.amount !== m.registered).sort(([a], [b]) => a.localeCompare(b)).map(([month, m]) => ({ month, count: m.count, amount: m.amount / 100, registered: m.registered / 100 }));
+  }
+  var RELATION_LABEL = {
+    ...KIND_LABEL,
+    personal: MARK_LABEL.personal,
+    none: MARK_LABEL.none,
+    refunded: "Estornado",
+    unregistered: "Sem registro",
+    difference: "Com diferença"
+  };
+  function problemOf(m) {
+    if (m.mark || m.refunded) return "";
+    if (!m.record) return "unregistered";
+    return m.difference ? "difference" : "";
+  }
+  var pendingMatches = (matches, period = "") => matches.filter((m) => m.transaction.date.startsWith(period) && problemOf(m));
+  var absentRecords = (missing, period = "") => missing.filter((r) => r.date.startsWith(period));
+  var paidExpenses = (expenses) => expenses.filter(expensePaid);
+
+  // src/lib/routes.ts
+  var ROUTES = {
+    pj: {
+      overview: "/pj/geral",
+      remittances: "/pj/remessas",
+      imports: "/pj/notas-fiscais",
+      expenses: "/pj/despesas",
+      account: "/pj/conta",
+      profits: "/pj/lucros",
+      taxes: "/pj/impostos",
+      comparison: "/pj/comparativo",
+      pending: "/pj/pendencias"
+    },
+    pf: {
+      overview: "/pf/geral",
+      investmentAccount: "/pf/conta-investimento",
+      fixedIncome: "/pf/renda-fixa",
+      tesouro: "/pf/tesouro",
+      fiis: "/pf/fiis",
+      account: "/pf/conta",
+      card: "/pf/cartao",
+      forecast: "/pf/previsao",
+      pending: "/pf/pendencias"
+    }
+  };
+  var { pj, pf } = ROUTES;
+  var PAGE_NAME = {
+    [pj.overview]: "Geral",
+    [pj.remittances]: "Remessas",
+    [pj.imports]: "Notas Fiscais",
+    [pj.expenses]: "Despesas",
+    [pj.account]: "Conta",
+    [pj.profits]: "Distribuição de Lucros",
+    [pj.taxes]: "Impostos",
+    [pj.comparison]: "Comparativo",
+    [pj.pending]: "Pendências",
+    [pf.overview]: "Geral",
+    [pf.investmentAccount]: "Conta investimento",
+    [pf.fixedIncome]: "Renda Fixa",
+    [pf.tesouro]: "Tesouro Direto",
+    [pf.fiis]: "Fundos Imobiliários",
+    [pf.account]: "Conta",
+    [pf.card]: "Cartão",
+    [pf.forecast]: "Previsão",
+    [pf.pending]: "Pendências"
+  };
+  var MOVED = {
+    "/pj": pj.overview,
+    "/pf": pf.overview,
+    "/remessas": pj.remittances,
+    "/importacoes": pj.imports,
+    "/despesas": pj.expenses,
+    "/conta": pj.account,
+    "/lucros": pj.profits,
+    "/impostos": pj.taxes,
+    "/comparativo": pj.comparison,
+    "/pendencias": pj.pending
+  };
+
+  // src/lib/pending.ts
+  var anchor = {
+    personal: (m) => `personal:${m.month}`,
+    gap: (g) => `gap:${g.to}`,
+    bill: (b) => `bill:${b.month}`,
+    profit: (p) => `profit:${p.date}:${cents(p.received)}`,
+    transfer: (t) => `transfer:${t.date}:${cents(t.amount)}`,
+    asset: (m) => `asset:${m.group}:${m.name}:${m.date}:${cents(m.statement || m.registered)}`
+  };
+  var formEncode = (text) => encodeURIComponent(text.replace(/[\ud800-\udfff]/gu, "�")).replace(/[!'()~]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`).replace(/%20/g, "+");
+  function finish(side, lines) {
+    const seen = /* @__PURE__ */ new Map();
+    return lines.map(({ period, item, ...line }) => {
+      const base = `${line.page}:${line.kind}:${period ?? ""}:${item}`;
+      const nth = (seen.get(base) ?? 0) + 1;
+      seen.set(base, nth);
+      const query = `${period ? `p=${formEncode(period)}&` : ""}t=${formEncode(item)}`;
+      return { ...line, key: nth > 1 ? `${base}#${nth}` : base, side, to: `${line.page}?${query}` };
+    });
+  }
+  var entries = (count2) => `${count2} ${count2 === 1 ? "lançamento" : "lançamentos"}`;
+  var toImport = (alerts, page, today) => alerts.filter((a) => a.state !== "open" && a.download !== "gone").map((a) => ({ page, kind: "Falta importar", label: alertText(a, today), detail: "", period: a.month, item: a.key }));
+  var gapLines = (rows, page) => statementGaps(rows).map((g) => ({
+    page,
+    kind: "Faltam lançamentos",
+    label: `Entre ${fmtDate(g.from)} e ${fmtDate(g.to)}`,
+    detail: "",
+    amount: g.amount,
+    item: anchor.gap(g)
+  }));
+  function unidentified(page, rows, keyOf, nameOf, dateOf, monthOf2) {
+    const ordered = [...rows].sort((a, b) => monthOf2(a).localeCompare(monthOf2(b)) || dateOf(a).localeCompare(dateOf(b)));
+    return [...groupBy(ordered, keyOf).values()].map((group) => {
+      const last = group[group.length - 1];
+      return {
+        page,
+        kind: "Não identificado",
+        label: nameOf(last),
+        detail: group.length > 1 ? entries(group.length) : fmtDate(dateOf(last)),
+        amount: group.reduce((sum2, row) => sum2 + cents(row.amount), 0) / 100,
+        period: monthOf2(last),
+        item: last.id
+      };
+    });
+  }
+  function companyPending(data, today) {
+    const overdue = overduePayments(data.services, data.expenses, today).map(({ date, service, expense }) => ({
+      page: ROUTES.pj.expenses,
+      kind: "Atrasada",
+      label: expense ? expenseLabel(expense) : service.name,
+      detail: fmtDate(date),
+      amount: (expense ? expense.amount : service.default_amount) || void 0,
+      usd: !!expense && expenseIsUsd(expense),
+      period: date.slice(0, 7),
+      item: (expense ?? service).id
+    }));
+    const names = new Map(data.platforms.map((p) => [p.id, p.name]));
+    const related = relateCompany({ ...data, platformName: (id) => names.get(id ?? "") ?? "" });
+    const unmatched = pendingMatches(related.matches).map((m) => {
+      const { id, date, description, amount } = m.transaction;
+      const different = problemOf(m) === "difference";
+      return {
+        page: ROUTES.pj.account,
+        kind: different ? "Diferença" : RELATION_LABEL.unregistered,
+        label: companyParty(description),
+        detail: fmtDate(date),
+        amount: different ? m.difference : amount,
+        period: date.slice(0, 7),
+        item: id
+      };
+    });
+    const absent = absentRecords(related.missing).map((r) => ({
+      page: ROUTES.pj.account,
+      kind: "Fora do extrato",
+      label: r.label,
+      detail: `${KIND_LABEL[r.kind]} · ${recordDate(r)}`,
+      amount: r.amounts[0],
+      period: r.date.slice(0, 7),
+      item: r.key
+    }));
+    const personal = personalMonths(related, related.records).map((m) => ({
+      page: ROUTES.pj.account,
+      kind: m.registered ? "Atualizar distribuição" : "Adicionar distribuição",
+      label: monthYear(m.month),
+      detail: entries(m.count),
+      amount: m.amount,
+      period: m.month,
+      item: anchor.personal(m)
+    }));
+    const irrf = irrfDivergences(data.profits).map(({ distribution: d, expected }) => ({
+      page: ROUTES.pj.profits,
+      kind: "IRRF fora da regra",
+      label: "Distribuição de lucros",
+      detail: fmtDate(d.month),
+      amount: (cents(d.irrf ?? 0) - cents(expected)) / 100,
+      period: d.month.slice(0, 7),
+      item: d.id
+    }));
+    return finish("pj", [
+      ...overdue,
+      ...toImport(statementAlerts(statementPeriods(data.transactions, today), today), ROUTES.pj.account, today),
+      ...personal,
+      ...unmatched,
+      ...absent,
+      ...irrf
+    ]);
+  }
+  function personalPending(data, today) {
+    const settings = data.settings[0] ?? {};
+    const alerts = [
+      ...statementAlerts(statementPeriods(data.transactions, today), today, true),
+      ...invoiceAlerts(invoicePeriods(data.invoices, data.purchases, settings, today))
+    ];
+    return finish("pf", [
+      ...toImport(alerts, ROUTES.pf.overview, today),
+      ...accountLines(data, settings),
+      ...cardLines(data),
+      ...brokerLines(data),
+      ...titleLines(data.investments, settings, today)
+    ]);
+  }
+  function brokerLines({ broker, investments: titles, fiis, dividends }) {
+    const page = ROUTES.pf.investmentAccount;
+    return [
+      ...gapLines(broker, page),
+      ...assetDifferences(matchAssets(broker, { titles, fiis, dividends })).map((m) => ({
+        page,
+        kind: assetNote(m),
+        label: m.name,
+        detail: [m.group, fmtDate(m.date)].filter(Boolean).join(" · "),
+        amount: m.status === "different" ? (cents(m.statement) - cents(m.registered)) / 100 : m.statement || m.registered,
+        item: anchor.asset(m)
+      }))
+    ];
+  }
+  function accountLines(data, settings) {
+    const { transactions, profits, broker } = data;
+    const page = ROUTES.pf.account;
+    const rules = accountRuleMap(transactions, data.rules, profits);
+    const of = (category) => transactions.filter((t) => accountCategoryOf(t, rules) === category);
+    const covered = { from: transactions[0]?.date ?? "", to: transactions.at(-1)?.date ?? "" };
+    const months = new Set(transactions.map((t) => t.date.slice(0, 7)));
+    const periodOf = (date) => months.has(date.slice(0, 7)) ? date.slice(0, 7) : date.slice(0, 4);
+    const { bills, unmatched } = cardBills(transactions, data.invoices, data.purchases);
+    const invoice = (b, kind, amount) => ({
+      page,
+      kind,
+      label: `Fatura ${monthLabel(b.month)}`,
+      detail: b.paidAt && `Paga em ${fmtDate(b.paidAt)}`,
+      amount,
+      period: periodOf(billDate(b, covered.to.slice(0, 7))),
+      item: anchor.bill(b)
+    });
+    return [
+      ...gapLines(transactions, page),
+      ...unidentified(
+        page,
+        transactions.filter((t) => accountUnidentified(t, rules)),
+        partyKey,
+        (t) => partyOf(t.description),
+        (t) => t.date,
+        (t) => t.date.slice(0, 7)
+      ),
+      ...matchProfits(transactions, of(PROFITS), profits).filter((p) => !p.registered).map((p) => ({
+        page,
+        kind: "Sem registro no CNPJ",
+        label: "Distribuição de lucros",
+        detail: fmtDate(p.date),
+        amount: p.received,
+        period: periodOf(p.date),
+        item: anchor.profit(p)
+      })),
+      ...bills.filter((b) => b.paidAt && cents(b.paid) !== cents(b.total)).map((b) => invoice(b, "Diferença", (cents(b.paid) - cents(b.total)) / 100)),
+      ...bills.filter((b) => billUnpaid(b, covered, settings.card_due_day)).map((b) => invoice(b, "Sem pagamento no extrato", b.total)),
+      ...unmatched.map((t) => ({
+        page,
+        kind: "Fatura não importada",
+        label: "Cartão",
+        detail: `Paga em ${fmtDate(t.date)}`,
+        amount: -t.amount,
+        period: t.date.slice(0, 7),
+        item: t.id
+      })),
+      ...matchTransfers(of(INVESTMENTS), transactions, broker).filter((t) => t.status === "not-in-broker" || t.status === "not-in-bank").map((t) => ({
+        page,
+        kind: TRANSFER_STATUS[t.status],
+        label: t.amount < 0 ? "Enviado" : "Resgatado",
+        detail: fmtDate(t.date),
+        amount: Math.abs(t.amount),
+        period: periodOf(t.date),
+        item: anchor.transfer(t)
+      }))
+    ];
+  }
+  function cardLines({ invoices, purchases, cardRules }) {
+    const rules = new Map(cardRules.map((r) => [r.merchant, r.category]));
+    const months = new Map(invoices.map((i) => [i.id, i.month]));
+    return unidentified(
+      ROUTES.pf.card,
+      purchases.filter((p) => months.has(p.invoice) && purchaseUnidentified(p, rules)),
+      (p) => merchantKey(p.merchant),
+      (p) => p.merchant,
+      (p) => p.date,
+      (p) => months.get(p.invoice)
+    );
+  }
+  var titlePage = (inv) => isTesouro(inv) ? ROUTES.pf.tesouro : ROUTES.pf.fixedIncome;
+  function titleLines(investments, settings, today) {
+    const rates = ratesOf(settings);
+    const all = investments.map((inv) => positionOf(inv, rates, /* @__PURE__ */ new Date(`${today}T12:00:00`)));
+    const lines = all.flatMap(({ investment: inv, amount, matured }) => {
+      const line = { page: titlePage(inv), label: inv.name, amount: amount || void 0, item: inv.id };
+      return [
+        ...matured ? [{ ...line, kind: "Vencido", detail: fmtDate(inv.maturity) }] : [],
+        ...inv.applied_at ? [] : [{ ...line, kind: "Sem data de aplicação", detail: "" }]
+      ];
+    });
+    for (const [page, pending] of groupBy(all.filter((p) => !p.today).map((p) => p.investment), titlePage)) {
+      const missing = (indexer) => pending.some((inv) => indexerOf(inv) === indexer);
+      lines.push({
+        page,
+        kind: "Estimativa pendente",
+        label: !missing("selic") ? "Informe IPCA estimado" : missing("ipca") ? "Informe IPCA e Selic estimados" : "Informe Selic estimada",
+        detail: `${pending.length} ${pending.length === 1 ? "título" : "títulos"}`,
+        item: pending[0].id
+      });
+    }
+    return lines.sort((a, b) => a.page.localeCompare(b.page));
+  }
+
+  // src/lib/pendingLists.ts
+  var list = (collection, sort) => ({ collection, sort });
+  var PROFITS2 = list("profit_distributions", "month");
+  var LISTS = {
+    pj: {
+      transactions: list("account_transactions", "date,position"),
+      rules: list("account_rules", "party"),
+      imports: list("imports", "convert_day"),
+      expenses: list("expenses", "date"),
+      profits: PROFITS2,
+      platforms: list("platforms", "name"),
+      services: list("recurring_services", "exp_day")
+    },
+    pf: {
+      transactions: list("account_transactions_invest", "date,position"),
+      rules: list("account_rules_invest", "party"),
+      profits: PROFITS2,
+      invoices: list("card_invoices_invest", "-month"),
+      purchases: list("card_transactions_invest", "date,merchant"),
+      cardRules: list("card_rules_invest", "merchant"),
+      settings: list("settings_invest", "-updated"),
+      broker: list("broker_transactions_invest", "date,position"),
+      investments: list("investments_invest", "name"),
+      fiis: list("fiis_invest", "ticker"),
+      dividends: list("fii_dividends_invest", "-payment_date")
+    }
+  };
+
+  // src/lib/pendingBundle.ts
+  var lists = (side) => Object.entries(LISTS[side]).map(([name, stored]) => ({ name, ...stored }));
+  var items = (side, data, today) => side === "pj" ? companyPending(JSON.parse(data), today) : personalPending(JSON.parse(data), today);
+  var count = (side, data, today) => ({
+    name: MODULE_NAME[side],
+    route: ROUTES[side].pending,
+    pages: [...groupBy(items(side, data, today), (i) => i.page)].map(([page, lines]) => ({
+      page: PAGE_NAME[page],
+      count: lines.length
+    }))
+  });
+  return __toCommonJS(pendingBundle_exports);
+})();

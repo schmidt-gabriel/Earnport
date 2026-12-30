@@ -29,6 +29,28 @@ export const ROUTES = {
 
 const { pj, pf } = ROUTES;
 
+// The pages as the menu names them.
+export const PAGE_NAME: Record<string, string> = {
+  [pj.overview]: "Geral",
+  [pj.remittances]: "Remessas",
+  [pj.imports]: "Notas Fiscais",
+  [pj.expenses]: "Despesas",
+  [pj.account]: "Conta",
+  [pj.profits]: "Distribuição de Lucros",
+  [pj.taxes]: "Impostos",
+  [pj.comparison]: "Comparativo",
+  [pj.pending]: "Pendências",
+  [pf.overview]: "Geral",
+  [pf.investmentAccount]: "Conta investimento",
+  [pf.fixedIncome]: "Renda Fixa",
+  [pf.tesouro]: "Tesouro Direto",
+  [pf.fiis]: "Fundos Imobiliários",
+  [pf.account]: "Conta",
+  [pf.card]: "Cartão",
+  [pf.forecast]: "Previsão",
+  [pf.pending]: "Pendências",
+};
+
 // The CNPJ side used to be at the root.
 const MOVED: Record<string, string> = {
   "/pj": pj.overview,
@@ -42,6 +64,18 @@ const MOVED: Record<string, string> = {
   "/comparativo": pj.comparison,
   "/pendencias": pj.pending,
 };
+
+// The address of the app itself, from what was typed or pasted: only its origin, "" when
+// empty and null when it is not one.
+export function appOrigin(text: string): string | null {
+  if (!text.trim()) return "";
+  try {
+    const { protocol, origin } = new URL(text.trim());
+    return /^https?:$/.test(protocol) ? origin : null;
+  } catch {
+    return null;
+  }
+}
 
 // An address as the pages compare it: the router ignores the case and slashes at the end.
 export const cleanPath = (pathname: string) => pathname.toLowerCase().replace(/\/+$/, "");

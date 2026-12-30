@@ -4,7 +4,7 @@ import { applyTheme } from "../lib/theme";
 import { MODULE_NAME, moduleOf, saveMode, savedMode, type Mode, type Module } from "../lib/mode";
 import { num, pb } from "../lib/pb";
 import { visitPage } from "../lib/picked";
-import { ROUTES, backTarget, cleanPath, lastPageOf } from "../lib/routes";
+import { PAGE_NAME, ROUTES, backTarget, cleanPath, lastPageOf } from "../lib/routes";
 import { readCollapsed, saveCollapsed } from "../lib/sidebar";
 import { CHECK_FAILED, PendingProvider, usePending } from "../lib/usePending";
 import { useNumberFormat } from "../lib/useNumberFormat";
@@ -13,24 +13,31 @@ import { CardIcon, type IconName } from "./cardIcons";
 
 const { pj, pf } = ROUTES;
 
+const item = (to: string, icon: IconName, more: Pick<NavItem, "creates" | "imports"> = {}): NavItem => ({
+  to,
+  label: PAGE_NAME[to],
+  icon,
+  ...more,
+});
+
 // Geral stands alone at the top; the other pages go in titled groups.
 const navPJ: NavGroup[] = [
-  { items: [{ to: pj.overview, label: "Geral", icon: "grid" }] },
+  { items: [item(pj.overview, "grid")] },
   {
     label: "Financeiro",
     items: [
-      { to: pj.remittances, label: "Remessas", icon: "globe", creates: true },
-      { to: pj.imports, label: "Notas Fiscais", icon: "file", creates: true },
-      { to: pj.expenses, label: "Despesas", icon: "arrowOut", creates: true },
-      { to: pj.account, label: "Conta", icon: "bank", imports: "extrato" },
+      item(pj.remittances, "globe", { creates: true }),
+      item(pj.imports, "file", { creates: true }),
+      item(pj.expenses, "arrowOut", { creates: true }),
+      item(pj.account, "bank", { imports: "extrato" }),
     ],
   },
   {
     label: "Resultados",
     items: [
-      { to: pj.profits, label: "Distribuição de Lucros", icon: "pie", creates: true },
-      { to: pj.taxes, label: "Impostos", icon: "percent" },
-      { to: pj.comparison, label: "Comparativo", icon: "bars" },
+      item(pj.profits, "pie", { creates: true }),
+      item(pj.taxes, "percent"),
+      item(pj.comparison, "bars"),
     ],
   },
 ];
@@ -38,18 +45,18 @@ const navPJ: NavGroup[] = [
 // CPF: a separate app sharing the same DB (collections suffixed
 // `_invest`).
 const navInvestments: NavItem[] = [
-  { to: pf.investmentAccount, label: "Conta investimento", icon: "wallet", imports: "extrato" },
-  { to: pf.fixedIncome, label: "Renda Fixa", icon: "trend", creates: true },
-  { to: pf.tesouro, label: "Tesouro Direto", icon: "shield", creates: true },
-  { to: pf.fiis, label: "Fundos Imobiliários", icon: "building", creates: true },
+  item(pf.investmentAccount, "wallet", { imports: "extrato" }),
+  item(pf.fixedIncome, "trend", { creates: true }),
+  item(pf.tesouro, "shield", { creates: true }),
+  item(pf.fiis, "building", { creates: true }),
 ];
 const navAccount: NavItem[] = [
-  { to: pf.account, label: "Conta", icon: "bank", imports: "extrato" },
-  { to: pf.card, label: "Cartão", icon: "card", imports: "fatura" },
-  { to: pf.forecast, label: "Previsão", icon: "calendar" },
+  item(pf.account, "bank", { imports: "extrato" }),
+  item(pf.card, "card", { imports: "fatura" }),
+  item(pf.forecast, "calendar"),
 ];
 const navPF: NavGroup[] = [
-  { items: [{ to: pf.overview, label: "Geral", icon: "grid" }] },
+  { items: [item(pf.overview, "grid")] },
   { label: "Conta", items: navAccount },
   { label: "Investimentos", items: navInvestments },
 ];
@@ -68,12 +75,12 @@ const titleOf = (mode: Module) => `Earnport · ${MODULE_NAME[mode]}`;
 type NavItem = { to: string; label: string; icon: IconName; creates?: boolean; imports?: string };
 type NavGroup = { label?: string; items: NavItem[] };
 
-const PENDING = "Pendências";
+const PENDING = PAGE_NAME[pj.pending];
 const BACK = "Voltar";
 
 const navAll: NavItem[] = [
   ...Object.values(NAV).flatMap((groups) => groups.flatMap((g) => g.items)),
-  ...(["pj", "pf"] as const).map((mode) => ({ to: ROUTES[mode].pending, label: PENDING, icon: "checklist" as const })),
+  ...(["pj", "pf"] as const).map((mode) => item(ROUTES[mode].pending, "checklist")),
 ];
 
 export const pageName = (path: string) => navAll.find((item) => item.to === path)?.label;

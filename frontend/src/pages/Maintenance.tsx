@@ -22,13 +22,15 @@ export default function Maintenance() {
         headers: { Authorization: pb.authStore.token },
       });
       if (!res.ok) throw new Error();
-      const data = (await res.json()) as { created: number; paid: number; notified: number };
+      const data = (await res.json()) as { created: number; paid: number; notified: number; checking: boolean };
       // Refresh expenses so any newly posted/paid ones show up immediately.
       qc.invalidateQueries({ queryKey: ["expenses"] });
       const parts: string[] = [];
       if (data.created > 0) parts.push(`${data.created} despesa(s) lançada(s)`);
       if (data.paid > 0) parts.push(`${data.paid} pagamento(s) automático(s) quitado(s)`);
       if (data.notified > 0) parts.push(`${data.notified} aviso(s) de vencimento enviado(s)`);
+      // It takes a while, so it goes on after the answer.
+      if (data.checking) parts.push("conferência das pendências iniciada");
       setMsg(
         parts.length > 0
           ? `${parts.join(" · ")}.`
@@ -55,8 +57,8 @@ export default function Maintenance() {
           </p>
           <p className="mt-0.5 text-sm text-neutral-500 dark:text-neutral-400">
             Lança as despesas dos serviços marcados como automáticos, quita as despesas a
-            pagar automáticas cujo vencimento já chegou e envia os avisos de vencimento dos
-            investimentos ao webhook.
+            pagar automáticas cujo vencimento já chegou e envia os avisos ao webhook:
+            vencimentos dos investimentos e, uma vez por semana, o total de pendências.
           </p>
         </div>
         <Button onClick={runAutoRegister} disabled={running}>
