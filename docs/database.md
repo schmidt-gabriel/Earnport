@@ -2,7 +2,8 @@
 
 The schema after every migration in `backend/migrations`: 23 collections of the app, in PocketBase
 (SQLite). PocketBase adds its own system collections (`_superusers` for the login, `_mfas`, `_otps`,
-`_externalAuths`, `_authOrigins`), which are not drawn here.
+`_externalAuths`, `_authOrigins`), which are not drawn here. Its `_params` table also holds the row
+`earnport_master`, the hash of the master login last applied from the environment.
 
 The two sides of the app share the database. Collections of the CPF side end in `_invest`.
 

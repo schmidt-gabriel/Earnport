@@ -37,6 +37,7 @@ backend/
       tax.go                    # /api/tax/compute, /api/tax/lock|unlock, /api/fx, Register()
       tax_periods.go            # quarterly assessment + auto-lock state machine
       export.go                 # /api/export/* and /api/import/backup
+      session.go                # the master login of the environment, 401 for a dead session
       autoregister.go           # auto-debited recurring services post their expense
       notify.go                 # webhook: maturity notices and the test
       pending.go                # webhook: weekly count of what is pending
@@ -58,8 +59,11 @@ frontend/
                                 # taxes (IRRF by month and the next payment of Impostos),
                                 # pending (what every page flags, one list), pendingLists (what it reads),
                                 # pendingBundle (the same rules for the backend),
-                                # labels (names at the end of the lines of a chart), confirm (before deleting)
-  src/components/               # ui primitives, Layout,
+                                # labels (names at the end of the lines of a chart), confirm (before deleting),
+                                # distributions (IRRF of a month when one of its records changes),
+                                # useSubmit (saving and deleting), errors (what went wrong, in words),
+                                # load (loading, failed or ready), useDialog, session, useSession
+  src/components/               # ui primitives, loading (LoadCard, LoadNotice), Layout,
                                 # OverviewSections (year strip + month cards of
                                 # the landing page), CompanyHeader (period of
                                 # the CNPJ pages), charts (SVG chart kit),
@@ -113,8 +117,17 @@ That same email/password logs into both the admin (`:8090/_/`) and the app UI
 
 To skip that step entirely, set **`EARNPORT_MASTER_EMAIL`** and
 **`EARNPORT_MASTER_PASSWORD`**. The old `FABE_MASTER_*` names remain accepted
-during migration. On every startup `main.go` upserts a superuser with those
-credentials (password kept in sync). Leave them unset to disable.
+during migration. The backend creates that superuser on the first start and applies the values **once each**
+(`internal/api/session.go`): the hash of the last pair applied stays in PocketBase's own `_params` table, so a
+restart with the same values touches nothing. Sessions stay, and an email or password changed in Config > Usuário is
+not undone. **Way back in after a lost password:** put a new value in `EARNPORT_MASTER_PASSWORD` and restart; a value
+already applied does nothing. The first start of a version without that mark still applies the values if they differ
+from the login. Leave them unset to disable.
+
+A login lasts 24 hours from its last renewal. `useSession` (`lib/useSession.ts`) renews it on load, every 10 minutes
+in use and on coming back to the app, and goes to Login when the token is dead, in every tab. Only an answer 401 ends a session,
+never the lack of one: PocketBase takes a dead token as a visitor and answers lists with an empty 200, so
+`RefuseDeadSessions` turns that into 401.
 
 ### Working with data / resetting
 
@@ -499,8 +512,9 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   apply to the **month as a whole**, so the form computes 10% of the month's total and
   stores each record's share of it. Because the withholding belongs to the month and
   not to the record, saving or deleting one record **rewrites the share of every other
-  record in that month** (`syncMonth` in `ProfitDistributions.tsx`), and moving a
-  record between months rebalances both. It is still the stored value that every
+  record in that month** (`irrfRewrites` in `lib/distributions.ts`), and moving a
+  record between months rebalances both. All goes in one PocketBase batch, a single transaction (the
+  Batch API is turned on by a migration), so a failure changes nothing. It is still the stored value that every
   "IRRF retido" total in the UI reads; where an old stored value diverges from the
   rule, the row shows the expected one beside it instead of silently recomputing.
   Trade-off taken on purpose: a real DARF that differs from the rule (rounding, a
@@ -732,10 +746,19 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   `PendingProvider` (`lib/usePending.tsx`), mounted once in `Layout`, feeds the sidebar, the chip in the top bar of a
   phone and the page. Nothing shows at zero or while loading, and a list that fails shows "!" and
   "Não foi possível conferir", never a number; the counts by page stay for the side that did load. A reload that
-  fails keeps the list it had. An expired session counts as a failure, as PocketBase answers it with empty lists. Its
+  fails keeps the list it had. Its
   queries use the sorts of the pages, to share their cache, and never include `/api/tax/compute`.
   A line opens its page with `?p=` (period) and `?t=` (record or `data-item` of a row), read once by
   `useArrival` (`lib/useArrival.ts`): the page sets the period and opens the record's form, else its row is
   scrolled to and focused; an id that is gone leaves just the period.
 - Every delete asks first, naming the item: `confirmDelete` in `lib/confirm.ts`.
+- **Saving and deleting go through `useSubmit`** (`lib/useSubmit.ts`): one at a time, whatever the clicks, and a failure
+  is said in words ("Não foi possível salvar a remessa."), under the form (`FormActions`) or above the list
+  (`ErrorText`). What the backend refuses is limited in the input: length, a required amount above zero, dates 2000-2099.
+- **A page says when it has no data yet**: `loadOf(...lists)` (`lib/load.ts`) and, unless `ready`, `LoadCard`
+  ("Carregando..." or "Não foi possível carregar ..." with "Tentar de novo") in place of tables and totals. An empty list
+  or R$ 0,00 is only for what did load. A reload that fails keeps what was on the screen.
+- **`Modal` is a native `<dialog>`** (`lib/useDialog.ts`): the browser keeps the focus inside and gives it back. With
+  something typed, Escape, a tap outside, the ✕ and the back button ask before discarding; Cancelar does not. Pass
+  `busy` while saving, when nothing closes it.
 - No em dashes in written output.

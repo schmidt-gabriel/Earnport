@@ -39,8 +39,10 @@ Single account: the app authenticates directly against PocketBase's superuser.
 There is no separate `users` collection. Create the login in any of these ways:
 
 - **Env vars (recommended for a fresh deploy):** set `EARNPORT_MASTER_EMAIL` and
-  `EARNPORT_MASTER_PASSWORD`. On every startup the backend upserts a superuser with those
-  credentials (password kept in sync), so you can log in right away.
+  `EARNPORT_MASTER_PASSWORD`. The backend creates that login on the first start, so you can
+  log in right away. Each value is applied once: restarting keeps the sessions and a password
+  changed in the app. **Lost the password?** Set a new `EARNPORT_MASTER_PASSWORD`, different from
+  the last one, and restart.
 - **CLI:** `cd backend && go run . superuser upsert EMAIL PASS` (local), or
   `docker compose exec backend /app/fin superuser upsert EMAIL PASS` (Docker).
 - **Install link:** on a fresh DB the backend prints a one-time `pbinstall` link
