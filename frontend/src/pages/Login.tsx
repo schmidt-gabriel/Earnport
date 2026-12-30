@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { loginError } from "../lib/errors";
 import { pb } from "../lib/pb";
+import { clearNotice, sessionNotice } from "../lib/useSession";
 import { useSubmit } from "../lib/useSubmit";
 import { Button, Card, ErrorText, Field, Input } from "../components/ui";
 
@@ -13,6 +14,7 @@ export default function Login() {
   // :8090/_/) is also the app login. App notices the new session.
   function submit(e: React.FormEvent) {
     e.preventDefault();
+    clearNotice();
     run(() => pb.collection("_superusers").authWithPassword(email, password), loginError);
   }
 
@@ -28,6 +30,10 @@ export default function Login() {
               Controle financeiro da empresa. <br /> Entre para continuar.
             </p>
           </div>
+
+          {sessionNotice() && (
+            <p role="status" className="text-sm text-neutral-700 dark:text-neutral-300">{sessionNotice()}</p>
+          )}
 
           <Field label="E-mail">
             <Input

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { failureText, loginError } from "../lib/errors";
 import { pb } from "../lib/pb";
 import { useSubmit } from "../lib/useSubmit";
-import { whileChangingLogin } from "../lib/useSession";
+import { endSession, whileChangingLogin } from "../lib/useSession";
 import { Button, Card, ErrorText, Field, Input, SaveStatus } from "../components/ui";
 
 // Edits the single account (the PocketBase superuser, also the app login).
@@ -23,7 +23,7 @@ export default function Account() {
 
   // Asks for the current password, applies the change and signs in again, as both an
   // email and a password changed kill the token. Each step says what went wrong.
-  async function change(form: ReturnType<typeof useSubmit>, current: string, data: Record<string, string>, failure: string) {
+  async function change(form: ReturnType<typeof useSubmit>, current: string, data: Record<string, string>, failure: string, changed: string) {
     if (!record) return false;
     const users = pb.collection("_superusers");
     let checked = false;
@@ -32,8 +32,19 @@ export default function Account() {
         whileChangingLogin(async () => {
           await users.authWithPassword(record.email, current);
           checked = true;
-          await users.update(record.id, data);
-          await users.authWithPassword(data.email ?? record.email, data.password ?? current);
+          let lost: unknown;
+          await users.update(record.id, data).catch((e) => {
+            if (e.status === 400) throw e;
+            // Maybe done all the same, which the new login tells: the answer was lost, or
+            // the browser asked again by itself and the token was dead by then.
+            lost = e;
+          });
+          try {
+            await users.authWithPassword(data.email ?? record.email, data.password ?? current);
+          } catch (e) {
+            if (lost) throw lost;
+            endSession(changed);
+          }
         }),
       (e) => (checked ? failureText(failure, e) : loginError(e, "Senha atual incorreta.")),
     );
@@ -42,7 +53,7 @@ export default function Account() {
   async function saveEmail(e: React.FormEvent) {
     e.preventDefault();
     setEmailSaved(false);
-    if (!(await change(emailForm, emailPassword, { email }, "Não foi possível atualizar o email."))) return;
+    if (!(await change(emailForm, emailPassword, { email }, "Não foi possível atualizar o email.", "Email alterado. Entre de novo com o novo email."))) return;
     setEmailPassword("");
     setEmailSaved(true);
   }
@@ -52,7 +63,7 @@ export default function Account() {
     setPasswordSaved(false);
     if (password !== confirm) return passwordForm.setError("As senhas não conferem.");
     const data = { password, passwordConfirm: confirm };
-    if (!(await change(passwordForm, oldPassword, data, "Não foi possível alterar a senha."))) return;
+    if (!(await change(passwordForm, oldPassword, data, "Não foi possível alterar a senha.", "Senha alterada. Entre de novo com a nova senha."))) return;
     setOldPassword("");
     setPassword("");
     setConfirm("");

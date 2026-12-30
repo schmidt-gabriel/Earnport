@@ -23,6 +23,17 @@ export async function whileChangingLogin<T>(change: () => Promise<T>) {
   }
 }
 
+let notice = "";
+
+// Goes to Login, which says why.
+export function endSession(why: string) {
+  notice = why;
+  pb.authStore.clear();
+}
+
+export const sessionNotice = () => notice;
+export const clearNotice = () => (notice = "");
+
 async function refresh() {
   const { token } = pb.authStore;
   lastRefresh = Date.now();
