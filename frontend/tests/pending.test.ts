@@ -151,7 +151,7 @@ test("a DARF past due without a payment, and a quarter that no longer agrees wit
   assert.deepEqual(lines(items), [
     ["/pj/impostos", "Sem pagamento", "CSLL T1 de 2026", "Venceu em 30/04/2026", 28.8],
     ["/pj/impostos", "Sem pagamento", "IRRF Agosto/2026", "Venceu em 18/09/2026", 6000],
-    ["/pj/impostos", "Receita mudou", "T1 de 2026", "Destrave e trave de novo", 230.5],
+    ["/pj/impostos", "Receita mudou", "T1 de 2026", "Confira a nota ou destrave e trave de novo", 230.5],
     ["/pj/impostos", "Destravado", "T2 de 2026", "Trave de novo", undefined],
   ]);
   assert.equal(items[0].to, "/pj/impostos?p=2026&t=darf%3A2026-1%3ACSLL");

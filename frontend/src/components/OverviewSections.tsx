@@ -4,7 +4,6 @@ import { localDay } from "../lib/coverage";
 import { MONTHS } from "../lib/period";
 import { useYear } from "../lib/year";
 import { averageRate, usdToBring, yearFigures } from "../lib/yearFigures";
-import { darfOverdue } from "../lib/taxes";
 import type { Client, Expense, ImportRecord, ProfitDistribution, RecurringService, Remittance } from "../lib/types";
 import {
   duePayments,
@@ -363,7 +362,7 @@ export function UpcomingPayments() {
     }),
   );
   // January pays the last quarter of the year before.
-  const darfs = useDarfs(today)?.darfs ?? [];
+  const { darfs = [], problems = [] } = useDarfs(today).data ?? {};
   const taxYear = Number(ym.slice(0, 4)) - (ym.endsWith("-01") ? 1 : 0);
   const assessed = useTaxYear(taxYear, { preview: taxYear !== year }).data;
   const forecastOf = (tax: string, quarter?: number) => {
@@ -382,7 +381,7 @@ export function UpcomingPayments() {
         amount: (paid ? d.paid : (d.amount ?? forecastOf(d.tax, d.quarter))) ?? 0,
         usd: false,
         paid,
-        overdue: darfOverdue(d, today),
+        overdue: problems.some((p) => p.item === `darf:${d.key}`),
         auto: false,
       };
     });
@@ -407,7 +406,7 @@ export function UpcomingPayments() {
         text: `atrasado · venceu dia ${it.day}`,
         cls: "font-medium text-red-600 dark:text-red-400",
       };
-    // An old DARF whose payment is not known here.
+    // A DARF whose payment is not known here: an old one, or not on the statement yet.
     if (ym < today.slice(0, 7) || it.day < day)
       return { text: `venceu dia ${it.day}`, cls: "text-neutral-500 dark:text-neutral-400" };
     const left = it.day - day;

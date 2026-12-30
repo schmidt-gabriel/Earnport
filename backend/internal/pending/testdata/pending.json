@@ -822,7 +822,7 @@
      "page": "/pj/impostos",
      "kind": "Receita mudou",
      "label": "T2 de 2026",
-     "detail": "Destrave e trave de novo",
+     "detail": "Confira a nota ou destrave e trave de novo",
      "amount": -700,
      "key": "/pj/impostos:Receita mudou:2026:quarter:2026-2",
      "side": "pj",
@@ -1363,15 +1363,6 @@
     },
     {
      "page": "/pj/impostos",
-     "kind": "Sem pagamento",
-     "label": "CSLL T3 de 2026",
-     "detail": "Venceu em 30/10/2026",
-     "key": "/pj/impostos:Sem pagamento:2026:darf:2026-3:CSLL",
-     "side": "pj",
-     "to": "/pj/impostos?p=2026&t=darf%3A2026-3%3ACSLL"
-    },
-    {
-     "page": "/pj/impostos",
      "kind": "Destravado",
      "label": "T1 de 2026",
      "detail": "Trave de novo",
@@ -1383,7 +1374,7 @@
      "page": "/pj/impostos",
      "kind": "Receita mudou",
      "label": "T2 de 2026",
-     "detail": "Destrave e trave de novo",
+     "detail": "Confira a nota ou destrave e trave de novo",
      "amount": -700,
      "key": "/pj/impostos:Receita mudou:2026:quarter:2026-2",
      "side": "pj",
@@ -1408,7 +1399,7 @@
      },
      {
       "page": "Impostos",
-      "count": 8
+      "count": 7
      }
     ]
    }
@@ -1935,7 +1926,7 @@
      "page": "/pj/impostos",
      "kind": "Receita mudou",
      "label": "T2 de 2026",
-     "detail": "Destrave e trave de novo",
+     "detail": "Confira a nota ou destrave e trave de novo",
      "amount": -700,
      "key": "/pj/impostos:Receita mudou:2026:quarter:2026-2",
      "side": "pj",
@@ -2487,15 +2478,6 @@
     },
     {
      "page": "/pj/impostos",
-     "kind": "Sem pagamento",
-     "label": "CSLL T3 de 2026",
-     "detail": "Venceu em 30/10/2026",
-     "key": "/pj/impostos:Sem pagamento:2026:darf:2026-3:CSLL",
-     "side": "pj",
-     "to": "/pj/impostos?p=2026&t=darf%3A2026-3%3ACSLL"
-    },
-    {
-     "page": "/pj/impostos",
      "kind": "Destravado",
      "label": "T1 de 2026",
      "detail": "Trave de novo",
@@ -2507,7 +2489,7 @@
      "page": "/pj/impostos",
      "kind": "Receita mudou",
      "label": "T2 de 2026",
-     "detail": "Destrave e trave de novo",
+     "detail": "Confira a nota ou destrave e trave de novo",
      "amount": -700,
      "key": "/pj/impostos:Receita mudou:2026:quarter:2026-2",
      "side": "pj",
@@ -2532,7 +2514,7 @@
      },
      {
       "page": "Impostos",
-      "count": 8
+      "count": 7
      }
     ]
    }

@@ -231,7 +231,7 @@ export function companyPending(data: CompanyData, today: string): PendingItem[] 
     page: ROUTES.pj.taxes,
     kind: p.kind,
     label: p.label,
-    detail: p.due ? `Venceu em ${fmtDate(p.due)}` : p.kind === "Destravado" ? "Trave de novo" : "Destrave e trave de novo",
+    detail: p.due ? `Venceu em ${fmtDate(p.due)}` : p.kind === "Destravado" ? "Trave de novo" : "Confira a nota ou destrave e trave de novo",
     amount: p.amount,
     period: String(p.year),
     item: p.item,
