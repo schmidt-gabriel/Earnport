@@ -1,0 +1,45 @@
+// What every import has in common: reading the text of a file, checking what the
+// database would refuse and telling why an import failed. Pure, no React/IO.
+
+// A spreadsheet saves its CSV in UTF-8, in UTF-16 with a mark at the start or, as
+// Excel in Portuguese does, in Windows-1252 (Latin-1 is a part of it).
+export function decodeText(bytes: Uint8Array): string {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder("utf-16le").decode(bytes);
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder("utf-16be").decode(bytes);
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("windows-1252").decode(bytes);
+  }
+}
+
+// The limits of the collections (backend/migrations).
+export const MAX_DESCRIPTION = 300;
+export const MAX_MERCHANT = 200;
+export const MAX_HOLDER = 100;
+
+// Refuses a text the database would. `where` is as the file is read: "Linha 3".
+export function checkLength(where: string, field: string, text: string, max: number) {
+  if ([...text].length > max) throw new Error(`${where}: ${field} com mais de ${max} caracteres.`);
+}
+
+// "31", "02", "2026" -> "2026-02-31" is refused, as the calendar has no such day.
+export function calendarDay(where: string, day: string, month: string, year: string) {
+  const text = `${year}-${month}-${day}`;
+  const date = new Date(`${text}T00:00:00Z`);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== text) {
+    throw new Error(`${where}: a data ${day}/${month}/${year} não existe.`);
+  }
+  return text;
+}
+
+// Why a request failed, from the error of the PocketBase client. The backend answers
+// 400 and 422 with the reason in Portuguese; any other message is not for the user.
+export function failureReason(error: unknown, fallback: string) {
+  const { status, response } = (error ?? {}) as { status?: number; response?: { message?: string } };
+  if (status === 0) return `${fallback} Sem resposta do servidor.`;
+  if (status === 401 || status === 403) return `${fallback} Entre de novo.`;
+  if (status === 413) return `${fallback} Arquivo grande demais.`;
+  if ((status === 400 || status === 422) && response?.message) return `${fallback} ${response.message}`;
+  return fallback;
+}

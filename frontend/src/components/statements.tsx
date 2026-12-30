@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   BROKER_COLUMNS,
@@ -11,6 +11,7 @@ import {
   type TransferMatch,
 } from "../lib/account";
 import { COMPANY_EXAMPLE, parseCompanyCsv } from "../lib/companyAccount";
+import { decodeText, failureReason } from "../lib/importFile";
 import { brl, fmtDate, num, pb } from "../lib/pb";
 import { anchor } from "../lib/pending";
 import { isZip, readXlsx } from "../lib/xlsx";
@@ -64,10 +65,10 @@ const ACCOUNTS = {
 // own, so the other's file is told where to go.
 async function readStatement(account: Account, file: File): Promise<StatementRow[]> {
   const bytes = new Uint8Array(await file.arrayBuffer());
-  if (account === "company") return parseCompanyCsv(new TextDecoder().decode(bytes));
+  if (account === "company") return parseCompanyCsv(decodeText(bytes));
   if (account === "bank") {
     if (isZip(bytes)) throw new Error("Importe a planilha em Conta investimento.");
-    return parseStatementCsv(new TextDecoder().decode(bytes));
+    return parseStatementCsv(decodeText(bytes));
   }
   if (!isZip(bytes)) throw new Error("Envie o XLSX da corretora.");
   let sheet;
@@ -79,33 +80,86 @@ async function readStatement(account: Account, file: File): Promise<StatementRow
   return parseBrokerRows(sheet);
 }
 
+// What the backend says the import does (statementChange in api/account.go).
+interface StatementChange {
+  added: number;
+  updated: number;
+  kept: ChangedRow[];
+  removed: ChangedRow[];
+}
+type ChangedRow = { date: string; description: string; amount: number; marked: boolean };
+
+const send = (account: Account, transactions: StatementRow[], preview: boolean) =>
+  pb.send<StatementChange>(`/api/account/import${preview ? "/preview" : ""}`, {
+    method: "POST",
+    body: { account, transactions },
+    requestKey: null,
+  });
+
+// Stored rows that the file does not have, behind the line that counts them.
+function ChangedRows({ label, note, rows }: { label: string; note: string; rows: ChangedRow[] }) {
+  if (!rows.length) return null;
+  const marked = rows.filter((r) => r.marked).length;
+  return (
+    <details className={WARN}>
+      <summary className="cursor-pointer max-lg:py-2">
+        {label} {num(rows.length)} {note}
+        {marked > 0 && `, ${num(marked)} com marcação sua`}
+      </summary>
+      <ul className="mt-1 max-h-40 overflow-y-auto overscroll-contain text-xs text-neutral-500 dark:text-neutral-400">
+        {rows.map((r, i) => (
+          <li key={i} className="flex justify-between gap-3 py-1">
+            <span className="shrink-0">{fmtDate(r.date)}</span>
+            <span className="min-w-0 flex-1 break-words">{r.description}</span>
+            <span className="shrink-0">{brl(r.amount)}</span>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 export function ImportModal({
   account,
-  stored,
   onClose,
   onImported,
 }: {
   account: Account;
-  stored: { date: string }[];
+  // No longer read: the backend compares the file with what is stored.
+  stored?: { date: string }[];
   onClose: () => void;
   onImported: (month: string) => void;
 }) {
   const qc = useQueryClient();
   const [parsed, setParsed] = useState<StatementRow[] | null>(null);
+  const [change, setChange] = useState<StatementChange | null>(null);
+  const picked = useRef<File>(undefined);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const first = parsed?.[0];
   const last = parsed?.at(-1);
-  const replaced = first && last ? stored.filter((t) => t.date >= first.date && t.date <= last.date).length : 0;
 
   async function readFile(file?: File) {
+    picked.current = file;
     setParsed(null);
+    setChange(null);
     setError("");
     if (!file) return;
+    let rows: StatementRow[];
     try {
-      setParsed(await readStatement(account, file));
+      rows = await readStatement(account, file);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Não foi possível ler o arquivo.");
+      if (picked.current === file) setError(e instanceof Error ? e.message : "Não foi possível ler o arquivo.");
+      return;
+    }
+    // Another file may have been picked in the meantime.
+    if (picked.current !== file) return;
+    setParsed(rows);
+    try {
+      const told = await send(account, rows, true);
+      if (picked.current === file) setChange(told);
+    } catch (e) {
+      if (picked.current === file) setError(failureReason(e, "Não foi possível conferir o extrato."));
     }
   }
 
@@ -115,11 +169,11 @@ export function ImportModal({
     setSaving(true);
     setError("");
     try {
-      await pb.send("/api/account/import", { method: "POST", body: { account, transactions: parsed } });
+      await send(account, parsed, false);
       await qc.invalidateQueries({ queryKey: [ACCOUNTS[account].collection] });
       onImported(last.date.slice(0, 7));
-    } catch {
-      setError("Não foi possível importar o extrato.");
+    } catch (e) {
+      setError(failureReason(e, "Não foi possível importar o extrato."));
       setSaving(false);
     }
   }
@@ -138,15 +192,23 @@ export function ImportModal({
             </p>
             {/* The company's bank does not give a balance. */}
             {account !== "company" && <p>Saldo final: {brl(last.balance)}</p>}
-            {replaced > 0 && (
-              <p className="text-amber-600 dark:text-amber-400">Atualiza {num(replaced)} já importados.</p>
+            {change && change.updated > 0 && (
+              <p>
+                {num(change.added)} novos · {num(change.updated)} já importados
+              </p>
+            )}
+            {change && (
+              <>
+                <ChangedRows label="Mantém" note="fora do arquivo, no primeiro ou último dia" rows={change.kept} />
+                <ChangedRows label="Remove" note="que não estão mais no extrato" rows={change.removed} />
+              </>
             )}
           </div>
         )}
         {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
-          <Button type="submit" disabled={!parsed || saving}>{saving ? "Importando..." : "Importar"}</Button>
+          <Button type="submit" disabled={!change || saving}>{saving ? "Importando..." : "Importar"}</Button>
         </div>
       </form>
     </Modal>

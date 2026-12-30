@@ -100,7 +100,7 @@ func TestInvoiceKeepsPaidElsewhere(t *testing.T) {
 		t.Fatal(err)
 	}
 	re := new(core.RequestEvent)
-	re.Request = httptest.NewRequest("POST", "/api/import/backup?mode=overwrite", strings.NewReader(string(dump)))
+	re.Request = httptest.NewRequest("POST", "/api/import/backup?mode=overwrite", strings.NewReader(completeBackup(string(dump))))
 	re.Response = httptest.NewRecorder()
 	if err := importBackup(app, re); err != nil {
 		t.Fatal(err)

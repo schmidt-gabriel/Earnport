@@ -87,6 +87,8 @@ func Register(app core.App) {
 	app.Cron().SetTimezone(time.Local) // it is UTC otherwise
 	app.Cron().MustAdd("autoRegister", "0 6 * * *", runAutoRegister)
 
+	registerCopies(app)
+
 	app.OnServe().Bind(&hook.Handler[*core.ServeEvent]{
 		Func: func(e *core.ServeEvent) error {
 			// GET /api/tax/compute?year=2026
@@ -177,6 +179,7 @@ func Register(app core.App) {
 
 			// Data export (CSV per collection + full JSON backup).
 			registerExportRoutes(app, e)
+			registerImportRoutes(app, e)
 			registerCardRoutes(app, e)
 			registerAccountRoutes(app, e)
 

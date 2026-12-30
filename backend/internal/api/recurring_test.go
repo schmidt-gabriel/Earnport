@@ -21,7 +21,7 @@ func TestBackupKeepsForecastDataAndImportTime(t *testing.T) {
 		]
 	}`
 	re := new(core.RequestEvent)
-	re.Request = httptest.NewRequest("POST", "/api/import/backup?mode=overwrite", strings.NewReader(body))
+	re.Request = httptest.NewRequest("POST", "/api/import/backup?mode=overwrite", strings.NewReader(completeBackup(body)))
 	re.Response = httptest.NewRecorder()
 	if err := importBackup(app, re); err != nil {
 		t.Fatal(err)

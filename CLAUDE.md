@@ -36,7 +36,9 @@ backend/
     api/                        # custom endpoints + record hooks
       tax.go                    # /api/tax/compute, /api/tax/lock|unlock, /api/fx, Register()
       tax_periods.go            # quarterly assessment + auto-lock state machine
-      export.go                 # /api/export/* and /api/import/backup
+      export.go                 # /api/export/*: `exportable` lists every collection and its name on the screen
+      import.go                 # /api/import/backup: preview, overwrite, append
+      copies.go                 # automatic copies of the database (daily, before migrations and overwrites)
       session.go                # the master login of the environment, 401 for a dead session
       autoregister.go           # auto-debited recurring services post their expense
       notify.go                 # webhook: maturity notices and the test
@@ -144,6 +146,18 @@ curl -s -X POST "http://localhost:8090/api/import/backup?mode=overwrite" \
 
 Regenerate it from the running DB: `GET /api/export/backup` piped to the file.
 
+**What an import accepts** (`api/import.go`): a file with every collection the first export already wrote (`backupCore`),
+each a list, and at least one record. Newer collections may be missing; ones since dropped are ignored and named in the
+preview. Anything else is refused before a record is touched. `mode=preview` writes nothing and answers what the file
+holds against what is stored. After any import the settings of both sides exist (`EnsureSettings`).
+
+- **Overwrite** makes a copy of the database first (see **Copies**) and does not start without it.
+- **Append** never changes what is stored: a record is skipped when its id is there, or its unique key (`uniqueKeys`: the
+  settings are one record, a quarter's taxes, ticker, invoice month, the name of a rule), and what refers to it hangs from the stored
+  one. Statement rows and dividends get new ids on every reimport, so they are compared by content (`rowKeys`), equal
+  ones counted. An invoice that has purchases stored takes none from the file. A new unique index needs a line in `uniqueKeys` (a
+  test checks), and a new collection one in `exportable`.
+
 A backup from before the company's CNPJ number was dropped still carries `settings.cnpj`, and one from before the
 typed account balance was dropped `settings_invest.account_balance` and `account_balance_at`: the import ignores them,
 like any field the schema does not have. One from before the weekly notice of what is pending has none of its fields:
@@ -156,6 +170,16 @@ become inactive platforms, listed on stderr:
 ```bash
 cd backend && go run ./cmd/platformids < old.json > new.json
 ```
+
+### Copies
+
+`api/copies.go` makes PocketBase zips of the whole database in `pb_data/backups`: every day at 05:00 (or in the background at the
+next start when 24h have passed; 7 kept), before pending migrations of the app or of PocketBase (3 kept) and before an overwrite (3
+kept). Each kind is pruned after a copy of its own succeeds; zips made by hand in the PocketBase Admin are never touched. The copy
+before migrations runs in `OnBootstrap`, before the database is opened, and is the only one the start waits for. A
+copy that fails is logged ("COPY FAILED") and shown in Config → Dados until one succeeds; it stops an overwrite but not
+the start. They hold the login and the webhook, so only `/api/backups` hands them out, to a superuser. Restoring and
+moving the folder to another disk: README.
 
 **`sample_data.json`** (in the repo root) is a small synthetic dataset in the same
 format, for testing without touching real numbers. It covers both sides of the
@@ -439,7 +463,11 @@ same layout as Cartão (shared pieces in `components/spending.tsx`), except that
 latest year. `lib/account.ts` (pure) parses it and refuses a file whose
 balances do not follow from one row to the next. `POST /api/account/import` replaces everything stored between the file's
 first and last transactions: the bank exports the last 90 days, so files overlap, and a
-transaction that comes back keeps its own category. A jump in the stored balances shows
+transaction that comes back keeps its own category. On the first and last date of the file (for the CNPJ and the
+broker a whole day) what is stored and not in it stays, as the file may have been cut partway through that day; on
+the dates between, it goes. Equal rows are paired in order, one mark each, and a row of the same date, amount and balance is the
+same with its description corrected. So an entry the bank took back on that first or last day stays until a file covers the day in
+full, with days on both sides. `/api/account/import/preview` tells all this in the dialog before anything is written. A jump in the stored balances shows
 "Faltam lançamentos". Categories resolve as on the card, except that rules are per
 direction (paying someone and being paid by them are apart); a returned Pix reduces the
 side it undoes. Utilities are "Água", "Luz" and "Contas da casa" (gas, condominium), inferred
@@ -693,10 +721,13 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   can be registered as "Pró-labore", an expense that settles exactly that difference.
   "Movimentação" has its own filters (`filterMovements`): side and relation. They change
   nothing else on the page and survive a change of period.
+- **`lib/importFile.ts`** is what every import shares: `decodeText` (UTF-8, else Windows-1252, or UTF-16 with a BOM: never
+  `file.text()`), the checks of what the database would refuse (`calendarDay`, `checkLength`), told with the line of the file, and
+  `failureReason`. The backend answers 400 and 422 in Portuguese (`saveReason`), and only those messages are shown.
 - **An import dialog shows the file it expects** (`ImportExample`): a CSV of two invented rows, or the columns of the
   broker's spreadsheet. Each lives beside its parser in `lib/` and a test feeds it to the parser, so they change together.
-- **Config → Dados** holds everything about the data itself: backup JSON, CSV per
-  collection and the link to the PocketBase Admin (`/_/`).
+- **Config → Dados** holds everything about the data itself: backup JSON, the automatic copies, CSV per
+  collection (`GET /api/export/collections`) and the link to the PocketBase Admin (`/_/`).
 - **Charts** are hand-rolled SVG in `components/charts.tsx` (columns grouped/stacked,
   horizontal bars, one or more lines), no chart library. Each one ships a hover/focus tooltip and a
   "Tabela" view, so no value is reachable only by hovering. Series colors come from the

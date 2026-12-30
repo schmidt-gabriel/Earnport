@@ -156,7 +156,46 @@ Rates live in the `settings` collection (editable, no code changes):
 
 Exports are available for backup and for migrating to another database:
 
-- **CSV per collection** — `GET /api/export/{collection}.csv`
-- **Full JSON dump** — `GET /api/export/all.json` (all collections, portable)
+- **CSV per collection:** `GET /api/export/csv/{collection}`
+- **Full JSON dump:** `GET /api/export/backup` (all collections, portable)
 
-Both are reachable from the app's **Exportar** page.
+Both are in **Config → Dados**, which also imports the JSON. It first shows what the file holds beside what is stored:
+
+- **Adicionar** adds what is missing and never changes what is stored, the settings included.
+- **Sobrescrever tudo** makes a copy of the database, then leaves only what is in the file.
+
+## Automatic copies
+
+The backend zips the whole database into `pb_data/backups` every day at 05:00 (7 kept), before an update changes the
+database (3 kept) and before an overwrite (3 kept). Config → Dados shows the last one and why one failed, and makes one on
+demand. Writing waits while a copy is made, and it needs free space for two more copies of the data.
+
+> **The copies are in the same volume as the database.** They undo a mistake or a bad update, but losing the volume or
+> the disk loses them too. Point the folder to another disk, or download the JSON now and then.
+
+To keep them on another disk, mount a folder of it over `backups` in `docker-compose.yml`:
+
+```yaml
+    volumes:
+      - pb_data:/app/pb_data
+      - /mnt/other-disk/earnport:/app/pb_data/backups
+```
+
+Copies already in the volume are hidden, not moved. Each zip holds everything, the login's password hash and the
+webhook address included, so keep that folder private.
+
+### Restoring a copy
+
+A restore replaces the whole database, the login included. With the app running, open the PocketBase Admin (`/_/`),
+**Settings → Backups**, and restore the copy: the backend restarts by itself. When the app does not start:
+
+```bash
+docker compose stop backend
+docker run --rm -v fabe_pb_data:/pb_data alpine sh -c \
+  "cd /pb_data && rm -f *.db *.db-* && unzip -o backups/NAME.zip"
+docker compose start backend
+```
+
+`fabe_pb_data` is the volume of this repository's Compose file; with the folder on another disk, mount it there too
+(`-v /mnt/other-disk/earnport:/pb_data/backups`). A copy made before an update has the older schema: starting the new
+version applies the update again, so go back to the older image to stay on it.

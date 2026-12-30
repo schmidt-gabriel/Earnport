@@ -418,8 +418,16 @@ Links made only in code:
 - **Rates to positions:** the estimates use the CDI, IPCA and Selic of `settings_invest`, read by
   `ratesOf` (`frontend/src/lib/invest.ts`). They are never stored.
 
+## Reading a backup into it
+
+`backend/internal/api/import.go` keeps the ids of the file. Appending also takes as the same record what has the same unique
+field (`UK` above), the same `year` and `quarter` in `tax_periods`, or is a settings record, and points what refers to it
+to the stored one. Statement rows (`account_transactions`, `account_transactions_invest`, `broker_transactions_invest`)
+and `fii_dividends_invest` are compared by content, since their ids change on a reimport.
+
 ## Keeping it up to date
 
 A migration that adds, changes or drops a collection, field, relation or index updates this file in the
 same pull request: the entity in the diagram, its line in the table and, if the code ties it to
-something, the dashed line and its sentence.
+something, the dashed line and its sentence. A new collection goes in `exportable` (`export.go`), and a new unique index in
+`uniqueKeys` (`import.go`).
