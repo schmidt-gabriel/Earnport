@@ -63,6 +63,7 @@ func Register(app core.App) {
 		weekly.running.Unlock()
 		return e.Next()
 	})
+	keepOnePeriod(app)
 	var routine sync.Mutex // startup, cron and "Rodar agora" take turns
 	runAutoRegister := func() routineResult {
 		routine.Lock()
@@ -175,6 +176,8 @@ func computeTax(app core.App, re *core.RequestEvent) error {
 		return err
 	}
 
+	assessment.Lock()
+	defer assessment.Unlock()
 	preview := re.Request.URL.Query().Get("preview") == "true"
 	quarters, err := enrichYear(app, year, params, time.Now(), preview)
 	if err != nil {
@@ -190,7 +193,7 @@ func computeTax(app core.App, re *core.RequestEvent) error {
 		Year:      year,
 		Params:    params,
 		Quarters:  quarters,
-		YearTotal: total,
+		YearTotal: tax.Round(total),
 	})
 }
 
@@ -213,6 +216,8 @@ func setLock(app core.App, re *core.RequestEvent, locked bool) error {
 	if err != nil {
 		return err
 	}
+	assessment.Lock()
+	defer assessment.Unlock()
 	// Compute a fresh snapshot for the requested quarter.
 	quarters, err := enrichYear(app, p.Year, params, time.Now(), false)
 	if err != nil {
@@ -260,5 +265,8 @@ func revenueByQuarter(app core.App, year int) ([4]float64, error) {
 		revenue[q] += r.GetFloat("amount_brl")
 	}
 
+	for i := range revenue {
+		revenue[i] = tax.Round(revenue[i])
+	}
 	return revenue, nil
 }
