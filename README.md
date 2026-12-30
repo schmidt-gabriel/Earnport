@@ -27,7 +27,8 @@ Single-user app (owner only). The UI uses "Earnport · CNPJ" and "Earnport · CP
 │       └── api/     # custom endpoints (/api/tax, /api/fx, /api/export)
 ├── docs/            # database diagrams
 ├── frontend/        # SPA (Vite)
-├── docker-compose.yml
+├── docker-compose.yml          # development
+├── docker-compose.example.yml  # production, with the published images
 └── Makefile
 ```
 
@@ -70,6 +71,28 @@ Then open the app at http://localhost:5173 and log in (see **Login** above).
 Existing local installs: before starting the renamed Compose project, run
 `docker compose -p fabe down` once. The database stays in the existing
 `fabe_pb_data` volume, which the new project reuses. Do not use `down -v`.
+
+### Production
+
+Every push to main that passes the tests publishes two images,
+`ghcr.io/schmidt-gabriel/earnport-backend` and `-frontend`.
+[docker-compose.example.yml](docker-compose.example.yml) runs them, with health checks and
+the database in a volume. Copy it, change the login and start it:
+
+```bash
+docker compose pull && docker compose up -d    # the same to update
+```
+
+- **Time zone:** `TZ` on the backend decides what "today" is: the routine that runs at 06:00
+  (recurring expenses and notices) and the day a quarter locks follow it. The image
+  defaults to `America/Sao_Paulo`; without Docker it is the machine's.
+- **Going back a version:** each image is also tagged with the full sha of its commit. Use the
+  same one on both instead of `latest`. The database is not taken back with it: restore the copy made before the
+  update (see **Restoring a copy**).
+- **Backend address:** the frontend looks `EARNPORT_BACKEND_URL` up in DNS while running, so the
+  backend can be recreated alone. It has to be a name the container's DNS knows (a Compose service,
+  a full name on Kubernetes) or an IP, with no path or trailing slash; `/etc/hosts` and `extra_hosts` are not read.
+- **HTTPS:** not included. Put a reverse proxy in front before opening it beyond your network.
 
 ### Local (without Docker)
 
@@ -149,17 +172,23 @@ Rates live in the `settings` collection (editable, no code changes):
 | `csll_presumption` | 0.32 | CSLL presumption (always full) |
 | `csll_rate` | 0.09 | CSLL rate |
 
-> Validated against the real DARFs (period 31/12/2025: IRPJ R$5,760.66 / CSLL
-> R$3,456.39). PIS/COFINS are exempt because this is a service export.
+Example with the defaults, for a first quarter of R$300,000.00:
+
+- **IRPJ base:** 120,000 × 16% + 180,000 × 32% = R$76,800.00
+- **IRPJ:** 76,800 × 15% = R$11,520.00, plus the surtax of (76,800 − 60,000) × 10% = R$1,680.00
+- **CSLL:** 300,000 × 32% × 9% = R$8,640.00
+- **Total:** R$21,840.00
+
+PIS/COFINS are exempt because this is a service export.
 
 ## Data export
 
 Exports are available for backup and for migrating to another database:
 
-- **CSV per collection:** `GET /api/export/csv/{collection}`
+- **CSV per collection:** `GET /api/export/csv/{name}`
 - **Full JSON dump:** `GET /api/export/backup` (all collections, portable)
 
-Both are in **Config → Dados**, which also imports the JSON. It first shows what the file holds beside what is stored:
+Both need a login and are in **Config → Dados**, which also imports the JSON. It first shows what the file holds beside what is stored:
 
 - **Adicionar** adds what is missing and never changes what is stored, the settings included.
 - **Sobrescrever tudo** makes a copy of the database, then leaves only what is in the file.
@@ -173,7 +202,7 @@ demand. Writing waits while a copy is made, and it needs free space for two more
 > **The copies are in the same volume as the database.** They undo a mistake or a bad update, but losing the volume or
 > the disk loses them too. Point the folder to another disk, or download the JSON now and then.
 
-To keep them on another disk, mount a folder of it over `backups` in `docker-compose.yml`:
+To keep them on another disk, mount a folder of it over `backups` in the Compose file:
 
 ```yaml
     volumes:
@@ -196,6 +225,6 @@ docker run --rm -v fabe_pb_data:/pb_data alpine sh -c \
 docker compose start backend
 ```
 
-`fabe_pb_data` is the volume of this repository's Compose file; with the folder on another disk, mount it there too
+`fabe_pb_data` is the volume of this repository's Compose file, `earnport_pb_data` that of the production example; with the folder on another disk, mount it there too
 (`-v /mnt/other-disk/earnport:/pb_data/backups`). A copy made before an update has the older schema: starting the new
 version applies the update again, so go back to the older image to stay on it.

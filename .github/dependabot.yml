@@ -1,0 +1,51 @@
+# Once a month, one pull request per ecosystem for what should be safe and another for
+# the major versions, so one of those does not hold the rest back.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directories: ["/backend", "/frontend"]
+    schedule:
+      interval: monthly
+    groups:
+      docker:
+        patterns: ["*"]
+    ignore:
+      # Not every major of node becomes LTS, and CI runs the same one: moved by hand.
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: monthly
+    groups:
+      npm:
+        patterns: ["*"]
+        update-types: [minor, patch]
+      npm-major:
+        patterns: ["*"]
+        update-types: [major]
+    ignore:
+      # A new version can change the committed bundle (npm run bundle:pending): moved by hand.
+      - dependency-name: esbuild
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+
+  - package-ecosystem: gomod
+    directory: /backend
+    schedule:
+      interval: monthly
+    groups:
+      go:
+        patterns: ["*"]
+        update-types: [minor, patch]
+      go-major:
+        patterns: ["*"]
+        update-types: [major]

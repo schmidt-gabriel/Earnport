@@ -1,0 +1,43 @@
+# Example for production, with the images CI publishes from main. Copy it out of the
+# repository, change the placeholders and run: docker compose up -d
+name: earnport
+
+services:
+  backend:
+    # ":latest" is the newest version; the full sha of a commit on main pins that one.
+    image: ghcr.io/schmidt-gabriel/earnport-backend:latest
+    restart: unless-stopped
+    environment:
+      # "Today", the 06:00 routine and the day a quarter locks follow this time zone.
+      TZ: America/Sao_Paulo
+      # The login. Each value is applied once, so a password changed in the app stays; a new
+      # one here is the way back in after a lost password. Leave both out to create it by hand.
+      EARNPORT_MASTER_EMAIL: you@example.com
+      EARNPORT_MASTER_PASSWORD: change-me
+    volumes:
+      # The database. "docker compose down -v" would delete it.
+      - pb_data:/app/pb_data
+      # The automatic copies, on another disk (see "Automatic copies" in the README):
+      # - /mnt/other-disk/earnport:/app/pb_data/backups
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8090/api/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+
+  frontend:
+    image: ghcr.io/schmidt-gabriel/earnport-frontend:latest
+    restart: unless-stopped
+    environment:
+      EARNPORT_BACKEND_URL: http://backend:8090
+    ports:
+      # The only one open: the app, /api and the admin (/_/) all go through it.
+      - "5173:5173"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:5173/"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+
+volumes:
+  pb_data:

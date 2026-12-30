@@ -18,10 +18,12 @@ The UI uses "Earnport · CNPJ" and "Earnport · CPF".
   react-router. PocketBase JS SDK for data.
 - **Deploy:** Docker Compose (backend `:8090`, frontend `:5173`).
   `frontend/Dockerfile` is multi-stage: the default target is the production
-  image (nginx serving the built SPA, ~78MB) and `--target dev` is the Vite dev
+  image (nginx serving the built SPA, ~100MB) and `--target dev` is the Vite dev
   server used by docker-compose. Both listen on 5173 and proxy `/api` and `/_`
   to `$EARNPORT_BACKEND_URL`, so the two are interchangeable. CI pushes the default
-  (nginx) target; the nginx proxy config lives in `frontend/nginx.conf.template`.
+  (nginx) target; the nginx proxy config lives in `frontend/nginx.conf.template`. It runs as `nginx`, not root,
+  and resolves the backend's name while serving, so recreating only the backend needs no restart. The backend
+  runs as root: the existing volume belongs to it.
 
 ## Monorepo layout
 
@@ -73,6 +75,7 @@ frontend/
                                 # invest (CPF: reference rates + position card)
   tests/                        # of the pure modules in src/lib, one file per module
 docker-compose.yml, Makefile      # data backup lives OUTSIDE the repo (see below)
+docker-compose.example.yml        # production, with the images CI publishes
 ```
 
 ## Running
@@ -98,8 +101,9 @@ The frontend tests use node's own runner and need no `npm install`; `tests/resol
 imports without extension. They cover the pure modules only: no React, no browser. **A rule changed in
 `src/lib/` comes with a case in `frontend/tests/`**, always with invented data (the repo is public) and
 no dependence on today's date or the time zone. `tsc` does not check them, as that would need
-`@types/node`. `.github/workflows/test.yml` runs everything on each PR and on main, the frontend in UTC
-and in São Paulo time; `docker-publish.yml` does not wait for it.
+`@types/node`. `.github/workflows/test.yml` runs everything, the frontend in UTC and in São Paulo time: by
+itself on each PR and, on main, called by `docker-publish.yml`, which publishes the images only if it passes,
+as `:latest` and as the commit's full sha.
 
 **The rules of Pendências run in two places**: the browser and, for the weekly notice, the backend. After changing
 anything `lib/pending.ts` reaches, run `npm run bundle:pending` in `frontend/` and commit what it writes: `bundle.js`
@@ -135,14 +139,14 @@ never the lack of one: PocketBase takes a dead token as a visitor and answers li
 ### Working with data / resetting
 
 Real data (2023-2026) lives outside the repo in
-`/Users/gabriel/Documents/Work/CNPJ/backup.json` (gitignored patterns cover it).
+a `backup.json` that the owner keeps (gitignored patterns cover it).
 After tests that mutate data, reload it: Config → Dados → Importar backup →
 Sobrescrever tudo (upload `backup.json`), or:
 
 ```bash
 curl -s -X POST "http://localhost:8090/api/import/backup?mode=overwrite" \
   -H "Authorization: $TOKEN" -H "Content-Type: application/json" \
-  --data-binary @/Users/gabriel/Documents/Work/CNPJ/backup.json
+  --data-binary @/path/to/backup.json
 ```
 
 Regenerate it from the running DB: `GET /api/export/backup` piped to the file.
