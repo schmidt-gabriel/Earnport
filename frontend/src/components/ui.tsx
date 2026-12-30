@@ -1,4 +1,5 @@
 import {
+  useId,
   useLayoutEffect,
   useRef,
   type ButtonHTMLAttributes,
@@ -15,6 +16,7 @@ import {
   parsePastedMoney,
   toMoneyValue,
 } from "../lib/money";
+import { useDialog } from "../lib/useDialog";
 
 export function Button({
   variant = "primary",
@@ -105,10 +107,10 @@ export function SaveStatus({ status }: { status: { ok: boolean; text: string } |
 // Why something did not go through (lib/useSubmit.ts). It brings itself into sight, as
 // what was pressed may be far down a list.
 const intoSight = (el: HTMLElement | null) => el?.scrollIntoView({ block: "nearest" });
-export function ErrorText({ children }: { children: ReactNode }) {
+export function ErrorText({ children, className = "" }: { children: ReactNode; className?: string }) {
   if (!children) return null;
   return (
-    <p ref={intoSight} role="alert" className="scroll-my-20 text-sm text-red-600 dark:text-red-400">
+    <p ref={intoSight} role="alert" className={`scroll-my-20 text-sm text-red-600 dark:text-red-400 ${className}`}>
       {children}
     </p>
   );
@@ -141,8 +143,11 @@ export function FormActions({
 const fieldClass =
   "w-full min-w-0 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-base text-neutral-900 placeholder-neutral-400 outline-none focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:placeholder-neutral-500 dark:focus:border-neutral-400 dark:focus:ring-neutral-400 max-lg:min-h-10.5 lg:text-sm";
 
+// A year typed halfway ("0026") or with a digit too many is a date all the same.
+const DATE_LIMITS = { min: "2000-01-01", max: "2099-12-31" };
+
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={fieldClass} {...props} />;
+  return <input className={fieldClass} {...(props.type === "date" && DATE_LIMITS)} {...props} />;
 }
 
 // Cents-first money field: typed digits fill from the right ("1099" ->
@@ -151,7 +156,8 @@ export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
 // an empty field is a real zero ("0,00"); deleting the last significant digit
 // empties it. A paste is read as a decimal number ("250" -> 250,00) and
 // replaces the value. onChange hands back a plain number (or null when
-// cleared); the formatted text never leaves the component.
+// cleared); the formatted text never leaves the component. A required one takes no zero,
+// as the backend refuses it.
 export function MoneyInput({
   value,
   onChange,
@@ -162,6 +168,8 @@ export function MoneyInput({
   onChange: (value: number | null) => void;
 }) {
   const ref = useRef<HTMLInputElement>(null);
+  const zero = !!props.required && toMoneyValue(value) === 0;
+  useLayoutEffect(() => ref.current?.setCustomValidity(zero ? "Informe um valor maior que zero." : ""), [zero]);
   // Digits to the right of the caret to restore after the next reformat
   // (separator-aware deletion); null = caret at the end.
   const pendingCaret = useRef<number | null>(null);
@@ -327,32 +335,36 @@ export function TableCard({ title, children }: { title?: string; children: React
   );
 }
 
+// `busy`: saving, when the form stays open until it is known how that went.
 export function Modal({
   title,
+  busy = false,
   onClose,
   children,
 }: {
   title: string;
+  busy?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
+  const { props, requestClose } = useDialog(onClose, busy);
+  const heading = useId();
   return (
-    <div
+    <dialog
+      {...props}
       data-overlay
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-      onClick={onClose}
+      aria-labelledby={heading}
+      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none items-center justify-center bg-black/40 p-4 text-inherit outline-none open:flex backdrop:bg-transparent"
     >
       <Card className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto overscroll-contain">
-        <div onClick={(e) => e.stopPropagation()}>
-          <div className="flex items-center justify-between border-b border-neutral-100 px-5 py-4 max-lg:sticky max-lg:top-0 max-lg:z-10 max-lg:bg-white max-lg:py-2 dark:border-neutral-800 max-lg:dark:bg-neutral-900">
-            <h2 className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">{title}</h2>
-            <Button variant="ghost" onClick={onClose} aria-label="Fechar">
-              ✕
-            </Button>
-          </div>
-          <div className="p-5">{children}</div>
+        <div className="flex items-center justify-between border-b border-neutral-100 px-5 py-4 max-lg:sticky max-lg:top-0 max-lg:z-10 max-lg:bg-white max-lg:py-2 dark:border-neutral-800 max-lg:dark:bg-neutral-900">
+          <h2 id={heading} className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">{title}</h2>
+          <Button type="button" variant="ghost" disabled={busy} onClick={requestClose} aria-label="Fechar">
+            ✕
+          </Button>
         </div>
+        <div className="p-5">{children}</div>
       </Card>
-    </div>
+    </dialog>
   );
 }

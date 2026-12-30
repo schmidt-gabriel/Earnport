@@ -82,13 +82,13 @@ html.dark body {
   outline: none;
 }
 
+/* The page stays still behind the drawer and the modals. */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
 /* Below lg (64rem), where the sidebar becomes a drawer. */
 @media (width < 64rem) {
-  /* The page stays still behind the drawer and the modals. */
-  html:has(dialog[open], [data-overlay]) {
-    overflow: hidden;
-  }
-
   label:has(> input[type="checkbox"]) {
     min-height: 2.5rem;
   }
