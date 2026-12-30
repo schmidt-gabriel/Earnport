@@ -467,3 +467,17 @@ test("what needs attention is told for a year, a month or everything stored", ()
   assert.deepEqual(absent("2026"), ["expenses:gone"]);
   assert.deepEqual(absent(), ["expenses:lost", "expenses:gone"]);
 });
+
+test("a record is found in the month beside, and a tie goes to the one listed first", () => {
+  const match = (day: string, ...expenses: Expense[]) => {
+    const records = companyRecords([], expenses, [], () => "");
+    return matchCompany([paid("t", day, "Pix enviado - Loja", -50)], records).matches[0].record?.key;
+  };
+  assert.equal(match("2026-01-31", expense("e", "2026-02-10", "Outra", 50)), "expenses:e");
+  assert.equal(match("2026-01-01", expense("e", "2025-12-22", "Outra", 50)), "expenses:e");
+  assert.equal(match("2026-01-31", expense("e", "2026-02-11", "Outra", 50)), undefined);
+  // Both two days away, on each side of the end of the month.
+  const [before, after] = [expense("before", "2026-01-30", "Loja", 50), expense("after", "2026-02-03", "Loja", 50)];
+  assert.equal(match("2026-02-01", before, after), "expenses:before");
+  assert.equal(match("2026-02-01", after, before), "expenses:after");
+});

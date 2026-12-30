@@ -1,7 +1,7 @@
 // Company (CNPJ) bank statement: CSV parsing and what each transaction relates
 // to among the records of the CNPJ side. Pure, no React/IO.
 import { cents, type StatementRow } from "./account";
-import { merchantKey } from "./card";
+import { addMonths, merchantKey } from "./card";
 import { fmtDate, monthYear } from "./period";
 import {
   IRRF_START_YEAR,
@@ -178,7 +178,7 @@ const MAX_DAYS = 10;
 const NEAR = 0.05; // how far a bill may be from its registered amount
 const MAX_PARTS = 12;
 
-// Matching compares every transaction with every record, so each day is parsed once.
+// Matching compares the same days over and over, so each is parsed once.
 const parsedDays = new Map<string, number>();
 function timeOf(date: string) {
   const day = date.slice(0, 10);
@@ -189,7 +189,8 @@ function timeOf(date: string) {
 
 export const daysApart = (a: string, b: string) => Math.abs(timeOf(a) - timeOf(b)) / DAY;
 
-// null when they are too far apart to be the same thing.
+// null when they are too far apart to be the same thing, which is always so beyond
+// the months beside the transaction's: `pair` looks no further.
 function distance(t: CompanyTransaction, r: CompanyRecord) {
   if (r.wholeMonth) return r.date.slice(0, 7) === t.date.slice(0, 7) ? MAX_DAYS : null;
   const days = daysApart(t.date, r.date);
@@ -292,14 +293,24 @@ export function matchCompany(
 
   // Best pairs first, each side used once.
   const pair = (score: (t: CompanyTransaction, r: CompanyRecord) => number | null) => {
-    const free = records.filter((r) => !used.has(r.key) && !r.personal && !r.elsewhere);
+    const free = new Map<string, { r: CompanyRecord; nth: number }[]>();
+    records.forEach((r, nth) => {
+      if (used.has(r.key) || r.personal || r.elsewhere) return;
+      const month = free.get(monthOf(r)) ?? [];
+      free.set(monthOf(r), month);
+      month.push({ r, nth });
+    });
     open()
-      .flatMap((t) =>
-        free.flatMap((r) => {
-          const s = score(t, r);
-          return s === null ? [] : [{ t, r, s }];
-        }),
-      )
+      .flatMap((t) => {
+        const month = t.date.slice(0, 7);
+        return [addMonths(month, -1), month, addMonths(month, 1)]
+          .flatMap((m) => free.get(m) ?? [])
+          .flatMap(({ r, nth }) => {
+            const s = score(t, r);
+            return s === null ? [] : [{ t, r, nth, s }];
+          })
+          .sort((a, b) => a.nth - b.nth); // a tie goes to the record listed first
+      })
       .sort((a, b) => a.s - b.s)
       .forEach(({ t, r }) => {
         if (!tied.has(t.id) && !used.has(r.key)) tie(t, r);
