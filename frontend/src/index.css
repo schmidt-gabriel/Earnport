@@ -3,6 +3,17 @@
 /* Enable class-based dark mode: `dark:` variants apply when <html> has .dark */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Where a table with .stack shows stacked items: below lg (64rem) and, at any width,
+   in a category card without room for its columns (components/spending.tsx). */
+@custom-variant stacked {
+  @media (width < 64rem) {
+    @slot;
+  }
+  @container category (width < 36rem) {
+    @slot;
+  }
+}
+
 html {
   color-scheme: light;
 }
@@ -73,7 +84,9 @@ html.dark body {
     width: 1.25rem;
     height: 1.25rem;
   }
+}
 
+@variant stacked {
   /* TableCard: each row as a stacked item instead of columns. */
   .stack,
   .stack :is(tbody, tfoot) {
@@ -143,7 +156,7 @@ html.dark body {
 
 /* In a layer, so the color a cell already has wins. */
 @layer components {
-  @media (width < 64rem) {
+  @variant stacked {
     .stack tbody td:not([data-cell="value"]) {
       color: #737373;
     }

@@ -72,7 +72,8 @@ export default function PersonalOverview() {
       : months.filter((m) => m.startsWith(period));
   const flows = chartMonths.map((m) => {
     const s = accountSummary(all.filter((t) => t.date.startsWith(m)), rules);
-    return { label: monthLabel(m), values: [s.income, s.spending] };
+    // Twelve names only fit in half of the page without the year.
+    return { label: isMonth(period) ? monthLabel(m) : monthLabel(m).slice(0, 3), values: [s.income, s.spending] };
   });
 
   return (
@@ -103,21 +104,38 @@ export default function PersonalOverview() {
               { label: "Investido", value: summary.investments.net, icon: "trend" },
             ]}
           />
-          <CategoryBreakdown
-            title="O que recebi"
-            groups={summary.incomeGroups.map((g) => ({
-              category: g.category,
-              total: g.total,
-              parts: [{ value: g.total, color: RECEIVED }],
-              rows: g.transactions.map((t) => ({
-                id: t.id,
-                date: t.date,
-                name: partyOf(t.description),
-                amount: t.amount,
-              })),
-            }))}
-            total={summary.income}
-          />
+          <div className="@container">
+            <div className="grid items-start gap-x-3 gap-y-6 @4xl:grid-cols-2">
+              <CategoryBreakdown
+                title="O que recebi"
+                groups={summary.incomeGroups.map((g) => ({
+                  category: g.category,
+                  total: g.total,
+                  parts: [{ value: g.total, color: RECEIVED }],
+                  rows: g.transactions.map((t) => ({
+                    id: t.id,
+                    date: t.date,
+                    name: partyOf(t.description),
+                    amount: t.amount,
+                  })),
+                }))}
+                total={summary.income}
+              />
+              <ColumnChart
+                title="Recebido e gasto"
+                subtitle="Por mês"
+                data={flows}
+                series={[
+                  { key: "in", label: "Recebido", color: RECEIVED },
+                  { key: "out", label: "Gasto", color: SPENT },
+                ]}
+                format={brl}
+                tick={(v) => num(v)}
+                halfWidth={summary.incomeGroups.length > 0}
+                className="only:col-span-full"
+              />
+            </div>
+          </div>
           <CategoryBreakdown
             title="Onde foi gasto"
             legend={[
@@ -134,22 +152,12 @@ export default function PersonalOverview() {
               rows: g.rows.map(rowOf),
             }))}
             total={summary.spending}
+            columns
           />
           <TopSpending
             subtitle="Conta + Cartão"
             items={topSpent(spent).map((s) => ({ ...s, rows: s.rows.map(rowOf) }))}
             total={summary.spending}
-          />
-          <ColumnChart
-            title="Recebido e gasto"
-            subtitle="Por mês"
-            data={flows}
-            series={[
-              { key: "in", label: "Recebido", color: RECEIVED },
-              { key: "out", label: "Gasto", color: SPENT },
-            ]}
-            format={brl}
-            tick={(v) => num(v)}
           />
         </>
       )}

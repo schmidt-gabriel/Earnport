@@ -182,6 +182,8 @@ export function StatCards({ items }: { items: { label: string; value: number; ic
   );
 }
 
+// The card's own width lays it out: one line, or, where it is narrow (a phone, half
+// of a page), the bar below the name. Its rows follow (`stacked` in index.css).
 function CategoryRow({
   group,
   peak,
@@ -198,21 +200,25 @@ function CategoryRow({
   onEdit?: (id: string) => void;
 }) {
   const parts = group.parts.filter((p) => p.value > 0);
+  const share = total !== undefined;
   const width = (v: number) => `${peak > 0 ? (v / peak) * 100 : 0}%`;
   return (
-    <Card className="overflow-hidden">
+    <Card className="@container/category overflow-hidden">
       <div className="flex flex-wrap items-center">
         <button
           type="button"
           aria-expanded={open}
           onClick={onToggle}
-          className="flex min-w-0 flex-1 basis-80 items-center gap-4 px-4 py-3 text-left max-sm:flex-wrap max-sm:gap-y-2 hover:bg-neutral-50 dark:hover:bg-neutral-800/50"
+          className="grid min-w-0 flex-1 basis-80 grid-cols-[minmax(0,1fr)_minmax(3.5rem,auto)_2.75rem_1rem] items-center gap-x-2 gap-y-1 px-4 py-2 text-left tabular-nums @xl/category:grid-cols-[11rem_minmax(0,1fr)_7rem_1rem] @xl/category:gap-x-4 @xl/category:gap-y-0 @xl/category:py-3 hover:bg-neutral-50 dark:hover:bg-neutral-800/50"
         >
-          <span className="flex min-w-0 flex-1 items-center gap-3 text-sm font-medium sm:w-44 sm:flex-none">
+          <span className="flex min-w-0 items-center gap-3 text-sm font-medium @xl/category:row-span-2">
             <CardIcon name={categoryIcon(group.category)} />
-            <span className="min-w-0 sm:truncate">{group.category}</span>
+            <span className="min-w-0">{group.category}</span>
           </span>
-          <span className="flex h-4 min-w-0 flex-1 gap-0.5 max-sm:order-last max-sm:h-2 max-sm:basis-full" aria-hidden="true">
+          <span
+            className={`flex h-2 gap-0.5 @xl/category:h-4 @xl/category:[grid-area:1/2/3/3] ${share ? "[grid-area:2/1/3/3]" : "[grid-area:2/1/3/4]"}`}
+            aria-hidden="true"
+          >
             {parts.map((p, i) => (
               <span
                 key={p.color}
@@ -221,18 +227,20 @@ function CategoryRow({
               />
             ))}
           </span>
-          <span className="shrink-0 text-right sm:w-28 tabular-nums">
-            <span className="block text-sm font-medium">{brl(group.total)}</span>
-            {total !== undefined && (
-              <span className="block text-xs text-neutral-500 dark:text-neutral-400">
-                {pct(total ? (group.total / total) * 100 : 0)}%
-              </span>
-            )}
+          <span
+            className={`text-right text-sm font-medium [grid-area:1/2/2/4] ${share ? "@xl/category:[grid-area:1/3/2/4]" : "@xl/category:[grid-area:1/3/3/4]"}`}
+          >
+            {brl(group.total)}
           </span>
+          {share && (
+            <span className="text-right text-xs text-neutral-500 [grid-area:2/3/3/4] dark:text-neutral-400">
+              {pct(total ? (group.total / total) * 100 : 0)}%
+            </span>
+          )}
           <svg
             width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
             strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
-            className={`shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
+            className={`transition-transform [grid-area:1/4/3/5] ${open ? "rotate-180" : ""}`}
           >
             <path d="m6 9 6 6 6-6" />
           </svg>
@@ -241,7 +249,7 @@ function CategoryRow({
       </div>
       {open && (
         <div className="overflow-x-auto border-t border-neutral-100 dark:border-neutral-800">
-          <table className="stack w-full text-sm lg:min-w-[550px]">
+          <table className="stack w-full text-sm lg:@xl/category:min-w-[550px]">
             <tbody>
               {group.rows.map((t) => (
                 <tr key={t.id} className="border-t border-neutral-100 first:border-t-0 dark:border-neutral-800">
@@ -280,12 +288,14 @@ export function CategoryBreakdown({
   legend = [],
   groups,
   total,
+  columns = false,
   onEdit,
 }: {
   title: string;
   legend?: { label: string; color: string }[];
   groups: SpendingGroup[];
   total?: number;
+  columns?: boolean; // two of them, where they fit
   onEdit?: (id: string) => void;
 }) {
   const [open, setOpen] = useState<Set<string>>(new Set());
@@ -298,8 +308,12 @@ export function CategoryBreakdown({
   }
 
   if (!groups.length) return null;
+  // Read top to bottom, like TopSpending. Each is a list of its own, so opening a
+  // card only moves the ones below it; in a single column they follow each other.
+  const half = columns ? Math.ceil(groups.length / 2) : groups.length;
+  const lists = [groups.slice(0, half), groups.slice(half)].filter((l) => l.length);
   return (
-    <div>
+    <div className="@container">
       <h2 className="text-lg font-semibold">{title}</h2>
       {legend.length > 0 && (
         <div className="mt-1 flex gap-4 text-xs text-neutral-500 dark:text-neutral-400">
@@ -311,17 +325,21 @@ export function CategoryBreakdown({
           ))}
         </div>
       )}
-      <div className="mt-3 space-y-2">
-        {groups.map((group) => (
-          <CategoryRow
-            key={group.category}
-            group={group}
-            peak={peak}
-            total={total}
-            open={open.has(group.category)}
-            onToggle={() => toggle(group.category)}
-            onEdit={onEdit}
-          />
+      <div className={`mt-3 grid items-start gap-x-3 gap-y-2 ${lists.length > 1 ? "@min-[44rem]:grid-cols-2" : ""}`}>
+        {lists.map((list, i) => (
+          <div key={i} className="min-w-0 space-y-2">
+            {list.map((group) => (
+              <CategoryRow
+                key={group.category}
+                group={group}
+                peak={peak}
+                total={total}
+                open={open.has(group.category)}
+                onToggle={() => toggle(group.category)}
+                onEdit={onEdit}
+              />
+            ))}
+          </div>
         ))}
       </div>
     </div>
