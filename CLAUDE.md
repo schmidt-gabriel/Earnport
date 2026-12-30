@@ -259,7 +259,9 @@ as one "Cartão" line. The card therefore counts in the month its invoice is pai
 Where there is room it has two columns: the two monthly charts side by side, and the cards of "O que
 recebi" and "Onde foi gasto" (`columns` in `CategoryBreakdown`) read top to bottom like the Top 10, each column a
 list of its own so opening a card never moves the other one. A phone keeps one column: in half of its
-width the purchases of an open card are cramped.
+width the purchases of an open card are cramped. An odd number of cards leaves a place in the second
+column, taken there by "Média por mês" (`monthlyAverage`): the latest 12 complete months before the
+selected one, which is compared with it, or the complete months of the year.
 
 **Conta investimento** (`/pf/conta-investimento`, `InvestmentAccount.tsx`) heads Investimentos:
 summary, one card per modality with its value, cost, result and assets, what can be redeemed,

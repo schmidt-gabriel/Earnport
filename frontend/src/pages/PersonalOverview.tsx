@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ColumnChart } from "../components/charts";
-import { CategoryBreakdown, PeriodHeader, StatCards, TopSpending, monthLabel } from "../components/spending";
+import { CategoryBreakdown, PeriodHeader, StatCards, SummaryCard, TopSpending, monthLabel } from "../components/spending";
 import StatementAlerts from "../components/StatementAlerts";
 import { GapWarnings } from "../components/statements";
 import { Card } from "../components/ui";
@@ -13,7 +13,7 @@ import {
 } from "../lib/account";
 import type { CardInvoice, CardRule, CardTransaction } from "../lib/card";
 import { invoiceAlerts, statementAlerts } from "../lib/coverage";
-import { cardByMonth, paidPurchases, spentByCategory, topSpent, type SpentRow } from "../lib/overview";
+import { cardByMonth, monthlyAverage, paidPurchases, spentByCategory, topSpent, type SpentRow } from "../lib/overview";
 import { brl, num } from "../lib/pb";
 import type { ProfitDistribution } from "../lib/types";
 import { useArrival } from "../lib/useArrival";
@@ -28,6 +28,13 @@ const UNSPLIT = "var(--viz-neutral)";
 const CHART_MONTHS = 6;
 
 const rowOf = (r: SpentRow) => ({ ...r, detail: r.source === "card" ? "Cartão" : "Conta" });
+
+// "12% acima", against the average.
+function changeText(change: number, soFar: boolean) {
+  const percent = Math.round(Math.abs(change) * 100);
+  const text = percent ? `${num(percent)}% ${change > 0 ? "acima" : "abaixo"}` : "Na média";
+  return soFar ? `${text} até agora` : text;
+}
 
 // Landing page of the PF side: what came in and where it was spent. Read only;
 // everything is imported and corrected on Conta and Cartão.
@@ -70,8 +77,23 @@ export default function PersonalOverview() {
       : months.filter((m) => m.startsWith(period));
   // Twelve names only fit in half of the page without the year.
   const labelOf = (m: string) => (isMonth(period) ? monthLabel(m) : monthLabel(m).slice(0, 3));
+  const summaryOf = (m: string) => accountSummary(all.filter((t) => t.date.startsWith(m)), rules);
+  const averageCard = (side: "income" | "spending") => {
+    const result = monthlyAverage(period, periods.statement, (m) => summaryOf(m)[side]);
+    return (
+      result && (
+        <SummaryCard
+          icon="bars"
+          title="Média por mês"
+          detail={`${isMonth(period) ? "Últimos " : ""}${num(result.months)} meses`}
+          value={result.average}
+          note={result.change === null ? undefined : changeText(result.change, result.soFar)}
+        />
+      )
+    );
+  };
   const flows = chartMonths.map((m) => {
-    const s = accountSummary(all.filter((t) => t.date.startsWith(m)), rules);
+    const s = summaryOf(m);
     return { label: labelOf(m), values: [s.income, s.spending] };
   });
   const cardMonths = cardByMonth(chartMonths, all, rules, byMerchant, paid, invoices.list.data ?? [], periods.invoices);
@@ -121,6 +143,7 @@ export default function PersonalOverview() {
             }))}
             total={summary.income}
             columns
+            spare={averageCard("income")}
           />
           <div className="@container">
             <div className="grid items-start gap-x-3 gap-y-6 @4xl:grid-cols-2">
@@ -176,6 +199,7 @@ export default function PersonalOverview() {
             }))}
             total={summary.spending}
             columns
+            spare={averageCard("spending")}
           />
           <TopSpending
             subtitle="Conta + Cartão"

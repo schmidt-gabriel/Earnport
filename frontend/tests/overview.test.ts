@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cardByMonth, paidPurchases, spentByCategory, topSpent } from "../src/lib/overview";
-import { bank, purchase } from "./helpers";
+import { cardByMonth, monthlyAverage, paidPurchases, spentByCategory, topSpent } from "../src/lib/overview";
+import { statementPeriods } from "../src/lib/coverage";
+import { bank, importedAt, purchase } from "./helpers";
 
 const NO_RULES = new Map<string, string>();
 const invoice = { id: "i1", month: "2026-11" };
@@ -82,4 +83,55 @@ test("the card's columns are its part of the breakdown, in the month each invoic
   // And a whole year is the sum of its months.
   const year = spentByCategory(transactions, NO_RULES, NO_RULES, paid);
   assert.equal(columns.reduce((s, c) => s + c.card, 0), year.reduce((s, g) => s + g.card, 0));
+});
+
+const TODAY = "2026-12-20";
+// What each month added up to; the months left out have no statement.
+const averageOf = (period: string, totals: Record<string, number>) => {
+  const rows = Object.keys(totals).sort().map((m) => bank(`${m}-01`, "Pix enviado para Fulano", -1));
+  return monthlyAverage(period, statementPeriods(rows, TODAY), (m) => totals[m]);
+};
+
+test("a month is compared with the average of the ones before it", () => {
+  const totals = { "2026-07": 100, "2026-08": 200, "2026-09": 300, "2026-10": 250, "2026-11": 999 };
+  assert.deepEqual(averageOf("2026-10", totals), { average: 200, months: 3, change: 0.25, soFar: false });
+});
+
+test("only the latest 12 months before it count, skipping those without a statement", () => {
+  const totals: Record<string, number> = { "2025-01": 5000, "2025-02": 5000 };
+  for (const m of ["2025-08", "2025-09", "2025-10", "2025-11", "2025-12"]) totals[m] = 100;
+  // March 2026 was never imported.
+  for (const m of ["2026-01", "2026-02", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08"]) totals[m] = 220;
+  const result = averageOf("2026-09", { ...totals, "2026-09": 85 });
+  assert.equal(result?.months, 12);
+  assert.equal(result?.average, 170);
+  assert.equal(result?.change, -0.5);
+});
+
+test("the month in progress is compared as such and never averaged", () => {
+  const totals = { "2026-10": 100, "2026-11": 300, "2026-12": 50 };
+  assert.deepEqual(averageOf("2026-12", totals), { average: 200, months: 2, change: -0.75, soFar: true });
+  assert.deepEqual(averageOf("2026", totals), { average: 200, months: 2, change: null, soFar: false });
+});
+
+test("a whole year averages its own months, with nothing to compare", () => {
+  const totals = { "2025-11": 10, "2025-12": 30, "2026-01": 100, "2026-03": 200 };
+  assert.deepEqual(averageOf("2025", totals), { average: 20, months: 2, change: null, soFar: false });
+  assert.deepEqual(averageOf("2026", totals), { average: 150, months: 2, change: null, soFar: false });
+});
+
+test("no average of fewer than two months", () => {
+  const totals = { "2026-10": 100, "2026-11": 300 };
+  assert.equal(averageOf("2026-10", totals), null);
+  assert.equal(averageOf("2026-11", totals), null);
+  assert.equal(averageOf("2025", totals), null);
+});
+
+test("a month imported halfway is neither averaged nor compared", () => {
+  const rows = ["2026-08-01", "2026-09-01", "2026-10-01"].map((d) => bank(d, "Pix enviado para Fulano", -1));
+  rows.push(bank("2026-11-01", "Pix enviado para Fulano", -1, { created: importedAt("2026-11-10 10:00") }));
+  const statement = statementPeriods(rows, TODAY);
+  const ten = () => 10;
+  assert.equal(monthlyAverage("2026-11", statement, ten)?.change, null);
+  assert.equal(monthlyAverage("2026", statement, ten)?.months, 3);
 });

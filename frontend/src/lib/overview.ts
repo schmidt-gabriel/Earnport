@@ -9,7 +9,8 @@ import {
   type AccountTransaction,
 } from "./account";
 import { byPayee, categoryOf, type CardInvoice, type CardTransaction } from "./card";
-import type { Period } from "./coverage";
+import { wholeMonths, type Period } from "./coverage";
+import { isMonth } from "./period";
 
 export interface SpentRow {
   id: string;
@@ -118,6 +119,42 @@ function whyMissing(month: string, invoices: CardInvoice[], periods: Period[]) {
   // Not listed after the first one: it has not closed yet.
   if (state === "open" || (!state && periods.length && month > periods[0].month)) return "Fatura em aberto";
   return invoice ? "Sem pagamento na conta" : "Fatura não importada";
+}
+
+const AVERAGE_MONTHS = 12; // at most, a year
+const MIN_MONTHS = 2; // one alone is not an average
+
+export interface MonthlyAverage {
+  average: number;
+  months: number; // how many it is made of
+  change: number | null; // the month on screen against it: 0.12 is 12% above
+  soFar: boolean; // that month is still in progress
+}
+
+// The average of a monthly total: of the latest complete months before the one on
+// screen, which stays out to be compared, or of the complete ones of the whole year.
+// Complete as the forecast sees it (wholeMonths), so never a month in progress,
+// missing or imported halfway. Not the forecast's own average, which is only of
+// what repeats.
+export function monthlyAverage(
+  period: string,
+  statement: Period[],
+  totalOf: (month: string) => number,
+): MonthlyAverage | null {
+  const whole = wholeMonths(statement);
+  const months = isMonth(period)
+    ? whole.filter((m) => m < period).slice(-AVERAGE_MONTHS)
+    : whole.filter((m) => m.startsWith(period));
+  if (months.length < MIN_MONTHS) return null;
+  const average = months.reduce((s, m) => s + totalOf(m), 0) / months.length;
+  const state = isMonth(period) ? statement.find((p) => p.month === period)?.state : undefined;
+  const compared = average > 0 && (state === "complete" || state === "open");
+  return {
+    average,
+    months: months.length,
+    change: compared ? totalOf(period) / average - 1 : null,
+    soFar: state === "open",
+  };
 }
 
 // Where the most money went, by name and net of what came back, whether paid

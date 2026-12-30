@@ -294,12 +294,45 @@ function CategoryRow({
   );
 }
 
+// Says something about the cards of a CategoryBreakdown, as tall as them but with
+// nothing to open.
+export function SummaryCard({
+  icon,
+  title,
+  detail,
+  value,
+  note,
+}: {
+  icon: IconName;
+  title: string;
+  detail: string;
+  value: number;
+  note?: string;
+}) {
+  const small = "text-xs text-neutral-500 dark:text-neutral-400";
+  return (
+    <Card className="@container/category">
+      {/* The figures line up with the others, which end in an arrow. */}
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-2 pr-10 pl-4 tabular-nums @xl/category:gap-y-0 @xl/category:py-3 @xl/category:pr-12">
+        <span className="row-span-2">
+          <CardIcon name={icon} />
+        </span>
+        <span className="text-sm font-medium">{title}</span>
+        <span className="text-right text-sm font-medium">{brl(value)}</span>
+        <span className={small}>{detail}</span>
+        <span className={`text-right ${small}`}>{note}</span>
+      </div>
+    </Card>
+  );
+}
+
 export function CategoryBreakdown({
   title,
   legend = [],
   groups,
   total,
   columns = false,
+  spare,
   onEdit,
 }: {
   title: string;
@@ -307,6 +340,7 @@ export function CategoryBreakdown({
   groups: SpendingGroup[];
   total?: number;
   columns?: boolean; // two of them, where they fit
+  spare?: ReactNode; // for the place an odd number of cards leaves in the second one
   onEdit?: (id: string) => void;
 }) {
   const [open, setOpen] = useState<Set<string>>(new Set());
@@ -338,7 +372,7 @@ export function CategoryBreakdown({
       )}
       <div className={`mt-3 grid items-start gap-x-3 gap-y-2 ${lists.length > 1 ? "@min-[44rem]:grid-cols-2" : ""}`}>
         {lists.map((list, i) => (
-          <div key={i} className="min-w-0 space-y-2">
+          <div key={i} className="flex min-w-0 flex-col gap-2">
             {list.map((group) => (
               <CategoryRow
                 key={group.category}
@@ -350,6 +384,9 @@ export function CategoryBreakdown({
                 onEdit={onEdit}
               />
             ))}
+            {spare && i === 1 && groups.length % 2 === 1 && (
+              <div className="hidden @min-[44rem]:block">{spare}</div>
+            )}
           </div>
         ))}
       </div>
