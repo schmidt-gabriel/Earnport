@@ -188,13 +188,6 @@ test("a jump in the balance is told on the page of its statement", () => {
   ]);
 });
 
-test("the typed balance counts once a later day is imported", () => {
-  const transactions = statement(["2026-10-01", "Saque", -1], ["2026-10-03", "Saque", -1]);
-  const at = (day: string) => personal({ transactions, settings: [{ account_balance: 1000, account_balance_at: `${day} 11:00:00.000Z` }] });
-  assert.deepEqual(lines(at("2026-10-02")), [["/pf/conta", "Diferença", "Saldo atual", "02/10/2026", 1]]);
-  assert.deepEqual(at("2026-10-03"), []);
-});
-
 test("money from the company without a distribution, not the other way round", () => {
   const transactions = statement(["2026-10-01", "Pix recebido de Empresa", 500], ["2026-10-09", "Pix recebido de Empresa", 70]);
   const profits = [

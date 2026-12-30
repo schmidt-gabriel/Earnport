@@ -117,8 +117,9 @@ curl -s -X POST "http://localhost:8090/api/import/backup?mode=overwrite" \
 
 Regenerate it from the running DB: `GET /api/export/backup` piped to the file.
 
-A backup from before the company's CNPJ number was dropped still carries `settings.cnpj`: the import ignores it, like
-any field the schema does not have.
+A backup from before the company's CNPJ number was dropped still carries `settings.cnpj`, and one from before the
+typed account balance was dropped `settings_invest.account_balance` and `account_balance_at`: the import ignores them,
+like any field the schema does not have.
 
 A backup exported **before** platforms became relations stores platform names and is
 refused by the import (422). Convert it first; names missing from the platform list
@@ -160,9 +161,8 @@ daily|maturity|market, maturity; `selic` only pairs with `tesouro`, `cdi` never 
 `current_value` is optional and typed by hand, stored as 0 when empty, and 0 means
 "not set", added by `migrations/1752030000_invest_current_value.go`),
 `settings_invest` (singleton: cdi_rate (0 = not informed), optional ipca_rate and selic_rate estimates
-each with its `*_set` flag, cash_balance (no longer used), account_balance with
-account_balance_at (empty date = not set), card_closing_day and card_due_day (1 to 31, 0 = not
-set), notification_webhook_url),
+each with its `*_set` flag, cash_balance (no longer used), card_closing_day and
+card_due_day (1 to 31, 0 = not set), notification_webhook_url),
 `notifications_invest` (key unique, event, sent_at: log of webhook notices
 already delivered; operational, left out of exports),
 `fiis_invest` (ticker, quantity, average_price, current_price, quoted_at,
@@ -283,8 +283,7 @@ An IPCA or Selic position has no estimated value until the user provides that es
 **Config → Taxas** edits the three reference rates (CDI, IPCA and Selic, % a year). IPCA and
 Selic empty means not informed and a typed 0 is a real 0%; CDI empty or 0 means not informed
 and the estimates fall back to `DEFAULT_CDI`, only in `ratesOf` (`lib/invest.ts`). The
-`settings_invest` singleton is shared by Taxas, Cartão, Notificações, the balance in Conta and
-the investment modal: all save through `useInvestSettings` (`lib/useInvestSettings.ts`), each
+`settings_invest` singleton is shared by Taxas, Cartão, Notificações and the investment modal: all save through `useInvestSettings` (`lib/useInvestSettings.ts`), each
 only its own fields, and the first save creates the record.
 
 **Tesouro Direto** (`/pf/tesouro`) is a page of its own for the third `kind` (`tesouro`), split
@@ -411,8 +410,8 @@ within 0,1%, since the notes carry fees) and distributions per ticker. The page 
 statement's last balance to "Valor atual". "Distribuição de lucros" pairs `profit_distributions` (net of IRRF) with what
 arrived, read only: whoever sent exactly a registered amount on its day is taken as the
 company, so any other transfer from them shows as "Sem registro no CNPJ". A registered distribution
-that never arrived is taken as paid into another account ("Outra conta"), not as a difference. "Saldo atual" is typed by hand and compared with the statement at that moment. These checks only speak up
-when something does not match: no "Confere" labels.
+that never arrived is taken as paid into another account ("Outra conta"), not as a difference. The balance is always the
+statement's, never typed by hand. These checks only speak up when something does not match: no "Confere" labels.
 
 **Previsão** (`/pf/previsao`, `lib/forecast.ts`, pure) projects the next 6 months: the average of
 what repeats plus the card installments still to come (from the stored invoice of that month, else
@@ -671,7 +670,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
 - **What a page flags as needing attention is decided in `src/lib/`**, never in the component, so any
   list of what is pending agrees with the pages: `pendingMatches`/`absentRecords`
   (`companyAccount.ts`), `assetDifferences` (`assets.ts`), `duePayments` and `irrfDivergences`
-  (`types.ts`), `balanceCheck`, `billUnpaid` and `accountUnidentified` (`account.ts`), `purchaseUnidentified`
+  (`types.ts`), `billUnpaid` and `accountUnidentified` (`account.ts`), `purchaseUnidentified`
   (`card.ts`). They take the whole data, and `today` when it matters.
 - **Pendências** (`/pendencias`, `/pf/pendencias`: the same list, the side of the route first) gathers what
   the pages flag, of both sides and any period. `lib/pending.ts` (pure) turns it into lines, in the words of

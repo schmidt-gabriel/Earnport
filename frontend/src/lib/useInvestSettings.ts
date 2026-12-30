@@ -4,8 +4,6 @@ import { useCollection } from "./useCollection";
 
 export type InvestSettings = { id: string } & StoredRates &
   CardDays & {
-    account_balance?: number;
-    account_balance_at?: string; // empty = not set
     notification_webhook_url?: string;
   };
 

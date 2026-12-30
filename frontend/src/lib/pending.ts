@@ -8,7 +8,6 @@ import {
   accountCategoryOf,
   accountRuleMap,
   accountUnidentified,
-  balanceCheck,
   billDate,
   billUnpaid,
   cardBills,
@@ -88,7 +87,6 @@ export const anchor = {
   profit: (p: ProfitMatch) => `profit:${p.date}:${cents(p.received)}`,
   transfer: (t: TransferMatch) => `transfer:${t.date}:${cents(t.amount)}`,
   asset: (m: AssetMatch) => `asset:${m.group}:${m.name}:${m.date}:${cents(m.statement || m.registered)}`,
-  balance: "balance",
 };
 
 type Line = Omit<PendingItem, "key" | "side" | "to"> & { period?: string; item: string };
@@ -237,7 +235,7 @@ export interface PersonalData {
   invoices: CardInvoice[];
   purchases: CardTransaction[];
   cardRules: CardRule[];
-  settings: (StoredRates & CardDays & { account_balance?: number; account_balance_at?: string })[]; // one record at most
+  settings: (StoredRates & CardDays)[]; // one record at most
   broker: BrokerTransaction[];
   investments: Investment[];
   fiis: FiiHolding[];
@@ -284,7 +282,6 @@ function accountLines(data: PersonalData, settings: PersonalData["settings"][num
   const months = new Set(transactions.map((t) => t.date.slice(0, 7)));
   // The page offers only months with something in them; the others show in the year.
   const periodOf = (date: string) => (months.has(date.slice(0, 7)) ? date.slice(0, 7) : date.slice(0, 4));
-  const balance = balanceCheck(transactions, settings);
   const { bills, unmatched } = cardBills(transactions, data.invoices, data.purchases);
   const invoice = (b: BillMatch, kind: string, amount: number): Line => ({
     page,
@@ -297,9 +294,6 @@ function accountLines(data: PersonalData, settings: PersonalData["settings"][num
   });
   return [
     ...gapLines(transactions, page),
-    ...(balance.reached && balance.difference
-      ? [{ page, kind: "Diferença", label: "Saldo atual", detail: fmtDate(balance.at), amount: balance.difference, item: anchor.balance }]
-      : []),
     ...unidentified(
       page,
       transactions.filter((t) => accountUnidentified(t, rules)),
