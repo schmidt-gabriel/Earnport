@@ -102,6 +102,41 @@ export function SaveStatus({ status }: { status: { ok: boolean; text: string } |
   );
 }
 
+// Why something did not go through (lib/useSubmit.ts). It brings itself into sight, as
+// what was pressed may be far down a list.
+const intoSight = (el: HTMLElement | null) => el?.scrollIntoView({ block: "nearest" });
+export function ErrorText({ children }: { children: ReactNode }) {
+  if (!children) return null;
+  return (
+    <p ref={intoSight} role="alert" className="scroll-my-20 text-sm text-red-600 dark:text-red-400">
+      {children}
+    </p>
+  );
+}
+
+// End of the form of a dialog: what went wrong, and the buttons.
+export function FormActions({
+  saving,
+  error,
+  submit = "Salvar",
+  onCancel,
+}: {
+  saving: boolean;
+  error: string;
+  submit?: string;
+  onCancel: () => void;
+}) {
+  return (
+    <>
+      <ErrorText>{error}</ErrorText>
+      <div className="flex justify-end gap-2 pt-2">
+        <Button type="button" variant="ghost" disabled={saving} onClick={onCancel}>Cancelar</Button>
+        <Button type="submit" disabled={saving}>{saving ? "Salvando..." : submit}</Button>
+      </div>
+    </>
+  );
+}
+
 // 16px below lg: iOS zooms into a field with smaller text.
 const fieldClass =
   "w-full min-w-0 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-base text-neutral-900 placeholder-neutral-400 outline-none focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:placeholder-neutral-500 dark:focus:border-neutral-400 dark:focus:ring-neutral-400 max-lg:min-h-10.5 lg:text-sm";
