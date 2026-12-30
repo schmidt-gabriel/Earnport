@@ -38,10 +38,16 @@ func keepOnePeriod(app core.App) {
 		if !updated.IsZero() && updated.Time().Before(stored.GetDateTime("updated").Time()) {
 			return nil // not saved
 		}
-		if err := e.App.Delete(stored); err != nil {
-			return err
-		}
-		return e.Next()
+		// The stored one only goes if the other can take its place.
+		app := e.App
+		defer func() { e.App = app }()
+		return app.RunInTransaction(func(tx core.App) error {
+			e.App = tx
+			if err := tx.Delete(stored); err != nil {
+				return err
+			}
+			return e.Next()
+		})
 	})
 }
 
@@ -78,15 +84,17 @@ func findPeriod(app core.App, year, quarter int) *core.Record {
 
 func snapshotToResult(rec *core.Record) tax.QuarterResult {
 	amount := func(field string) float64 { return tax.Round(rec.GetFloat(field)) }
+	irpj, adicional, csll := amount("irpj"), amount("irpj_adicional"), amount("csll")
 	return tax.QuarterResult{
 		Quarter:       rec.GetInt("quarter"),
 		Revenue:       amount("revenue"),
 		BaseIRPJ:      amount("base_irpj"),
-		IRPJ:          amount("irpj"),
-		IRPJAdicional: amount("irpj_adicional"),
+		IRPJ:          irpj,
+		IRPJAdicional: adicional,
 		BaseCSLL:      amount("base_csll"),
-		CSLL:          amount("csll"),
-		Total:         amount("total"),
+		CSLL:          csll,
+		// Not the stored one: older ones were rounded apart, a cent from what shows beside it.
+		Total: tax.Round(irpj + adicional + csll),
 	}
 }
 

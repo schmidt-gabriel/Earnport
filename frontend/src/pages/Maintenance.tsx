@@ -34,7 +34,9 @@ export default function Maintenance() {
     setMsg("");
     setProblems([]);
     run(async () => {
-      const data = await pb.send<RoutineResult>("/api/maintenance/auto-register", { method: "POST" });
+      const answer = await pb.send<RoutineResult>("/api/maintenance/auto-register", { method: "POST" });
+      // A backend from before the steps were told apart sends neither list.
+      const data: RoutineResult = { ...answer, skipped: answer.skipped ?? [], failed: answer.failed ?? [] };
       // Refresh expenses so any newly posted/paid ones show up immediately.
       qc.invalidateQueries({ queryKey: ["expenses"] });
       const parts: string[] = [];

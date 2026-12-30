@@ -21,7 +21,7 @@ function Problems({ rows }: { rows: TaxProblem[] }) {
   const detail = (p: TaxProblem) => {
     if (p.due) return `Venceu em ${fmtDate(p.due)}, sem despesa nem lançamento no extrato`;
     if (!p.revenue) return "Confira e trave de novo";
-    return `Travada com ${brl(p.revenue.locked)}, hoje ${brl(p.revenue.live)}. Destrave e trave de novo para atualizar`;
+    return `Travada com ${brl(p.revenue.locked)}, hoje ${brl(p.revenue.live)}. Confira a nota ou destrave e trave de novo`;
   };
   return (
     <Card className="p-4">
@@ -134,7 +134,7 @@ export default function Taxes() {
 
   const profits = useCollection<ProfitDistribution>("profit_distributions", { sort: "-month" }).list;
   const distributions = profits.data;
-  const checked = useDarfs(today);
+  const { data: checked, lists } = useDarfs(today);
   useArrival(!!checked, (p) => {
     if (p) setPeriod(p);
     return false;
@@ -148,7 +148,7 @@ export default function Taxes() {
     data && distributions && checked && (previous.data || !inJanuary)
       ? nextPayment(year, today, previous.data ? [previous.data, data] : [data], distributions, checked.darfs)
       : undefined;
-  const load = loadOf(assessed, profits, ...(inJanuary ? [previous] : []));
+  const load = loadOf(assessed, profits, ...lists, ...(inJanuary ? [previous] : []));
 
   return (
     <div className="space-y-6">

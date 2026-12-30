@@ -310,6 +310,8 @@ export interface TaxPeriod extends BaseRecord {
   quarter: number; // 1..4
   revenue: number;
   locked: boolean; // false: reopened for correction, the figures are of before that
+  base_irpj?: number;
+  base_csll?: number;
   irpj: number;
   irpj_adicional: number;
   csll: number;
