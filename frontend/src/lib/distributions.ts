@@ -1,4 +1,4 @@
-import { irrfShare, type ProfitDistribution } from "./types";
+import { irrfShares, NEW_RECORD, type ProfitDistribution } from "./types";
 
 type Change = {
   // The record as it will stand; absent when it is deleted.
@@ -7,16 +7,20 @@ type Change = {
   id?: string;
 };
 
-// What a change of one distribution does to the IRRF of the others, which are shares of
-// the same month: those that no longer match their share, of the month it is in and of
-// the one it left. To be saved along with the change, never after it.
-export function irrfRewrites(stored: ProfitDistribution[], { saved, id }: Change): { id: string; irrf: number }[] {
+// The IRRF that a change of one distribution leaves: `own`, of the one saved, and that of
+// each other record that changes with it, in the month it is in and in the one it left.
+// The shares of a month add up to its DARF, so all are to be saved at once.
+export function irrfAfter(stored: ProfitDistribution[], { saved, id = NEW_RECORD }: Change) {
   const others = stored.filter((d) => d.id !== id);
-  const after = saved ? [...others, { id: "", ...saved }] : others;
-  const months = [saved?.month, stored.find((d) => d.id === id)?.month].map((m) => m?.slice(0, 7));
-  return others
-    .filter((d) => months.includes(d.month.slice(0, 7)))
-    .map((d) => ({ id: d.id, before: d.irrf ?? 0, irrf: irrfShare(d.month, d.amount, after, d.id) }))
-    .filter((d) => Math.abs(d.before - d.irrf) >= 0.01)
-    .map((d) => ({ id: d.id, irrf: d.irrf }));
+  const after = saved ? [...others, { id, ...saved }] : others;
+  const months = new Set([saved?.month, stored.find((d) => d.id === id)?.month].map((m) => m?.slice(0, 7)));
+  const shares = new Map(
+    [...months].flatMap((month) => [...irrfShares(after.filter((d) => d.month.slice(0, 7) === month))]),
+  );
+  return {
+    own: shares.get(id) ?? 0,
+    others: others
+      .filter((d) => shares.has(d.id) && Math.round(((d.irrf ?? 0) - shares.get(d.id)!) * 100) !== 0)
+      .map((d) => ({ id: d.id, irrf: shares.get(d.id)! })),
+  };
 }

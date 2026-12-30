@@ -237,7 +237,7 @@ export function irrfShares(records: Distributed[]): Map<string, number> {
 }
 
 // After any id: a record not stored yet comes last among those of its day.
-const NEW_RECORD = "~";
+export const NEW_RECORD = "~";
 
 // What one distribution owes, the other records of its month included. `excludeId` is
 // the record itself, when stored.

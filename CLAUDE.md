@@ -563,7 +563,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   stores each record's share of it (`irrfShares`: to the cent, the last one taking what is left, so they add up to
   the DARF). Because the withholding belongs to the month and
   not to the record, saving or deleting one record **rewrites the share of every other
-  record in that month** (`irrfRewrites` in `lib/distributions.ts`), and moving a
+  record in that month** (`irrfAfter` in `lib/distributions.ts`), and moving a
   record between months rebalances both. All goes in one PocketBase batch, a single transaction (the
   Batch API is turned on by a migration), so a failure changes nothing. It is still the stored value that every
   "IRRF retido" total in the UI reads; where an old stored value diverges from the

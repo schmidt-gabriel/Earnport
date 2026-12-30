@@ -5,11 +5,12 @@ import { useArrival } from "../lib/useArrival";
 import { useCollection } from "../lib/useCollection";
 import { confirmDelete } from "../lib/confirm";
 import { loadOf } from "../lib/load";
-import { irrfRewrites } from "../lib/distributions";
+import { irrfAfter } from "../lib/distributions";
 import { useSubmit } from "../lib/useSubmit";
 import { useYear } from "../lib/year";
 import type { ProfitDistribution } from "../lib/types";
 import {
+  IRRF_ANNUAL_LIMIT,
   IRRF_MONTHLY_LIMIT,
   IRRF_START_YEAR,
   irrfDivergences,
@@ -22,7 +23,6 @@ import CompanyHeader from "../components/CompanyHeader";
 import { LoadCard } from "../components/loading";
 import { Button, Card, ErrorText, Field, FormActions, Input, Modal, MoneyInput, TableCard } from "../components/ui";
 
-const ANNUAL_LIMIT = 600000; // yearly quota; above it the IRRF stops being refundable
 const yearOf = (d: string) => d.slice(0, 4);
 const monthOf = (d: string) => d.slice(0, 7);
 
@@ -60,13 +60,11 @@ export default function ProfitDistributions() {
     const stored = (await list.refetch({ throwOnError: true })).data ?? [];
     const batch = pb.createBatch();
     const records = batch.collection("profit_distributions");
+    const irrf = irrfAfter(stored, { id, saved: data });
     if (!data) records.delete(id!);
-    else {
-      const all = { ...data, irrf: irrfShare(data.month, data.amount, stored, id) };
-      if (id) records.update(id, all);
-      else records.create(all);
-    }
-    for (const other of irrfRewrites(stored, { id, saved: data })) records.update(other.id, { irrf: other.irrf });
+    else if (id) records.update(id, { ...data, irrf: irrf.own });
+    else records.create({ ...data, irrf: irrf.own });
+    for (const other of irrf.others) records.update(other.id, { irrf: other.irrf });
     await batch.send();
     await qc.invalidateQueries({ queryKey: ["profit_distributions"] });
   }
@@ -104,14 +102,14 @@ export default function ProfitDistributions() {
   }
 
   const load = loadOf(list);
-  const { year, setPeriod } = useYear();
+  const { period, year, setPeriod } = useYear();
   useArrival(!!list.data, (p, id) => {
     if (p) setPeriod(p);
     const found = list.data?.find((d) => d.id === id);
     if (found) openEdit(found);
     return !!found;
   });
-  const rows = (list.data ?? []).filter((d) => yearOf(d.month) === String(year));
+  const rows = (list.data ?? []).filter((d) => yearOf(d.month) === period.slice(0, 4));
 
   // Annual total of the selected year, for the R$600k quota.
   const byYear: Record<string, number> = {};
@@ -144,8 +142,8 @@ export default function ProfitDistributions() {
         .filter(([yr]) => Number(yr) >= IRRF_START_YEAR)
         .sort((a, b) => b[0].localeCompare(a[0]))
         .map(([yr, total]) => {
-          const over = total > ANNUAL_LIMIT;
-          const pct = Math.min(100, (total / ANNUAL_LIMIT) * 100);
+          const over = total > IRRF_ANNUAL_LIMIT;
+          const pct = Math.min(100, (total / IRRF_ANNUAL_LIMIT) * 100);
           return (
             <Card key={yr} className="p-5">
               <div className="flex items-center justify-between">
@@ -170,7 +168,7 @@ export default function ProfitDistributions() {
                 {brl(total)}
                 <span className="text-sm font-normal text-neutral-400 dark:text-neutral-500">
                   {" "}
-                  de {brl(ANNUAL_LIMIT)}
+                  de {brl(IRRF_ANNUAL_LIMIT)}
                 </span>
               </p>
               <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800">
