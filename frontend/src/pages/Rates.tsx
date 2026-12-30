@@ -56,7 +56,7 @@ export default function Rates() {
   return (
     <Card className="p-5">
       <form onSubmit={submit} className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid items-end gap-4 sm:grid-cols-3">
           <Field label="CDI (% a.a.)" optional>{input("cdi")}</Field>
           <Field label="IPCA est. (% a.a.)" optional>{input("ipca")}</Field>
           <Field label="Selic est. (% a.a.)" optional>{input("selic")}</Field>

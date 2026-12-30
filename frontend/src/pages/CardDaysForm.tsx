@@ -50,7 +50,7 @@ export default function CardDaysForm() {
   return (
     <Card className="p-5">
       <form onSubmit={submit} className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid items-end gap-4 sm:grid-cols-2">
           <Field label="Fechamento da fatura (dia)" optional>{input(closing, setClosing)}</Field>
           <Field label="Vencimento da fatura (dia)" optional>{input(due, setDue)}</Field>
         </div>
