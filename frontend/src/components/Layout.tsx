@@ -346,7 +346,8 @@ function Sidebar({ mode, collapsed = false, toggle }: { mode: Module; collapsed?
 
 // The sidebar over the page, below lg. A native dialog: it holds the focus, gives
 // it back to the menu button, and closes on Escape, on the backdrop, on navigation and on
-// its own button, which stands where the menu button was.
+// its own button, which stands where the menu button was. Both keep clear of the rounded
+// corner of a phone's screen: 14px from the left and 10px from the top, plus the safe area.
 function Drawer({ mode, onClose }: { mode: Module; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   // Changes on every navigation, even to the page already on screen.
@@ -376,9 +377,9 @@ function Drawer({ mode, onClose }: { mode: Module; onClose: () => void }) {
         // The backdrop belongs to the dialog itself.
         if (e.target === e.currentTarget) ref.current!.close();
       }}
-      className="m-0 h-dvh max-h-none w-72 max-w-[85vw] overflow-y-auto overscroll-contain bg-white text-inherit outline-none backdrop:bg-black/40 dark:bg-neutral-900"
+      className="m-0 h-dvh max-h-none w-[calc(18rem+env(safe-area-inset-left))] max-w-[85vw] overflow-y-auto overscroll-contain bg-white text-inherit outline-none backdrop:bg-black/40 dark:bg-neutral-900"
     >
-      <div className="flex min-h-full flex-col px-3 pb-3 pt-1">
+      <div className="flex min-h-full flex-col pb-3 pl-[calc(0.75rem+env(safe-area-inset-left))] pr-3 pt-[calc(0.5rem+env(safe-area-inset-top))]">
         <Sidebar
           mode={mode}
           toggle={
@@ -386,9 +387,9 @@ function Drawer({ mode, onClose }: { mode: Module; onClose: () => void }) {
               type="button"
               onClick={() => ref.current!.close()}
               aria-label="Fechar menu"
-              className={`-ml-1.25 flex size-11 shrink-0 items-center justify-center rounded-lg ${idleClass}`}
+              className={`ml-0.5 flex size-11 shrink-0 items-center justify-center rounded-lg ${idleClass}`}
             >
-              <CardIcon name="close" size={22} className="" />
+              <CardIcon name="arrowLeft" size={22} className="" />
             </button>
           }
         />
@@ -450,7 +451,7 @@ function Shell() {
   const page = pageName(pathname) ?? "Earnport";
   return (
     <div className="min-h-screen bg-neutral-50 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
-      <header className="sticky top-0 z-30 flex h-14 items-center gap-1 border-b border-neutral-200 bg-white px-2 lg:hidden dark:border-neutral-800 dark:bg-neutral-900">
+      <header className="sticky top-0 z-30 flex h-[calc(4rem+env(safe-area-inset-top))] items-center gap-1 border-b border-neutral-200 bg-white pl-[calc(0.875rem+env(safe-area-inset-left))] pr-2 pt-[env(safe-area-inset-top)] lg:hidden dark:border-neutral-800 dark:bg-neutral-900">
         <button
           type="button"
           onClick={(e) => {
@@ -464,7 +465,7 @@ function Shell() {
           aria-label="Abrir menu"
           aria-haspopup="dialog"
           aria-expanded={menu}
-          className={`rounded-lg p-2.5 text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800 ${
+          className={`-mr-1 flex size-11 shrink-0 items-center justify-center rounded-lg text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800 ${
             tapped ? "outline-none" : ""
           }`}
         >

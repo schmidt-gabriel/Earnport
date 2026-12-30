@@ -66,7 +66,7 @@ const PATHS = {
   ],
   exit: ["M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4", "m16 17 5-5-5-5", "M21 12H9"],
   panel: ["M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z", "M9 3v18"],
-  close: ["M18 6 6 18", "m6 6 12 12"],
+  arrowLeft: ["M19 12H5", "m12 19-7-7 7-7"],
 };
 
 export type IconName = keyof typeof PATHS;
