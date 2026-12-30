@@ -604,7 +604,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   included. The `tax_periods` snapshot is a forecast and never a match (older links to one count as
   none); it only tells, along with the statement's text, what to fill in the new expense
   (`taxExpense`: "Imposto", "DARF IRPJ" or "DARF CSLL"). Instead of a
-  record a payment can be marked "Não relacionar" or "Gasto pessoal (PF)", itself or
+  record a payment can be marked "Não relacionar" or "Gasto pessoal", itself or
   everything with that name (`account_rules`, which never overrides a relation found; a
   transaction's own mark is an exception to its name's).
   Personal expenses add to the registered distributions in "Distribuição de lucros em ANO".

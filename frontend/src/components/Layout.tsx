@@ -87,7 +87,7 @@ function RowLabel({ icon, label, collapsed }: { icon: IconName; label: string; c
 }
 
 // How many items are pending, or "!" when that is not known.
-// `corner`: over the icon of a collapsed row.
+// `corner`: over the icon of a collapsed row, where only two digits fit.
 function PendingBadge({
   failed = false,
   count,
@@ -109,7 +109,7 @@ function PendingBadge({
           : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-400"
       } ${className}`}
     >
-      <span aria-hidden="true">{failed ? "!" : num(count)}</span>
+      <span aria-hidden="true">{failed ? "!" : corner && count > 99 ? "99+" : num(count)}</span>
       <span className="sr-only">
         {failed ? CHECK_FAILED.toLowerCase() : `${num(count)} ${count === 1 ? "pendência" : "pendências"}`}
       </span>
@@ -208,6 +208,7 @@ function ModeSwitch({ mode, collapsed }: { mode: Module; collapsed: boolean }) {
     <div
       role="tablist"
       aria-label="Modalidade"
+      aria-orientation={collapsed ? "vertical" : undefined}
       className={`flex gap-1 rounded-lg bg-neutral-100 p-1 dark:bg-neutral-800 ${collapsed ? "flex-col" : "min-w-0 flex-1"}`}
     >
       {(["pj", "pf"] as const).map((key) => (
@@ -377,7 +378,7 @@ function Drawer({ mode, onClose }: { mode: Module; onClose: () => void }) {
       }}
       className="m-0 h-dvh max-h-none w-72 max-w-[85vw] overflow-y-auto overscroll-contain bg-white text-inherit outline-none backdrop:bg-black/40 dark:bg-neutral-900"
     >
-      <div className="flex min-h-full flex-col p-3">
+      <div className="flex min-h-full flex-col px-3 pb-3 pt-1">
         <Sidebar
           mode={mode}
           toggle={
@@ -385,7 +386,7 @@ function Drawer({ mode, onClose }: { mode: Module; onClose: () => void }) {
               type="button"
               onClick={() => ref.current!.close()}
               aria-label="Fechar menu"
-              className={`flex size-11 shrink-0 items-center justify-center rounded-lg ${idleClass}`}
+              className={`-ml-1.25 flex size-11 shrink-0 items-center justify-center rounded-lg ${idleClass}`}
             >
               <CardIcon name="close" size={22} className="" />
             </button>
@@ -441,7 +442,6 @@ function Shell() {
     setCollapsed(!collapsed);
     saveCollapsed(!collapsed);
   };
-  const collapseLabel = collapsed ? "Expandir menu" : "Recolher menu";
 
   const [menu, setMenu] = useState(false);
   // Closing the drawer gives the focus back to the button, which Safari then
@@ -495,8 +495,9 @@ function Shell() {
               <button
                 type="button"
                 onClick={collapse}
-                aria-label={collapseLabel}
-                title={collapseLabel}
+                aria-label="Menu lateral"
+                aria-expanded={!collapsed}
+                title={collapsed ? "Expandir menu" : "Recolher menu"}
                 className={`flex h-9 shrink-0 items-center justify-center rounded-lg ${collapsed ? "" : "w-9"} ${idleClass}`}
               >
                 <CardIcon name="panel" className="" />

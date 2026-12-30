@@ -23,9 +23,26 @@ const under = (pathname: string, base: string) =>
 export const moduleOf = (pathname: string): Module =>
   under(pathname, "/config") ? "config" : under(pathname, "/pf") ? "pf" : "pj";
 
-export const savedMode = (): Mode => (localStorage.getItem(KEY) === "pf" ? "pf" : "pj");
+// The side that could not be stored, which then lasts until the next load.
+let unsaved: Mode | null = null;
 
-export const saveMode = (mode: Mode) => localStorage.setItem(KEY, mode);
+export function savedMode(): Mode {
+  if (unsaved) return unsaved;
+  try {
+    return localStorage.getItem(KEY) === "pf" ? "pf" : "pj";
+  } catch {
+    return "pj";
+  }
+}
+
+export function saveMode(mode: Mode) {
+  try {
+    localStorage.setItem(KEY, mode);
+    unsaved = null;
+  } catch {
+    unsaved = mode;
+  }
+}
 
 export const pendingRoute = (mode: Mode) => (mode === "pf" ? "/pf/pendencias" : "/pendencias");
 
