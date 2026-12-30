@@ -124,9 +124,9 @@ function ChangeLines({ change }: { change: StatementChange }) {
   return (
     <>
       <p>
-        {num(change.added)} novos · {num(change.updated)} já importados
+        {num(change.added)} {change.added === 1 ? "novo" : "novos"} · {num(change.updated)} já {change.updated === 1 ? "importado" : "importados"}
       </p>
-      <ChangedRows label="Corrige a descrição de" note="já importados" rows={change.corrected} />
+      <ChangedRows label="Descrição corrigida em" note="já no app" rows={change.corrected} />
       <ChangedRows label="Mantém" note="fora do arquivo, no primeiro ou último dia" rows={change.kept} />
       <ChangedRows label="Remove" note="que não estão mais no extrato" rows={change.removed} />
     </>
