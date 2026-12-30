@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { parseBrokerRows, parseStatementCsv } from "../src/lib/account";
 import { parseCardCsv } from "../src/lib/card";
 import { parseCompanyCsv } from "../src/lib/companyAccount";
-import { decodeText, failureReason } from "../src/lib/importFile";
+import { decodeBackup, decodeText, failureReason } from "../src/lib/importFile";
 
 const TEXT = "Descrição;Padaria São João";
 const latin1 = (text: string) => Uint8Array.from(text, (c) => c.charCodeAt(0));
@@ -59,4 +59,9 @@ test("a failure tells the reason only when it is for the user", () => {
   assert.equal(of({ status: 0, response: {} }), "Não deu. Sem resposta do servidor.");
   assert.equal(of(new Error("x")), "Não deu.");
   assert.equal(of(undefined), "Não deu.");
+});
+
+test("a backup is read only in UTF-8", () => {
+  assert.equal(decodeBackup(new TextEncoder().encode('{"a":"João"}')), '{"a":"João"}');
+  assert.throws(() => decodeBackup(new Uint8Array([0x7b, 0x4a, 0x6f, 0xe3, 0x6f, 0x7d])), /UTF-8/);
 });

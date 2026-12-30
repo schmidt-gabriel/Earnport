@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { backupLoss, copyIsOld, megabytes } from "../src/lib/backup";
+import { backupGain, backupLoss, copyIsOld, megabytes } from "../src/lib/backup";
 
 const row = (file: number, stored: number) => ({ name: "x", label: "X", file, stored });
 
@@ -11,6 +11,13 @@ test("warns when the file holds much less than the app", () => {
   assert.equal(backupLoss([row(500, 500), row(0, 8)]).muchLess, true);
   assert.equal(backupLoss([row(500, 500), row(0, 2)]).muchLess, false);
   assert.equal(backupLoss([row(9, 0)]).muchLess, false);
+});
+
+test("warns when adding would nearly double what is stored", () => {
+  const kind = (label: string, stored: number, adds: number) => ({ label, stored, adds });
+  assert.deepEqual(backupGain([kind("A", 10, 8), kind("B", 100, 5)]), { adds: 13, doubled: ["A"] });
+  assert.deepEqual(backupGain([kind("A", 10, 7), kind("B", 0, 50), kind("C", 4, 4)]).doubled, []);
+  assert.deepEqual(backupGain([]), { adds: 0, doubled: [] });
 });
 
 test("a copy is old after two days", () => {

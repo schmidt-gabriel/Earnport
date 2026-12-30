@@ -13,6 +13,16 @@ export function decodeText(bytes: Uint8Array): string {
   }
 }
 
+// The app writes its backup in UTF-8 and nothing else opens it to edit: any other
+// encoding is a damaged file, and guessing would store wrong names.
+export function decodeBackup(bytes: Uint8Array): string {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    throw new Error("O arquivo não está em UTF-8. Envie o JSON como foi baixado.");
+  }
+}
+
 // The limits of the collections (backend/migrations).
 export const MAX_DESCRIPTION = 300;
 export const MAX_MERCHANT = 200;
