@@ -46,7 +46,7 @@ frontend/
                                 # PersonalOverview, InvestmentAccount, BankAccount, Investments, Fiis, CreditCard, Forecast (CPF)
   src/lib/                      # pb (client + formatters), numberFormat (separator
                                 # preference), money (MoneyInput helpers), useCollection,
-                                # types, theme, useSortPref, mode (CNPJ/CPF/Config),
+                                # types, theme, useSortPref, mode (CNPJ/CPF/Config), routes (every address and the old ones),
                                 # sidebar (collapsed or not),
                                 # period (years and months, pure), year (period of the CNPJ side),
                                 # invest (renda fixa calculator), useInvestSettings, fiis,
@@ -195,7 +195,7 @@ every relation column as the related record's name, never the id.
 ## Modalidades (CNPJ / CPF) e Config
 
 The app has two sides, swapped by the switch at the top of the sidebar: the CNPJ
-one (everything under `/`) and **CPF** (everything under `/pf`). They
+one (everything under `/pj`) and **CPF** (everything under `/pf`). They
 share the database; the CPF collections carry the **`_invest`** suffix so the two
 never mix in exports, backups or the admin UI. Keep that suffix for anything new
 on the CPF side.
@@ -203,15 +203,20 @@ on the CPF side.
 The names come from `MODULE_NAME` (`lib/mode.ts`). Whenever the menu is closed the side still shows: above the
 page's name in the top bar of a phone ("Config" there) and in the switch of the collapsed sidebar. Every menu item has an icon of
 `components/cardIcons.tsx`. From `lg` up the sidebar collapses to those icons, each with its name for screen readers and as a
-tooltip, the counts on the corner of the icon and no "+"; the choice is kept in localStorage (`lib/sidebar.ts`).
+tooltip, the counts on the corner of the icon and no "+" or import shortcut; the choice is kept in localStorage (`lib/sidebar.ts`).
 
 The mode is **derived from the route** (`lib/mode.ts`), never held in state, so the
 two can never disagree; localStorage only remembers which side to land on after a
-reload (the `/` route bounces to `/pf/geral` when CPF was the side in use, via the `Home`
-component in `App.tsx`: an inline ternary in the `element` prop would be frozen at
-whatever the mode was when `App` last rendered). On CPF
-the sidebar lists **Geral** first and groups the other pages
-under **Investimentos** (Conta investimento, Renda Fixa, Tesouro Direto, Fundos Imobiliários) and **Conta** (Conta, Cartão, Previsão).
+reload: `/` leads to the Geral of the side last used.
+
+**Every address is defined once, in `ROUTES` (`lib/routes.ts`)**: links, menu, router and `pending.ts` read it from
+there, never as a literal. A page lives at `/pj/<name>` or `/pf/<name>`, in Portuguese, lowercase and without accents,
+after its name in the menu or the short form of it (`lucros`, `tesouro`, `fiis`). The CNPJ pages used to be at the root
+and Renda Fixa at `/pf`: `redirectOf` maps the old addresses, and `Elsewhere` (`App.tsx`) replaces them, keeping query and
+hash; an unknown address leads to Geral. A page that moves again gets a line there. The sidebar
+of both sides lists **Geral** first and the other pages in titled groups (`NAV` in `Layout.tsx`): on CNPJ **Financeiro**
+(Remessas, Notas Fiscais, Despesas, Conta) and **Resultados** (Distribuição de Lucros, Impostos, Comparativo), on CPF
+**Conta** (Conta, Cartão, Previsão) and **Investimentos** (Conta investimento, Renda Fixa, Tesouro Direto, Fundos Imobiliários).
 
 The period is picked at the top of each page with `PeriodHeader` (`components/spending.tsx`),
 never in the sidebar: two lists, the years and the months of the selected one, on the same line, centred
@@ -239,7 +244,10 @@ the current one (December in a past year), which is only shown and never written
 period, and clicking it does not clear it. With no month selected Despesas offers only the current month's recurring services.
 
 **Config** (everything under `/config`) is a third module that belongs to neither side: the
-switch shows with nothing selected, and visiting it never changes the remembered side. Each
+switch shows with nothing selected, and visiting it never changes the remembered side. While in it, the Config item of
+the menu is **Voltar**, which leads to the last page outside it, with its query (kept in memory by `Shell`; after a load, the
+Geral of the side last used). A period picked on a CPF page survives that visit, and only that one (`usePicked`). It is a link like any other, so the browser's back button returns to Config. A phone has
+it in the top bar too, beside the menu button, as the sections are only in the menu. Each
 section is its own route, `/config/<key>`; `/config` and unknown keys redirect to the first
 one. The sections and their sidebar groups (**CNPJ**, **CPF**, **Geral**) are listed
 once, in `configGroups` (`pages/Config.tsx`), which also gives the page its heading, so a
@@ -283,7 +291,7 @@ missing application dates are excluded. If a position without `current_value` la
 its IPCA or Selic estimate, "Resultado" is marked pending instead of showing a
 partial total.
 
-**Renda Fixa** (`/pf`) is the real carteira of fixed-income titles actually
+**Renda Fixa** (`/pf/renda-fixa`) is the real carteira of fixed-income titles actually
 bought. Each record carries `amount` (valor aplicado), `applied_at` and
 `broker` ("XP"). The card leads with the **invested principal** and shows the
 application date, the typed-in "Valor atual" (only when set) and contracted rate below it. The maturity value is labeled as
@@ -579,7 +587,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   re-add (data in that column is dropped; reimport `backup.json`).
 - Dates are stored as PocketBase datetimes; the UI works with calendar dates and uses
   **local** time for "current month" logic (not UTC).
-- **Geral of the CNPJ side** (`/`, `Dashboard.tsx`) is its single landing page (the old "Visão geral" was merged into
+- **Geral of the CNPJ side** (`/pj/geral`, `Dashboard.tsx`) is its single landing page (the old "Visão geral" was merged into
   it): a KPI strip for the year (the only full-width block) and, below it, one cell per subject
   pairing the month's card with the chart that tells the same story (what is due above
   the quarterly DARF, the R$50k invoice meter above monthly revenue, ...), most urgent
@@ -591,10 +599,12 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   can interleave them. Creating records is not a button row on the page: each sidebar
   entry that owns a collection carries a "+" that only shows while the pointer is on
   that row (or the button has keyboard focus; always on a touch screen) and opens the page with `?new=1`.
+  Where that opens an import (both Conta, Cartão, Conta investimento) it is the `fileUp` icon instead, as in the page's own
+  `ImportButton` (`components/importing.tsx`): `imports` instead of `creates` in `NAV`.
   It is kept dense on purpose: a number that needs a paragraph of context (the R$600k
   IRRF quota, the quarterly assessment) is a hint here and gets the full explanation on
   its own page.
-- **Comparativo (`/comparativo`)** puts every year side by side: the yearly totals, the cumulative
+- **Comparativo (`/pj/comparativo`)** puts every year side by side: the yearly totals, the cumulative
   revenue, where the revenue went, the average rate, what each client paid and the expenses by
   category. All of it comes from `lib/yearFigures.ts`, like the CNPJ Geral's strip, so they always
   agree. "2026*" marks the year in progress, and what is measured against the year before stops at the
@@ -603,7 +613,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   quarter that has none. Expenses above the revenue take the column past 100%, with a negative "Sobra"
   in the tooltip and the table. Distributed profit stays only in the first table, as it may exceed the net.
   It has no period in the header; the year list (`Segmented`) in "Despesas por categoria" filters only that card.
-- **Conta (`/conta`)** is the company's bank statement (CSV
+- **Conta (`/pj/conta`)** is the company's bank statement (CSV
   `Data,Lançamento,Descrição,Entrada,Saída,Saldo do dia`), for the selected year or month.
   "Saldo do dia" is really what moved in the day: every day has to add up to it or the file is
   refused, and no account balance is known. "[Não contabilizado]" rows are skipped. It is
@@ -645,6 +655,8 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   can be registered as "Pró-labore", an expense that settles exactly that difference.
   "Movimentação" has its own filters (`filterMovements`): side and relation. They change
   nothing else on the page and survive a change of period.
+- **An import dialog shows the file it expects** (`ImportExample`): a CSV of two invented rows, or the columns of the
+  broker's spreadsheet. Each lives beside its parser in `lib/` and a test feeds it to the parser, so they change together.
 - **Config → Dados** holds everything about the data itself: backup JSON, CSV per
   collection and the link to the PocketBase Admin (`/_/`).
 - **Charts** are hand-rolled SVG in `components/charts.tsx` (columns grouped/stacked,
@@ -684,7 +696,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   (`companyAccount.ts`), `assetDifferences` (`assets.ts`), `duePayments` and `irrfDivergences`
   (`types.ts`), `billUnpaid` and `accountUnidentified` (`account.ts`), `purchaseUnidentified`
   (`card.ts`). They take the whole data, and `today` when it matters.
-- **Pendências** (`/pendencias`, `/pf/pendencias`: the same list, the side of the route first) gathers what
+- **Pendências** (`/pj/pendencias`, `/pf/pendencias`: the same list, the side of the route first) gathers what
   the pages flag, of both sides and any period. `lib/pending.ts` (pure) turns it into lines, in the words of
   the pages; a new check on a page gets its line there. A count is of lines: entries that one name settles are a
   single line. Left out on purpose: the month or invoice still open, months the bank no longer

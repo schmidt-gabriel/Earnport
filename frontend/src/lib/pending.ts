@@ -54,6 +54,7 @@ import type { FiiDividend, FiiHolding } from "./fiis";
 import { indexerOf, isTesouro, positionOf, ratesOf, type Investment, type StoredRates } from "./invest";
 import type { Mode } from "./mode";
 import { fmtDate, monthLabel, monthYear } from "./period";
+import { ROUTES } from "./routes";
 import {
   expenseIsUsd,
   expenseLabel,
@@ -162,7 +163,7 @@ export interface CompanyData {
 // `today` is "YYYY-MM-DD".
 export function companyPending(data: CompanyData, today: string): PendingItem[] {
   const overdue = overduePayments(data.services, data.expenses, today).map(({ date, service, expense }): Line => ({
-    page: "/despesas",
+    page: ROUTES.pj.expenses,
     kind: "Atrasada",
     label: expense ? expenseLabel(expense) : service!.name,
     detail: fmtDate(date),
@@ -178,7 +179,7 @@ export function companyPending(data: CompanyData, today: string): PendingItem[] 
     const { id, date, description, amount } = m.transaction;
     const different = problemOf(m) === "difference";
     return {
-      page: "/conta",
+      page: ROUTES.pj.account,
       kind: different ? "Diferença" : RELATION_LABEL.unregistered,
       label: companyParty(description),
       detail: fmtDate(date),
@@ -189,7 +190,7 @@ export function companyPending(data: CompanyData, today: string): PendingItem[] 
   });
   // Nothing imported is not a statement that disagrees.
   const absent = absentRecords(related.missing).map((r): Line => ({
-    page: "/conta",
+    page: ROUTES.pj.account,
     kind: "Fora do extrato",
     label: r.label,
     detail: `${KIND_LABEL[r.kind]} · ${recordDate(r)}`,
@@ -198,7 +199,7 @@ export function companyPending(data: CompanyData, today: string): PendingItem[] 
     item: r.key,
   }));
   const personal = personalMonths(related, related.records).map((m): Line => ({
-    page: "/conta",
+    page: ROUTES.pj.account,
     kind: m.registered ? "Atualizar distribuição" : "Adicionar distribuição",
     label: monthYear(m.month),
     detail: entries(m.count),
@@ -208,7 +209,7 @@ export function companyPending(data: CompanyData, today: string): PendingItem[] 
   }));
 
   const irrf = irrfDivergences(data.profits).map(({ distribution: d, expected }): Line => ({
-    page: "/lucros",
+    page: ROUTES.pj.profits,
     kind: "IRRF fora da regra",
     label: "Distribuição de lucros",
     detail: fmtDate(d.month),
@@ -219,7 +220,7 @@ export function companyPending(data: CompanyData, today: string): PendingItem[] 
 
   return finish("pj", [
     ...overdue,
-    ...toImport(statementAlerts(statementPeriods(data.transactions, today), today), "/conta", today),
+    ...toImport(statementAlerts(statementPeriods(data.transactions, today), today), ROUTES.pj.account, today),
     ...personal,
     ...unmatched,
     ...absent,
@@ -250,16 +251,16 @@ export function personalPending(data: PersonalData, today: string): PendingItem[
   ];
 
   return finish("pf", [
-    ...toImport(alerts, "/pf/geral", today),
-    ...brokerLines(data),
-    ...titleLines(data.investments, settings, today),
+    ...toImport(alerts, ROUTES.pf.overview, today),
     ...accountLines(data, settings),
     ...cardLines(data),
+    ...brokerLines(data),
+    ...titleLines(data.investments, settings, today),
   ]);
 }
 
 function brokerLines({ broker, investments: titles, fiis, dividends }: PersonalData): Line[] {
-  const page = "/pf/conta-investimento";
+  const page = ROUTES.pf.investmentAccount;
   return [
     ...gapLines(broker, page),
     ...assetDifferences(matchAssets(broker, { titles, fiis, dividends })).map((m): Line => ({
@@ -275,7 +276,7 @@ function brokerLines({ broker, investments: titles, fiis, dividends }: PersonalD
 
 function accountLines(data: PersonalData, settings: PersonalData["settings"][number]): Line[] {
   const { transactions, profits, broker } = data;
-  const page = "/pf/conta";
+  const page = ROUTES.pf.account;
   const rules = accountRuleMap(transactions, data.rules, profits);
   const of = (category: string) => transactions.filter((t) => accountCategoryOf(t, rules) === category);
   const covered = { from: transactions[0]?.date ?? "", to: transactions.at(-1)?.date ?? "" };
@@ -346,7 +347,7 @@ function cardLines({ invoices, purchases, cardRules }: PersonalData): Line[] {
   const rules = new Map(cardRules.map((r) => [r.merchant, r.category]));
   const months = new Map(invoices.map((i) => [i.id, i.month]));
   return unidentified(
-    "/pf/cartao",
+    ROUTES.pf.card,
     purchases.filter((p) => months.has(p.invoice) && purchaseUnidentified(p, rules)),
     (p) => merchantKey(p.merchant),
     (p) => p.merchant,
@@ -355,7 +356,7 @@ function cardLines({ invoices, purchases, cardRules }: PersonalData): Line[] {
   );
 }
 
-const titlePage = (inv: Investment) => (isTesouro(inv) ? "/pf/tesouro" : "/pf");
+const titlePage = (inv: Investment) => (isTesouro(inv) ? ROUTES.pf.tesouro : ROUTES.pf.fixedIncome);
 
 function titleLines(investments: Investment[], settings: StoredRates, today: string): Line[] {
   const rates = ratesOf(settings);

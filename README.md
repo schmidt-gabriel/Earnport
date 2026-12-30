@@ -91,7 +91,7 @@ The old `FABE_MASTER_*` variables remain accepted during migration.
   movimentação da corretora. Importe o XLSX do extrato para ver o saldo parado,
   para onde foi o dinheiro e o que não bate com a conta ou com os ativos
   cadastrados.
-- **Renda Fixa** (`/pf`): CDB e LCI/LCA com taxa CDI, IPCA + taxa ou prefixada.
+- **Renda Fixa** (`/pf/renda-fixa`): CDB e LCI/LCA com taxa CDI, IPCA + taxa ou prefixada.
   O valor aplicado aparece em destaque. CDI,
   IPCA e Selic ficam em Config → Taxas; as estimativas de IPCA e Selic também podem ser
   informadas no modal do investimento.

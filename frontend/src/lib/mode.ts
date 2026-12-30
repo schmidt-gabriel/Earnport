@@ -1,4 +1,4 @@
-// Two apps in one: the CNPJ side (everything under "/") and the CPF
+// Two apps in one: the CNPJ side (everything under "/pj") and the CPF
 // side (everything under "/pf"), swapped by the switch at the top of the
 // sidebar. They share the database; the PF collections carry the `_invest`
 // suffix.
@@ -43,7 +43,3 @@ export function saveMode(mode: Mode) {
     unsaved = mode;
   }
 }
-
-export const pendingRoute = (mode: Mode) => (mode === "pf" ? "/pf/pendencias" : "/pendencias");
-
-export const modeHome = (mode: Mode) => (mode === "pf" ? "/pf/geral" : "/");

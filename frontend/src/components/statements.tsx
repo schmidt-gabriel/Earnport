@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  BROKER_COLUMNS,
+  STATEMENT_EXAMPLE,
   TRANSFER_STATUS,
   parseBrokerRows,
   parseStatementCsv,
@@ -8,10 +10,11 @@ import {
   type StatementRow,
   type TransferMatch,
 } from "../lib/account";
-import { parseCompanyCsv } from "../lib/companyAccount";
+import { COMPANY_EXAMPLE, parseCompanyCsv } from "../lib/companyAccount";
 import { brl, fmtDate, num, pb } from "../lib/pb";
 import { anchor } from "../lib/pending";
 import { isZip, readXlsx } from "../lib/xlsx";
+import { ImportExample } from "./importing";
 import { Button, Card, Field, Input, Modal } from "./ui";
 
 // Pieces shared by the pages that import a statement.
@@ -34,9 +37,27 @@ export const WARN = "text-amber-600 dark:text-amber-400";
 export type Account = "bank" | "broker" | "company";
 
 const ACCOUNTS = {
-  bank: { collection: "account_transactions_invest", file: "Arquivo CSV", accept: ".csv,text/csv" },
-  company: { collection: "account_transactions", file: "Arquivo CSV", accept: ".csv,text/csv" },
-  broker: { collection: "broker_transactions_invest", file: "Arquivo XLSX", accept: ".xlsx" },
+  bank: {
+    collection: "account_transactions_invest",
+    file: "Arquivo CSV",
+    accept: ".csv,text/csv",
+    example: STATEMENT_EXAMPLE,
+    hint: "Saídas com sinal de menos.",
+  },
+  company: {
+    collection: "account_transactions",
+    file: "Arquivo CSV",
+    accept: ".csv,text/csv",
+    example: COMPANY_EXAMPLE,
+    hint: "Saldo do dia: entradas menos saídas do dia.",
+  },
+  broker: {
+    collection: "broker_transactions_invest",
+    file: "Arquivo XLSX",
+    accept: ".xlsx",
+    example: undefined,
+    hint: `Planilha com as colunas ${new Intl.ListFormat("pt-BR").format(BROKER_COLUMNS)}.`,
+  },
 };
 
 // The bank exports a CSV and the broker a spreadsheet. Each page takes only its
@@ -109,6 +130,7 @@ export function ImportModal({
         <Field label={ACCOUNTS[account].file}>
           <Input type="file" accept={ACCOUNTS[account].accept} onChange={(e) => readFile(e.target.files?.[0])} />
         </Field>
+        {!parsed && <ImportExample csv={ACCOUNTS[account].example}>{ACCOUNTS[account].hint}</ImportExample>}
         {parsed && first && last && (
           <div className="space-y-1 text-sm tabular-nums text-neutral-500 dark:text-neutral-400">
             <p>

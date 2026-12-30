@@ -6,6 +6,7 @@ import { useCollection } from "../lib/useCollection";
 import { brl, fromDateInput, num, pb } from "../lib/pb";
 import { BILLS, POWER, WATER } from "../lib/account";
 import {
+  CARD_EXAMPLE,
   barParts,
   categoryOf,
   categoryOptions,
@@ -26,7 +27,9 @@ import {
   type ParsedTransaction,
 } from "../lib/card";
 import { invoicesLabel, latestMonth, periodOf } from "../lib/period";
+import { usePicked } from "../lib/usePicked";
 import { ColumnChart } from "../components/charts";
+import { ImportButton, ImportExample } from "../components/importing";
 import {
   CategoryBreakdown,
   CategoryModal,
@@ -140,6 +143,7 @@ function ImportModal({
         <Field label="Arquivo CSV">
           <Input type="file" accept=".csv,text/csv" onChange={(e) => readFile(e.target.files?.[0])} />
         </Field>
+        {!parsed && <ImportExample csv={CARD_EXAMPLE}>Estornos com sinal de menos.</ImportExample>}
         {parsed && (
           <>
             <Field label="Mês da fatura">
@@ -294,7 +298,7 @@ export default function CreditCard() {
   const invoices = useCollection<CardInvoice>("card_invoices_invest", { sort: "-month" });
   const transactions = useCollection<CardTransaction>("card_transactions_invest", { sort: "date,merchant" });
   const ruleRecords = useCollection<CardRule>("card_rules_invest", { sort: "merchant" });
-  const [picked, setPicked] = useState("");
+  const [picked, setPicked] = usePicked();
   const [importing, setImporting] = useState(false);
   const [editing, setEditing] = useState<CardTransaction | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -371,9 +375,7 @@ export default function CreditCard() {
         period={period}
         onPeriod={setPicked}
       >
-        <Button className="whitespace-nowrap" disabled={!ready} onClick={() => setImporting(true)}>
-          Importar CSV
-        </Button>
+        <ImportButton disabled={!ready} onClick={() => setImporting(true)}>Importar fatura</ImportButton>
       </PeriodHeader>
 
       {!ready || !months.length ? (

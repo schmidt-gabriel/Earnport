@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { AssetDifferences, BrokerMovements } from "../components/BrokerMovements";
+import { ImportButton } from "../components/importing";
 import { GapWarnings, ImportModal, dayMonth } from "../components/statements";
-import { Button, Card, PageHeader } from "../components/ui";
+import { Card, PageHeader } from "../components/ui";
 import { useRates } from "../components/invest";
 import type { AccountRule, AccountTransaction, BrokerTransaction } from "../lib/account";
 import { matchAssets } from "../lib/assets";
@@ -17,6 +18,7 @@ import {
   type Investment,
   type Position,
 } from "../lib/invest";
+import { ROUTES } from "../lib/routes";
 import { readSortPref } from "../lib/useSortPref";
 import { brl, fmtDate } from "../lib/pb";
 import { useArrival } from "../lib/useArrival";
@@ -88,11 +90,11 @@ export default function InvestmentAccount() {
   const privateTotals = portfolioTotals(privatePositions);
   const tesouroTotals = portfolioTotals(tesouroPositions);
   const groups = [
-    { label: "Renda Fixa", to: "/pf", ...privateTotals, rows: titleRows(privatePositions) },
-    { label: "Tesouro Direto", to: "/pf/tesouro", ...tesouroTotals, rows: titleRows(tesouroPositions) },
+    { label: "Renda Fixa", to: ROUTES.pf.fixedIncome, ...privateTotals, rows: titleRows(privatePositions) },
+    { label: "Tesouro Direto", to: ROUTES.pf.tesouro, ...tesouroTotals, rows: titleRows(tesouroPositions) },
     {
       label: "Fundos Imobiliários",
-      to: "/pf/fiis",
+      to: ROUTES.pf.fiis,
       amount: variable.cost,
       value: variable.value,
       result: variable.change,
@@ -153,7 +155,7 @@ export default function InvestmentAccount() {
   return (
     <div className="space-y-6">
       <PageHeader title="Conta investimento" subtitle="Carteira e movimentação">
-        <Button onClick={() => setImporting(true)}>Importar extrato</Button>
+        <ImportButton onClick={() => setImporting(true)}>Importar extrato</ImportButton>
       </PageHeader>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-5">

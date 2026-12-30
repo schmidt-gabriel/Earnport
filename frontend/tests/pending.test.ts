@@ -55,13 +55,13 @@ test("the company statement tells what does not match, whatever the year", () =>
     ],
   });
   assert.deepEqual(lines(items).filter(([, kind]) => kind !== "Falta importar"), [
-    ["/conta", "Sem registro", "Fulano", "10/09/2025", -30],
-    ["/conta", "Diferença", "Energia Lua", "10/09/2026", -6],
-    ["/conta", "Fora do extrato", "Nota Exemplo", "Notas Fiscais · 14/08/2026", 101],
-    ["/conta", "Fora do extrato", "Hotel", "Despesas · 09/09/2026", -90],
+    ["/pj/conta", "Sem registro", "Fulano", "10/09/2025", -30],
+    ["/pj/conta", "Diferença", "Energia Lua", "10/09/2026", -6],
+    ["/pj/conta", "Fora do extrato", "Nota Exemplo", "Notas Fiscais · 14/08/2026", 101],
+    ["/pj/conta", "Fora do extrato", "Hotel", "Despesas · 09/09/2026", -90],
   ]);
-  assert.equal(only(items, "Sem registro")[0].to, "/conta?p=2025-09&t=old");
-  assert.equal(only(items, "Fora do extrato")[1].to, "/conta?p=2026-09&t=expenses%3Af");
+  assert.equal(only(items, "Sem registro")[0].to, "/pj/conta?p=2025-09&t=old");
+  assert.equal(only(items, "Fora do extrato")[1].to, "/pj/conta?p=2026-09&t=expenses%3Af");
   // From Oct 2025 to Aug 2026.
   assert.equal(only(items, "Falta importar").length, 11);
   assert.equal(only(items, "Falta importar")[0].label, "Outubro/2025 sem extrato");
@@ -72,7 +72,7 @@ test("personal expenses wait for their distribution before 2026 only", () => {
   const transactions = [row("a", "2025-12-05", "Pix enviado - Loja", -40), row("b", "2026-01-05", "Pix enviado - Loja", -50)];
   const months = (profits: CompanyData["profits"]) =>
     company({ transactions, rules, profits }).filter((i) => i.kind.endsWith("distribuição"));
-  assert.deepEqual(lines(months([])), [["/conta", "Adicionar distribuição", "Dezembro/2025", "1 lançamento", 40]]);
+  assert.deepEqual(lines(months([])), [["/pj/conta", "Adicionar distribuição", "Dezembro/2025", "1 lançamento", 40]]);
   const registered = (amount: number) => [{ id: "d", month: "2025-12-01 12:00:00.000Z", amount, notes: "Gastos pessoais" }];
   assert.deepEqual(months(registered(30)).map((i) => i.kind), ["Atualizar distribuição"]);
   assert.deepEqual(months(registered(40)), []);
@@ -92,12 +92,12 @@ test("only what is overdue and unpaid, once per bill", () => {
     ],
   });
   assert.deepEqual(lines(items), [
-    ["/despesas", "Atrasada", "Taxa", "06/03/2025", 10],
-    ["/despesas", "Atrasada", "aluguel", "06/10/2026", 1500],
-    ["/despesas", "Atrasada", "Internet", "09/10/2026", undefined],
+    ["/pj/despesas", "Atrasada", "Taxa", "06/03/2025", 10],
+    ["/pj/despesas", "Atrasada", "aluguel", "06/10/2026", 1500],
+    ["/pj/despesas", "Atrasada", "Internet", "09/10/2026", undefined],
   ]);
   assert.deepEqual(items.map((i) => i.usd), [true, false, false]);
-  assert.equal(items[2].to, "/despesas?p=2026-10&t=s2");
+  assert.equal(items[2].to, "/pj/despesas?p=2026-10&t=s2");
 });
 
 test("a service stays, a line per month, until each one is settled", () => {
@@ -105,18 +105,18 @@ test("a service stays, a line per month, until each one is settled", () => {
   const run = (expenses: Expense[] = [], more: object = {}) =>
     company({ services: [{ ...service, ...more }], expenses }).map((i) => [i.detail, i.to]);
   assert.deepEqual(run(), [
-    ["31/07/2026", "/despesas?p=2026-07&t=s"],
-    ["31/08/2026", "/despesas?p=2026-08&t=s"],
-    ["31/09/2026", "/despesas?p=2026-09&t=s"], // as Despesas writes it
+    ["31/07/2026", "/pj/despesas?p=2026-07&t=s"],
+    ["31/08/2026", "/pj/despesas?p=2026-08&t=s"],
+    ["31/09/2026", "/pj/despesas?p=2026-09&t=s"], // as Despesas writes it
   ]);
   assert.equal(new Set(company({ services: [service] }).map((i) => i.key)).size, 3);
   // Neither an older expense nor an unknown date brings up older months.
   assert.equal(run([expense("e", "2026-03-31", { payee: "Aluguel" })]).length, 3);
-  assert.deepEqual(run([], { created: undefined, exp_day: 5 }), [["05/10/2026", "/despesas?p=2026-10&t=s"]]);
+  assert.deepEqual(run([], { created: undefined, exp_day: 5 }), [["05/10/2026", "/pj/despesas?p=2026-10&t=s"]]);
   assert.deepEqual(run([expense("e", "2026-08-02", { payee: "ALUGUEL" })]).map(([day]) => day), ["31/07/2026", "31/09/2026"]);
   // The bill of the month stands for the service, late or not due yet.
   assert.deepEqual(run([expense("e", "2026-08-02", { payee: "Aluguel", scheduled: true })]).map(([, to]) => to), [
-    "/despesas?p=2026-07&t=s", "/despesas?p=2026-08&t=e", "/despesas?p=2026-09&t=s",
+    "/pj/despesas?p=2026-07&t=s", "/pj/despesas?p=2026-08&t=e", "/pj/despesas?p=2026-09&t=s",
   ]);
   const later = expense("e", "2026-10-28", { payee: "Aluguel", scheduled: true });
   assert.deepEqual(run([later], { exp_day: 5, created: importedAt("2026-10-01 12:00") }), []);
@@ -129,7 +129,7 @@ test("an IRRF off the rule tells by how much", () => {
       { id: "ok", month: "2026-06-10 12:00:00.000Z", amount: 60_000, irrf: 6000 },
     ],
   });
-  assert.deepEqual(lines(items), [["/lucros", "IRRF fora da regra", "Distribuição de lucros", "10/05/2026", -1000]]);
+  assert.deepEqual(lines(items), [["/pj/lucros", "IRRF fora da regra", "Distribuição de lucros", "10/05/2026", -1000]]);
 });
 
 // Balances that follow, so only the test at hand has something to say.
@@ -267,12 +267,25 @@ test("assets against the broker, and the titles themselves", () => {
     title("selic", { kind: "tesouro", indexer: "selic" }),
   ];
   assert.deepEqual(lines(personal({ investments })), [
-    ["/pf", "Vencido", "past", "14/10/2026", 100],
-    ["/pf", "Sem data de aplicação", "undated", "", 100],
-    ["/pf", "Estimativa pendente", "Informe IPCA estimado", "1 título", undefined],
+    ["/pf/renda-fixa", "Vencido", "past", "14/10/2026", 100],
+    ["/pf/renda-fixa", "Sem data de aplicação", "undated", "", 100],
+    ["/pf/renda-fixa", "Estimativa pendente", "Informe IPCA estimado", "1 título", undefined],
     ["/pf/tesouro", "Estimativa pendente", "Informe Selic estimada", "1 título", undefined],
   ]);
   const settings = [{ ipca_rate: 0, ipca_rate_set: true }];
   const [, , rate] = personal({ investments, settings });
   assert.deepEqual([rate.label, rate.to], ["Informe Selic estimada", "/pf/tesouro?t=selic"]);
+});
+
+test("the pages come in the order of the menu", () => {
+  const transactions = statement(["2026-10-01", "Pix enviado para Fulano", -5]);
+  const invoices = [{ id: "oct", month: "2026-10" }];
+  const purchases = [purchase("Xyz 1", 30, { invoice: "oct" })];
+  const broker = [{ id: "x", date: "2026-10-01 12:00:00.000Z", description: "COMPRA | CDB UM", amount: -90, balance: 0 }];
+  const title = { name: "Vencido", indexer: "cdi", rate_pct: 100, amount: 100, applied_at: "2026-09-01 12:00:00.000Z", maturity: "2026-10-01 12:00:00.000Z" } as const;
+  const investments: Investment[] = [{ ...title, id: "t", kind: "tesouro" }, { ...title, id: "c", kind: "cdb" }];
+  const pages = personal({ transactions, invoices, purchases, broker, investments }).map((i) => i.page);
+  assert.deepEqual([...new Set(pages)].filter((page) => page !== "/pf/geral"), [
+    "/pf/conta", "/pf/cartao", "/pf/conta-investimento", "/pf/renda-fixa", "/pf/tesouro",
+  ]);
 });

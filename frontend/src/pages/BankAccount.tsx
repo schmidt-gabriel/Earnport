@@ -6,6 +6,7 @@ import { useCollection } from "../lib/useCollection";
 import { brl, fmtDate, num } from "../lib/pb";
 import type { ProfitDistribution } from "../lib/types";
 import { isMonth, latestYear, periodOf } from "../lib/period";
+import { usePicked } from "../lib/usePicked";
 import { type CardInvoice, type CardTransaction } from "../lib/card";
 import {
   INVESTMENTS,
@@ -32,6 +33,7 @@ import {
   type ProfitMatch,
 } from "../lib/account";
 import { ColumnChart, LineChart } from "../components/charts";
+import { ImportButton } from "../components/importing";
 import {
   CategoryBreakdown,
   CategoryModal,
@@ -195,7 +197,7 @@ export default function BankAccount() {
   const invoices = useCollection<CardInvoice>("card_invoices_invest", { sort: "-month" });
   const purchases = useCollection<CardTransaction>("card_transactions_invest", { sort: "date,merchant" });
   const profits = useCollection<ProfitDistribution>("profit_distributions", { sort: "month" });
-  const [picked, setPicked] = useState("");
+  const [picked, setPicked] = usePicked();
   const [importing, setImporting] = useState(false);
   const [editing, setEditing] = useState<AccountTransaction | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -301,9 +303,7 @@ export default function BankAccount() {
         period={period}
         onPeriod={setPicked}
       >
-        <Button className="whitespace-nowrap" disabled={!ready} onClick={() => setImporting(true)}>
-          Importar extrato
-        </Button>
+        <ImportButton disabled={!ready} onClick={() => setImporting(true)}>Importar extrato</ImportButton>
       </PeriodHeader>
 
       {!ready || !last ? (
