@@ -57,6 +57,11 @@ const pj: CompanyData = {
   platforms: [{ id: id("platform"), name: "Exemplo", active: true }],
   // Added on September 30th in São Paulo, when it is already due, and on October 1st in UTC.
   services: [{ id: id("service"), name: "Aluguel", exp_day: 30, default_amount: 150, payment_type: "manual", created: "2026-10-01 01:30:00.000Z" }],
+  // The second quarter has no invoice any more; the third is not stored when it falls due.
+  taxes: [
+    { id: id("quarter1"), year: 2026, quarter: 1, revenue: 500, irpj: 12, irpj_adicional: 0, csll: 14.4, locked: false },
+    { id: id("quarter2"), year: 2026, quarter: 2, revenue: 700, irpj: 16.8, irpj_adicional: 0, csll: 20.16, locked: true },
+  ],
 };
 
 let balance = 1000;

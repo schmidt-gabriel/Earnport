@@ -9,6 +9,7 @@ import {
   irrfDiverges,
   irrfDueDate,
   irrfShare,
+  irrfShares,
   isTaxExpense,
   notesAfterEdit,
   overduePayments,
@@ -136,10 +137,19 @@ test("a service is not late for what was due before the day it was added", () =>
   // Added on the local day, whatever the date in UTC.
   assert.deepEqual(late(20, importedAt("2026-08-20 23:30")), ["2026-08-20", "2026-09-20"]);
   assert.deepEqual(late(20, importedAt("2026-08-21 00:30")), ["2026-09-20"]);
-  assert.deepEqual(late(31, importedAt("2026-08-31 23:30")), ["2026-08-31", "2026-09-31"]);
+  assert.deepEqual(late(31, importedAt("2026-08-31 23:30")), ["2026-08-31", "2026-09-30"]);
   // 01:30 UTC on the 21st is still the 20th in São Paulo.
   const west = new Date("2026-08-21T01:30:00Z").getDate() === 20;
   assert.deepEqual(late(20, "2026-08-21 01:30:00.000Z"), [...(west ? ["2026-08-20"] : []), "2026-09-20"]);
+});
+
+test("a service due on a day its month does not have is due on the last one", () => {
+  const on = (exp_day: number, month: string) => due(month, [], [service("Contador", exp_day)])[0][1];
+  assert.equal(on(31, "2026-09"), "2026-09-30");
+  assert.equal(on(30, "2027-02"), "2027-02-28");
+  assert.equal(on(29, "2028-02"), "2028-02-29");
+  assert.equal(on(31, "2026-12"), "2026-12-31");
+  assert.equal(on(5, "2026-12"), "2026-12-05");
 });
 
 test("a payment is registered today, or in its own month once that is past", () => {
@@ -148,8 +158,6 @@ test("a payment is registered today, or in its own month once that is past", () 
   assert.equal(on("2026-10-28"), "2026-10-15");
   assert.equal(on("2026-11-05"), "2026-10-15");
   assert.equal(on("2026-09-05"), "2026-09-05");
-  assert.equal(on("2026-09-31"), "2026-09-30");
-  assert.equal(on("2026-02-31"), "2026-02-28");
   assert.equal(on("2025-12-31"), "2025-12-31");
 });
 
@@ -192,6 +200,29 @@ test("each distribution owes its share of the month's IRRF", () => {
   assert.equal(irrfShare("2025-10-20", 90_000, stored), 0);
   assert.equal(irrfShare("", 90_000, stored), 0);
   assert.equal(irrfShare("2026-10-20", 0, stored), 0);
+});
+
+test("the shares of a month always add up to its DARF, the last one taking what is left", () => {
+  const thirds = ["2026-10-20", "2026-10-05", "2026-10-05"].map((day, i) => profit(`d${i}`, `${day} 12:00:00.000Z`, 20_000.01));
+  const shares = irrfShares(thirds);
+  assert.deepEqual([shares.get("d1"), shares.get("d2"), shares.get("d0")], [2000, 2000, 2000]);
+  const uneven = [profit("a", "2026-10-01", 33_333.33), profit("b", "2026-10-02", 33_333.33), profit("c", "2026-10-03", 33_333.38)];
+  assert.deepEqual([...irrfShares(uneven).values()], [3333.33, 3333.33, 3333.34]);
+  const total = [...irrfShares(uneven).values()].reduce((s, v) => s + Math.round(v * 100), 0);
+  assert.equal(total, 1_000_000); // R$ 10.000,00
+  // The form asks for one, new or stored, and gets the same.
+  assert.equal(irrfShare("2026-10-03", 33_333.38, uneven.slice(0, 2)), 3333.34);
+  assert.equal(irrfShare("2026-10-03", 33_333.38, uneven, "c"), 3333.34);
+  assert.deepEqual([...irrfShares([profit("a", "2026-10-01", 100)]).values()], [0]);
+  assert.equal(irrfShares([]).size, 0);
+});
+
+test("a cent of rounding between the records of a month is not a divergence", () => {
+  const stored = (last: number) =>
+    [profit("a", "2026-10-01", 33_333.33, 3333.33), profit("b", "2026-10-02", 33_333.33, 3333.33), profit("c", "2026-10-03", 33_333.38, last)];
+  assert.deepEqual(irrfDivergences(stored(3333.33)), []);
+  assert.deepEqual(irrfDivergences(stored(3333.3)).map((x) => [x.distribution.id, x.expected]), [["c", 3333.34]]);
+  assert.equal(irrfDivergences([profit("a", "2026-10-01", 60_000, 5999.99)]).length, 1);
 });
 
 test("a stored IRRF that is not its share is told, whatever the year", () => {

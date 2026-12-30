@@ -1,6 +1,11 @@
 package api
 
 import (
+	"encoding/json"
+	"fmt"
+	"net/http/httptest"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -55,6 +60,136 @@ func TestPreviewAssessesWithoutLocking(t *testing.T) {
 		}
 		if n := countRecords(t, app, "tax_periods"); n != c.saved {
 			t.Errorf("%s preview=%v: %d snapshots, want %d", c.day, c.preview, n, c.saved)
+		}
+	}
+}
+
+// call runs one of the tax endpoints as the app does.
+func call(t *testing.T, app core.App, handler func(core.App, *core.RequestEvent) error, method, address, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	out := httptest.NewRecorder()
+	re := new(core.RequestEvent)
+	re.Request = httptest.NewRequest(method, address, strings.NewReader(body))
+	re.Response = out
+	if err := handler(app, re); err != nil {
+		t.Error(err)
+	}
+	return out
+}
+
+// addYear stores the tax rates and an invoice in the first quarter of 2025, long due.
+func addYear(t *testing.T, app core.App) (platform string) {
+	t.Helper()
+	add(t, app, "settings", map[string]any{"csll_presumption": 0.32, "csll_rate": 0.09})
+	add(t, app, "platforms", map[string]any{"name": "Exemplo", "active": true})
+	p, err := app.FindFirstRecordByData("platforms", "name", "Exemplo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addInvoice(t, app, p.Id, 5000)
+	return p.Id
+}
+
+func addInvoice(t *testing.T, app core.App, platform string, amount float64) {
+	add(t, app, "imports", map[string]any{
+		"platform": platform, "amount_usd": 1000, "convert_day": "2025-02-10 12:00:00.000Z", "rate": 5, "amount_brl": amount,
+	})
+}
+
+func firstQuarter(t *testing.T, app core.App) quarterOut {
+	t.Helper()
+	var year computeResponse
+	out := call(t, app, computeTax, "GET", "/api/tax/compute?year=2025", "")
+	if err := json.Unmarshal(out.Body.Bytes(), &year); err != nil {
+		t.Fatal(err)
+	}
+	return year.Quarters[0]
+}
+
+// An invoice registered after the lock leaves the quarter as it was and shows beside
+// it, until the quarter is reopened and locked again.
+func TestLockedQuarterTellsWhatChanged(t *testing.T) {
+	app := newTestApp(t)
+	platform := addYear(t, app)
+	setLocked := func(locked bool) {
+		call(t, app, func(app core.App, re *core.RequestEvent) error { return setLock(app, re, locked) },
+			"POST", "/api/tax/lock", `{"year": 2025, "quarter": 1}`)
+	}
+	expect := func(when, status string, reopened bool, revenue, live, csll float64) {
+		t.Helper()
+		q := firstQuarter(t, app)
+		if q.Status != status || q.Reopened != reopened || q.Revenue != revenue || q.LiveRevenue != live || q.CSLL != csll {
+			t.Errorf("%s: got %+v", when, q)
+		}
+	}
+	expect("due", "locked", false, 5000, 5000, 144)
+	addInvoice(t, app, platform, 230.55)
+	expect("one more invoice", "locked", false, 5000, 5230.55, 144)
+	setLocked(false)
+	expect("reopened", "forecast", true, 5230.55, 5230.55, 150.64)
+	addInvoice(t, app, platform, 100)
+	expect("still open", "forecast", true, 5330.55, 5330.55, 153.52)
+	setLocked(true)
+	expect("locked again", "locked", false, 5330.55, 5330.55, 153.52)
+	if n := countRecords(t, app, "tax_periods"); n != 1 {
+		t.Errorf("%d snapshots", n)
+	}
+}
+
+func TestComputingAtOnceStoresAQuarterOnce(t *testing.T) {
+	app := newTestApp(t)
+	addYear(t, app)
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			call(t, app, computeTax, "GET", "/api/tax/compute?year=2025", "")
+		}()
+	}
+	wg.Wait()
+	if n := countRecords(t, app, "tax_periods"); n != 1 {
+		t.Errorf("%d snapshots of the same quarter", n)
+	}
+}
+
+// A backup may bring the same quarter twice, or one that is already stored, which
+// appending leaves as it is.
+func TestBackupWithARepeatedQuarter(t *testing.T) {
+	app := newTestApp(t)
+	keepOnePeriod(app)
+	restore := func(mode string, periods ...string) {
+		t.Helper()
+		mustImport(t, app, mode, `{"tax_periods": [`+strings.Join(periods, ",")+`]}`)
+	}
+	period := func(id string, total int, updated string) string {
+		return fmt.Sprintf(`{"id": "%015s", "year": 2025, "quarter": 1, "total": %d, "locked": true, "updated": "%s 12:00:00.000Z"}`, id, total, updated)
+	}
+	expect := func(when string, total float64) {
+		t.Helper()
+		if n := countRecords(t, app, "tax_periods"); n != 1 {
+			t.Fatalf("%s: %d snapshots", when, n)
+		}
+		if got := findPeriod(app, 2025, 1).GetFloat("total"); got != total {
+			t.Errorf("%s: total %v, want %v", when, got, total)
+		}
+	}
+	restore("overwrite", period("a", 10, "2025-05-02"), period("b", 20, "2025-05-01"))
+	expect("twice in the file", 10)
+	restore("append", period("c", 30, "2025-06-01"))
+	expect("appended", 10)
+	restore("overwrite", period("d", 40, "2025-04-30"))
+	expect("overwritten", 40)
+}
+
+// The same days as quarterDueDate in frontend/tests/taxes.test.ts.
+func TestDueDate(t *testing.T) {
+	for quarter, want := range map[[2]int]string{
+		{2026, 1}: "2026-04-30", {2026, 2}: "2026-07-31", {2026, 3}: "2026-10-30", {2026, 4}: "2027-01-29",
+		{2027, 2}: "2027-07-30", {2027, 3}: "2027-10-29",
+	} {
+		if got := dueDate(quarter[0], quarter[1]).Format("2006-01-02"); got != want {
+			t.Errorf("%v: %s, want %s", quarter, got, want)
 		}
 	}
 }

@@ -2,6 +2,7 @@ package api
 
 import (
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/pocketbase/pocketbase/core"
@@ -14,6 +15,34 @@ type quarterOut struct {
 	tax.QuarterResult
 	Status  string `json:"status"`   // "locked" | "forecast"
 	DueDate string `json:"due_date"` // YYYY-MM-DD
+	// What its invoices add up to now. A locked quarter keeps `revenue` as it was.
+	LiveRevenue float64 `json:"live_revenue"`
+	Reopened    bool    `json:"reopened"` // unlocked for correction, and not locked again yet
+}
+
+// assessment is held while quarters are computed and saved, so that two requests at
+// once do not both store the same one.
+var assessment sync.Mutex
+
+// keepOnePeriod settles a quarter that a backup from before the unique index brings
+// twice: there can be only one, and the one updated last stays, as in
+// migrations/1752160000_tax_period_unique.go. Appending never gets here with a quarter
+// already stored (uniqueKeys in import.go).
+func keepOnePeriod(app core.App) {
+	app.OnRecordCreate("tax_periods").BindFunc(func(e *core.RecordEvent) error {
+		stored := findPeriod(e.App, e.Record.GetInt("year"), e.Record.GetInt("quarter"))
+		if stored == nil || stored.Id == e.Record.Id {
+			return e.Next()
+		}
+		updated := e.Record.GetDateTime("updated") // empty on a new one
+		if !updated.IsZero() && updated.Time().Before(stored.GetDateTime("updated").Time()) {
+			return nil // not saved
+		}
+		if err := e.App.Delete(stored); err != nil {
+			return err
+		}
+		return e.Next()
+	})
 }
 
 // dueDate returns the IRPJ/CSLL payment due date for a quarter: the last
@@ -48,15 +77,16 @@ func findPeriod(app core.App, year, quarter int) *core.Record {
 }
 
 func snapshotToResult(rec *core.Record) tax.QuarterResult {
+	amount := func(field string) float64 { return tax.Round(rec.GetFloat(field)) }
 	return tax.QuarterResult{
-		Quarter:       int(rec.GetFloat("quarter")),
-		Revenue:       rec.GetFloat("revenue"),
-		BaseIRPJ:      rec.GetFloat("base_irpj"),
-		IRPJ:          rec.GetFloat("irpj"),
-		IRPJAdicional: rec.GetFloat("irpj_adicional"),
-		BaseCSLL:      rec.GetFloat("base_csll"),
-		CSLL:          rec.GetFloat("csll"),
-		Total:         rec.GetFloat("total"),
+		Quarter:       rec.GetInt("quarter"),
+		Revenue:       amount("revenue"),
+		BaseIRPJ:      amount("base_irpj"),
+		IRPJ:          amount("irpj"),
+		IRPJAdicional: amount("irpj_adicional"),
+		BaseCSLL:      amount("base_csll"),
+		CSLL:          amount("csll"),
+		Total:         amount("total"),
 	}
 }
 
@@ -91,6 +121,9 @@ func saveSnapshot(app core.App, year int, r tax.QuarterResult, locked bool) erro
 // With preview nothing is written: a past-due quarter without a record comes back
 // locked all the same, but is not saved.
 //
+// Every quarter carries the revenue its invoices add up to now, so that one that no
+// longer agrees with its snapshot can be told; reopening and locking it again takes it.
+//
 // Locked quarters contribute their frozen revenue to the cumulative IRPJ
 // presumption tiering so forecasts stay consistent.
 func enrichYear(app core.App, year int, params tax.Params, now time.Time, preview bool) ([]quarterOut, error) {
@@ -99,6 +132,7 @@ func enrichYear(app core.App, year int, params tax.Params, now time.Time, previe
 		return nil, err
 	}
 
+	live := revenue
 	periods := map[int]*core.Record{}
 	for q := 1; q <= 4; q++ {
 		if rec := findPeriod(app, year, q); rec != nil {
@@ -117,20 +151,19 @@ func enrichYear(app core.App, year int, params tax.Params, now time.Time, previe
 		due := dueDate(year, q)
 		rec := periods[q]
 
+		out[i] = quarterOut{QuarterResult: computed[i], Status: "forecast", DueDate: due.Format("2006-01-02"), LiveRevenue: live[i]}
 		switch {
 		case rec != nil && rec.GetBool("locked"):
-			out[i] = quarterOut{snapshotToResult(rec), "locked", due.Format("2006-01-02")}
+			out[i].QuarterResult, out[i].Status = snapshotToResult(rec), "locked"
 		case rec != nil: // explicitly unlocked -> forecast
-			out[i] = quarterOut{computed[i], "forecast", due.Format("2006-01-02")}
+			out[i].Reopened = true
 		case dateOnOrAfter(now, due) && computed[i].Revenue > 0: // auto-lock past-due with data
 			if !preview {
 				if err := saveSnapshot(app, year, computed[i], true); err != nil {
 					return nil, err
 				}
 			}
-			out[i] = quarterOut{computed[i], "locked", due.Format("2006-01-02")}
-		default:
-			out[i] = quarterOut{computed[i], "forecast", due.Format("2006-01-02")}
+			out[i].Status = "locked"
 		}
 	}
 	return out, nil

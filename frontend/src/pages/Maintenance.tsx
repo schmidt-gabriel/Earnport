@@ -4,6 +4,22 @@ import { pb } from "../lib/pb";
 import { useSubmit } from "../lib/useSubmit";
 import { Button, Card, ErrorText } from "../components/ui";
 
+interface RoutineResult {
+  created: number;
+  skipped: string[]; // automatic services without an amount
+  paid: number;
+  notified: number;
+  checking: boolean;
+  failed: string[]; // steps
+}
+
+const FAILED: Record<string, string> = {
+  register: "Não foi possível lançar todas as despesas dos serviços automáticos.",
+  pay: "Não foi possível quitar todos os pagamentos automáticos.",
+  maturity: "O webhook não recebeu os avisos de vencimento. Eles serão enviados de novo na próxima rotina.",
+  pending: "Não foi possível iniciar a conferência das pendências.",
+};
+
 // Manual trigger for the background routines that also run on the daily cron
 // (06:00) and at startup. Handy to post auto-debited service expenses right
 // away instead of waiting for the schedule.
@@ -11,14 +27,14 @@ export default function Maintenance() {
   const qc = useQueryClient();
   const { saving: running, error, run } = useSubmit();
   const [msg, setMsg] = useState("");
+  // What the routine itself could not do.
+  const [problems, setProblems] = useState<string[]>([]);
 
   function runAutoRegister() {
     setMsg("");
+    setProblems([]);
     run(async () => {
-      const data = await pb.send<{ created: number; paid: number; notified: number; checking: boolean }>(
-        "/api/maintenance/auto-register",
-        { method: "POST" },
-      );
+      const data = await pb.send<RoutineResult>("/api/maintenance/auto-register", { method: "POST" });
       // Refresh expenses so any newly posted/paid ones show up immediately.
       qc.invalidateQueries({ queryKey: ["expenses"] });
       const parts: string[] = [];
@@ -27,11 +43,13 @@ export default function Maintenance() {
       if (data.notified > 0) parts.push(`${data.notified} aviso(s) de vencimento enviado(s)`);
       // It takes a while, so it goes on after the answer.
       if (data.checking) parts.push("conferência das pendências iniciada");
-      setMsg(
-        parts.length > 0
-          ? `${parts.join(" · ")}.`
-          : "Nada a fazer: nenhum pagamento automático vencido em aberto nem aviso pendente.",
-      );
+      const problems = [
+        ...data.skipped.map((name) => `${name}: serviço automático sem valor, nada foi lançado. Informe o valor em Vencimentos.`),
+        ...data.failed.map((step) => FAILED[step]),
+      ];
+      setProblems(problems);
+      if (parts.length > 0) setMsg(`${parts.join(" · ")}.`);
+      else if (!problems.length) setMsg("Nada a fazer: nenhum pagamento automático vencido em aberto nem aviso pendente.");
     }, "Não foi possível rodar a rotina.");
   }
 
@@ -59,7 +77,9 @@ export default function Maintenance() {
       </Card>
 
       {msg && <p className="text-sm text-emerald-600 dark:text-emerald-400">{msg}</p>}
-      <ErrorText>{error}</ErrorText>
+      {[error, ...problems].map((text) => (
+        <ErrorText key={text}>{text}</ErrorText>
+      ))}
     </div>
   );
 }

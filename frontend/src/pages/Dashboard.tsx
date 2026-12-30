@@ -5,8 +5,11 @@ import { MONTH_SHORT } from "../lib/period";
 import { ROUTES } from "../lib/routes";
 import { useYear } from "../lib/year";
 import CompanyHeader from "../components/CompanyHeader";
-import type { Client, Expense, ImportRecord, ProfitDistribution, Remittance } from "../lib/types";
-import { expenseCountsInBrl, IRRF_MONTHLY_LIMIT, IRRF_START_YEAR } from "../lib/types";
+import { QueryState, queryState } from "../components/QueryState";
+import { Card } from "../components/ui";
+import type { Client, Expense, ImportRecord, ProfitDistribution, RecurringService, Remittance } from "../lib/types";
+import { expenseCountsInBrl, INVOICE_MONTHLY_LIMIT, IRRF_MONTHLY_LIMIT, IRRF_START_YEAR } from "../lib/types";
+import { useTaxLists, useTaxYear } from "../lib/useTaxYear";
 import { pb, brl, usd, fmtDate, num, quote } from "../lib/pb";
 import {
   DistributionMeter,
@@ -28,12 +31,8 @@ import { averageRate, categoryTotals, receivedByClient } from "../lib/yearFigure
 // has the same size so the grid lines up. No section headers: the subtitle
 // names the period and each card repeats it.
 
-const INVOICE_LIMIT = 50000; // where the accounting fee tier jumps (same as the month card)
-
 const yearOf = (d?: string) => (d ? Number(d.slice(0, 4)) : 0);
 const monthIdx = (d: string) => Number(d.slice(5, 7)) - 1;
-
-type Quarter = { quarter: number; irpj: number; irpj_adicional: number; csll: number; total: number };
 
 export default function Dashboard() {
   const { year } = useYear();
@@ -50,16 +49,14 @@ export default function Dashboard() {
   const dist = useCollection<ProfitDistribution>("profit_distributions", { sort: "month" });
   const clients = useCollection<Client>("clients", { sort: "name" });
 
-  const tax = useQuery<{ quarters: Quarter[]; year_total: number }>({
-    queryKey: ["tax", year],
-    queryFn: async () => {
-      const res = await fetch(`/api/tax/compute?year=${year}`, {
-        headers: { Authorization: pb.authStore.token },
-      });
-      if (!res.ok) throw new Error("falha");
-      return res.json();
-    },
-  });
+  const services = useCollection<RecurringService>("recurring_services", { sort: "exp_day" });
+  const taxLists = useTaxLists();
+  const tax = useTaxYear(year);
+  // All the cards read these. The assessment and the quote have their own state.
+  const state = queryState([
+    ...[imports, remittances, expenses, dist, clients, services].map((c) => c.list),
+    ...Object.values(taxLists),
+  ]);
 
   // Market quote, drawn as a rule across the effective-rate chart. Third-party
   // data: a failure just drops the rule, the chart still stands.
@@ -130,9 +127,19 @@ export default function Dashboard() {
     }));
   const avgRate = averageRate(year, yearImports);
 
+  const header = <CompanyHeader monthly title="Geral" subtitle={`cards de ${monthName.toLowerCase()}`} />;
+  if (state !== "ready") {
+    return (
+      <div className="space-y-4">
+        {header}
+        <QueryState state={state} what="os dados do CNPJ" />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
-      <CompanyHeader monthly title="Geral" subtitle={`cards de ${monthName.toLowerCase()}`} />
+      {header}
 
       <YearSummary />
 
@@ -143,19 +150,25 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <div className="flex h-full flex-col gap-4">
           <UpcomingPayments />
-          <ColumnChart
-            className="mt-auto"
-            title="Impostos por trimestre"
-            subtitle="IRPJ (com adicional) e CSLL do DARF"
-            data={quarters}
-            series={[
-              { key: "irpj", label: "IRPJ", color: "var(--viz-s1)" },
-              { key: "csll", label: "CSLL", color: "var(--viz-s2)" },
-            ]}
-            format={brl}
-            tick={brlTick}
-            stacked
-          />
+          {tax.data ? (
+            <ColumnChart
+              className="mt-auto"
+              title="Impostos por trimestre"
+              subtitle="IRPJ (com adicional) e CSLL do DARF"
+              data={quarters}
+              series={[
+                { key: "irpj", label: "IRPJ", color: "var(--viz-s1)" },
+                { key: "csll", label: "CSLL", color: "var(--viz-s2)" },
+              ]}
+              format={brl}
+              tick={brlTick}
+              stacked
+            />
+          ) : (
+            <Card className="mt-auto p-4">
+              <QueryState state={queryState([tax])} what="os impostos por trimestre" />
+            </Card>
+          )}
         </div>
 
         <div className="flex h-full flex-col gap-4">
@@ -187,7 +200,7 @@ export default function Dashboard() {
             ]}
             format={brl}
             tick={brlTick}
-            threshold={{ value: INVOICE_LIMIT, label: brlTick(INVOICE_LIMIT) }}
+            threshold={{ value: INVOICE_MONTHLY_LIMIT, label: brlTick(INVOICE_MONTHLY_LIMIT) }}
           />
         </div>
 

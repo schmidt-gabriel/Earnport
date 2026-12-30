@@ -109,14 +109,15 @@ erDiagram
 | `clients` | Clients and what each one pays | | Blocked while a remittance uses it |
 | `remittances` | USD received from a client | | |
 | `imports` | USD converted to BRL (Notas Fiscais), the revenue the taxes are computed on | | |
-| `tax_periods` | Snapshot of a quarter's IRPJ and CSLL, frozen while `locked` | None: the code keeps one per `year` and `quarter` | |
+| `tax_periods` | Snapshot of a quarter's IRPJ and CSLL, frozen while `locked` | `year` + `quarter` | |
 | `settings` | Tax rates and company data, in a single record | None: the code reads the first record | |
 
 Links made only in code:
 
 - **Imports to taxes:** `revenueByQuarter` (`backend/internal/api/tax.go`) sums `imports.amount_brl` by
   the quarter of `convert_day`. With the rates in `settings` it gives the taxes, which `enrichYear`
-  (`tax_periods.go`) saves once the quarter is due. A locked quarter no longer follows its imports.
+  (`tax_periods.go`) saves once the quarter is due. A locked quarter no longer follows its
+  imports: Impostos and Pendências tell when they add up to something else, or when it was left reopened.
 
 ### Expenses, profits and bank statement
 

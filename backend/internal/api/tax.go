@@ -63,29 +63,19 @@ func Register(app core.App) {
 		weekly.running.Unlock()
 		return e.Next()
 	})
+	keepOnePeriod(app)
 	var routine sync.Mutex // startup, cron and "Rodar agora" take turns
-	runAutoRegister := func() {
+	runAutoRegister := func() routineResult {
 		routine.Lock()
 		defer routine.Unlock()
-		if _, err := autoRegisterAutoServices(app); err != nil {
-			app.Logger().Warn("auto-register services failed", "err", err)
-		}
-		if _, err := autoPayScheduledAutoExpenses(app); err != nil {
-			app.Logger().Warn("auto-pay expenses failed", "err", err)
-		}
-		if _, err := notifyUpcomingMaturities(app, webhookClient, time.Now()); err != nil {
-			app.Logger().Warn("maturity notices failed", "err", err)
-		}
-		if _, err := weekly.start(time.Now()); err != nil {
-			app.Logger().Warn("pending notice failed", "err", err)
-		}
+		return runRoutine(app, webhookClient, weekly, time.Now())
 	}
 	app.OnServe().BindFunc(func(e *core.ServeEvent) error {
 		runAutoRegister()
 		return e.Next()
 	})
 	app.Cron().SetTimezone(time.Local) // it is UTC otherwise
-	app.Cron().MustAdd("autoRegister", "0 6 * * *", runAutoRegister)
+	app.Cron().MustAdd("autoRegister", "0 6 * * *", func() { runAutoRegister() })
 
 	registerCopies(app)
 
@@ -113,27 +103,10 @@ func Register(app core.App) {
 			// posts expenses for any due auto-debited service, marks due
 			// scheduled auto expenses as paid, sends pending maturity notices and
 			// starts the weekly check of what is pending, if still to be made.
-			// Returns {created, paid, notified, checking}.
+			// Always answers 200 with what each step did (routineResult): one that
+			// fails, as when the webhook is down, is in `failed`.
 			e.Router.POST("/api/maintenance/auto-register", func(re *core.RequestEvent) error {
-				routine.Lock()
-				defer routine.Unlock()
-				created, err := autoRegisterAutoServices(app)
-				if err != nil {
-					return apis.NewApiError(http.StatusInternalServerError, "auto-register failed", err)
-				}
-				paid, err := autoPayScheduledAutoExpenses(app)
-				if err != nil {
-					return apis.NewApiError(http.StatusInternalServerError, "auto-pay failed", err)
-				}
-				notified, err := notifyUpcomingMaturities(app, webhookClient, time.Now())
-				if err != nil {
-					return apis.NewApiError(http.StatusBadGateway, "maturity notices failed", err)
-				}
-				checking, err := weekly.start(time.Now())
-				if err != nil {
-					return apis.NewApiError(http.StatusInternalServerError, "pending notice failed", err)
-				}
-				return re.JSON(http.StatusOK, map[string]any{"created": created, "paid": paid, "notified": notified, "checking": checking})
+				return re.JSON(http.StatusOK, runAutoRegister())
 			}).Bind(apis.RequireAuth())
 
 			// POST /api/invest/notifications/test {url, app_url}
@@ -206,6 +179,8 @@ func computeTax(app core.App, re *core.RequestEvent) error {
 		return err
 	}
 
+	assessment.Lock()
+	defer assessment.Unlock()
 	preview := re.Request.URL.Query().Get("preview") == "true"
 	quarters, err := enrichYear(app, year, params, time.Now(), preview)
 	if err != nil {
@@ -221,7 +196,7 @@ func computeTax(app core.App, re *core.RequestEvent) error {
 		Year:      year,
 		Params:    params,
 		Quarters:  quarters,
-		YearTotal: total,
+		YearTotal: tax.Round(total),
 	})
 }
 
@@ -244,6 +219,8 @@ func setLock(app core.App, re *core.RequestEvent, locked bool) error {
 	if err != nil {
 		return err
 	}
+	assessment.Lock()
+	defer assessment.Unlock()
 	// Compute a fresh snapshot for the requested quarter.
 	quarters, err := enrichYear(app, p.Year, params, time.Now(), false)
 	if err != nil {
@@ -291,5 +268,8 @@ func revenueByQuarter(app core.App, year int) ([4]float64, error) {
 		revenue[q] += r.GetFloat("amount_brl")
 	}
 
+	for i := range revenue {
+		revenue[i] = tax.Round(revenue[i])
+	}
 	return revenue, nil
 }
