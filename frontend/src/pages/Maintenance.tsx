@@ -38,7 +38,8 @@ export default function Maintenance() {
         headers: { Authorization: pb.authStore.token },
       });
       if (!res.ok) throw new Error();
-      const data = (await res.json()) as RoutineResult;
+      // A backend from before the steps were told apart sends neither list.
+      const data: RoutineResult = { skipped: [], failed: [], ...(await res.json()) };
       // Refresh expenses so any newly posted/paid ones show up immediately.
       qc.invalidateQueries({ queryKey: ["expenses"] });
       const parts: string[] = [];
