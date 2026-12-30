@@ -171,6 +171,10 @@ func insertBackup(tx core.App, dump backupDump, appending bool, result *importRe
 				return err
 			}
 		}
+		before, err := tx.CountRecords(col)
+		if err != nil {
+			return err
+		}
 		for i, data := range dump[c.Name] {
 			rec := backupRecord(col, data, storedAs)
 			if m != nil {
@@ -186,7 +190,14 @@ func insertBackup(tx core.App, dump backupDump, appending bool, result *importRe
 			if m != nil {
 				m.added(rec)
 			}
-			result.Imported[c.Name]++
+		}
+		// Not one by one: a quarter that comes twice is stored once (keepOnePeriod).
+		after, err := tx.CountRecords(col)
+		if err != nil {
+			return err
+		}
+		if after > before {
+			result.Imported[c.Name] = int(after - before)
 		}
 	}
 	return nil
