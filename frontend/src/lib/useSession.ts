@@ -29,7 +29,8 @@ async function refresh() {
   try {
     const next = await pb.send("/api/collections/_superusers/auth-refresh", { method: "POST", requestKey: null });
     // Not through authRefresh(), which would sign in again who left meanwhile.
-    if (pb.authStore.token === token) pb.authStore.save(next.token, next.record);
+    // An answer cut short, as by leaving the page, comes as an empty one.
+    if (next.token && pb.authStore.token === token) pb.authStore.save(next.token, next.record);
   } catch {
     // Refused, `afterSend` has ended the session; without an answer it goes on.
     lastRefresh = 0;
