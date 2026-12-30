@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  BROKER_COLUMNS,
+  STATEMENT_EXAMPLE,
   accountCategoryOf,
   accountCategoryOptions,
   accountRuleMap,
   accountSummary,
   accountUnidentified,
-  balanceAt,
-  balanceCheck,
   brokerSummary,
   closingBalances,
   matchCardBills,
@@ -23,6 +23,14 @@ import { bank } from "./helpers";
 
 const HEADER = "Data;Hora;Descricao;Valor;Saldo";
 const csv = (...lines: string[]) => [HEADER, ...lines].join("\r\n");
+
+test("the import shows what it accepts", () => {
+  assert.deepEqual(parseStatementCsv(STATEMENT_EXAMPLE), [
+    { date: "2026-03-01 09:15:00.000Z", description: "Pix recebido de Fulano", amount: 500, balance: 1500 },
+    { date: "2026-03-02 18:40:12.000Z", description: "Pix enviado para Padaria Sol", amount: -35.9, balance: 1464.1 },
+  ]);
+  assert.equal(parseBrokerRows([BROKER_COLUMNS, [46370, "TED RECEBIDA", 10, 10]]).length, 1);
+});
 
 test("reads the statement oldest first, whatever the order of the file", () => {
   const lines = [
@@ -124,7 +132,7 @@ test("the top recipients join spellings, net of what came back", () => {
   );
 });
 
-test("balances: end of the period, at a moment, and the jumps between statements", () => {
+test("balances: end of the period and the jumps between statements", () => {
   const rows = [
     bank("2026-10-01 08:00", "A", 100, { balance: 100 }),
     bank("2026-10-01 18:00", "B", -30, { balance: 70 }),
@@ -132,8 +140,6 @@ test("balances: end of the period, at a moment, and the jumps between statements
   ];
   assert.deepEqual(closingBalances(rows, 10).map((b) => b.balance), [70, 40]);
   assert.deepEqual(closingBalances(rows, 7), [{ period: "2026-10", balance: 70 }, { period: "2026-11", balance: 40 }]);
-  assert.equal(balanceAt(rows, "2026-10-01 12:00:00.000Z")?.balance, 100);
-  assert.equal(balanceAt(rows, "2026-09-30 12:00:00.000Z"), undefined);
   assert.deepEqual(statementGaps(rows), [{ from: rows[1].date, to: rows[2].date, amount: -20 }]);
 });
 
@@ -227,36 +233,6 @@ test("a personal distribution of the company is not expected here, nor tells who
   const statement = [bank("2025-10-01", "PIX RECEBIDO Fulano", 700), bank("2025-10-31", "Z", -1)];
   assert.deepEqual(matchProfits(statement, [], profits), []);
   assert.equal(accountRuleMap(statement, [], profits).size, 0);
-});
-
-test("the typed balance is compared with the statement of that moment", () => {
-  const statement = [
-    bank("2026-10-01 08:00", "A", 100, { balance: 100.1 }),
-    bank("2026-10-02 08:00", "B", -30, { balance: 70.1 }),
-    bank("2026-10-03 08:00", "C", 5, { balance: 75.1 }),
-  ];
-  const check = (day: string, account_balance: number) => {
-    const { statement: at, difference, reached } = balanceCheck(statement, {
-      account_balance,
-      account_balance_at: `${day}:00.000Z`,
-    });
-    return [at?.description, difference, reached];
-  };
-  assert.deepEqual(check("2026-10-02 12:00", 70.1), ["B", 0, true]);
-  assert.deepEqual(check("2026-10-02 12:00", 70.3), ["B", 0.2, true]);
-  assert.deepEqual(check("2026-10-04 12:00", 60.1), ["C", -15, false]); // nothing later imported yet
-  assert.deepEqual(check("2026-10-03 08:00", 75.1), ["C", 0, false]);
-  assert.deepEqual(check("2026-10-03 07:00", 60.1), ["B", -10, false]); // typed on the last day imported
-  assert.deepEqual(check("2026-09-30 12:00", 50), [undefined, 0, true]); // typed before the statement starts
-  assert.deepEqual(check("2026-10-02 12:00", 0), ["B", -70.1, true]); // a typed zero counts
-});
-
-test("with no typed balance there is nothing to compare", () => {
-  const last = bank("2026-10-01", "A", 100, { balance: 100 });
-  const nothing = { at: "", typed: 0, statement: last, difference: 0, reached: false };
-  assert.deepEqual(balanceCheck([last]), nothing);
-  assert.deepEqual(balanceCheck([last], { account_balance: 0, account_balance_at: "" }), nothing);
-  assert.equal(balanceCheck([], { account_balance: 9, account_balance_at: "2026-10-01 10:00:00.000Z" }).difference, 0);
 });
 
 test("unidentified is what nobody named, not what was left so by hand", () => {

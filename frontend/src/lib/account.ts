@@ -58,6 +58,11 @@ const follows = (previous: StatementRow, next: StatementRow) =>
 
 const continuous = (rows: StatementRow[]) => rows.every((r, i) => i === 0 || follows(rows[i - 1], r));
 
+// What the import shows as the expected file.
+export const STATEMENT_EXAMPLE = `Data;Hora;Descricao;Valor;Saldo
+01/03/2026;09:15:00;Pix recebido de Fulano;500,00;1.500,00
+02/03/2026;18:40:12;Pix enviado para Padaria Sol;-35,90;1.464,10`;
+
 // Reads the bank's CSV (Data;Hora;Descricao;Valor;Saldo) and returns it oldest
 // first, whatever the order in the file. Each balance has to follow from the one
 // before, so a file with a missing or changed row is refused. Throws a message
@@ -105,7 +110,9 @@ function oldestFirst(rows: StatementRow[]) {
   return ordered;
 }
 
-const BROKER_HEADERS = ["LIQUIDACAO", "LANCAMENTO", "VALOR (R$)", "SALDO (R$)"];
+// As the import names them.
+export const BROKER_COLUMNS = ["Liquidação", "Lançamento", "Valor (R$)", "Saldo (R$)"];
+const BROKER_HEADERS = BROKER_COLUMNS.map(merchantKey);
 
 // Reads the broker's spreadsheet: the first table with those columns, up to its
 // first empty row (future entries come in another table below). Same guarantees
@@ -151,7 +158,7 @@ export const partyOf = (description: string) =>
 // Paying someone and being paid by them are categorized apart.
 export const partyKey = (t: StatementRow) => `${directionOf(t)}:${merchantKey(partyOf(t.description))}`;
 
-const isCardBill = (t: StatementRow) => t.amount < 0 && /^PAGAMENTO D[EA] FATURA/.test(merchantKey(t.description));
+export const isCardBill = (t: StatementRow) => t.amount < 0 && /^PAGAMENTO D[EA] FATURA/.test(merchantKey(t.description));
 
 function inferAccountCategory(t: StatementRow): string {
   const description = merchantKey(t.description);
@@ -256,31 +263,6 @@ export function statementGaps(transactions: StatementRow[]) {
   });
 }
 
-// Statement balance at a given moment, to compare with the one typed in then.
-export const balanceAt = (transactions: AccountTransaction[], moment: string) =>
-  transactions.filter((t) => t.date <= moment).at(-1);
-
-// The balance typed in by hand against the statement's at that same moment. With
-// none typed, `at` is "" and `statement` is its last transaction. `reached` tells
-// whether a later day was imported (the same one may be stored halfway): until then the difference may only be what
-// is not in the statement yet. Expects oldest first.
-export function balanceCheck(
-  transactions: AccountTransaction[],
-  settings?: { account_balance?: number; account_balance_at?: string },
-) {
-  const at = settings?.account_balance_at || "";
-  const typed = settings?.account_balance ?? 0;
-  const last = transactions.at(-1);
-  const statement = at ? balanceAt(transactions, at) : last;
-  return {
-    at,
-    typed,
-    statement,
-    difference: at && statement ? (cents(typed) - cents(statement.balance)) / 100 : 0,
-    reached: !!at && !!last && last.date.slice(0, 10) > at.slice(0, 10),
-  };
-}
-
 export interface BillMatch {
   month: string; // invoice month
   total: number;
@@ -340,16 +322,21 @@ export const cardBills = (transactions: AccountTransaction[], invoices: CardInvo
 export const billDate = (b: BillMatch, latest: string) =>
   b.paidAt || (b.elsewhere && b.month < latest ? b.month : latest);
 
-// Whether the statement should show the payment of a bill and does not: it covers the
-// due day (the month's last one when not set), which a weekend moves to Monday, and
-// goes on after it.
-export function billUnpaid(b: BillMatch, statement: { from: string; to: string }, dueDay = 0) {
-  if (b.paidAt || b.elsewhere || cents(b.total) <= 0) return false;
-  const [year, month] = b.month.split("-").map(Number);
+// The day the bill of a month is due: the month's last one when not set, and a
+// weekend moves it to Monday.
+export function billDueDate(billMonth: string, dueDay = 0) {
+  const [year, month] = billMonth.split("-").map(Number);
   const length = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const due = new Date(Date.UTC(year, month - 1, Math.min(dueDay || length, length)));
   while (due.getUTCDay() % 6 === 0) due.setUTCDate(due.getUTCDate() + 1);
-  const day = due.toISOString().slice(0, 10);
+  return due.toISOString().slice(0, 10);
+}
+
+// Whether the statement should show the payment of a bill and does not: it covers the
+// due day and goes on after it.
+export function billUnpaid(b: BillMatch, statement: { from: string; to: string }, dueDay = 0) {
+  if (b.paidAt || b.elsewhere || cents(b.total) <= 0) return false;
+  const day = billDueDate(b.month, dueDay);
   return statement.from.slice(0, 10) <= day && statement.to.slice(0, 10) > day;
 }
 

@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
-import { MONTHS, currentMonth, isMonth, monthOf } from "./period";
+import { currentMonth, isMonth, monthOf, periodLabel } from "./period";
 
 // Period of the CNPJ pages, picked in their header (components/CompanyHeader)
 // and shared by all of them, so it survives moving between pages. A load always
@@ -27,6 +27,6 @@ export function useYear() {
     year: Number(year),
     month: monthOf(period),
     // "2026" or "Janeiro de 2026"
-    periodName: isMonth(period) ? `${MONTHS[Number(period.slice(5)) - 1]} de ${year}` : year,
+    periodName: isMonth(period) ? periodLabel(period) : year,
   };
 }

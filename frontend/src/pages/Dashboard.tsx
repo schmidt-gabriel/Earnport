@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { useCollection } from "../lib/useCollection";
 import { MONTH_SHORT } from "../lib/period";
+import { ROUTES } from "../lib/routes";
 import { useYear } from "../lib/year";
 import CompanyHeader from "../components/CompanyHeader";
 import type { Client, Expense, ImportRecord, ProfitDistribution, Remittance } from "../lib/types";
@@ -131,7 +132,7 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-4">
-      <CompanyHeader monthly title="Geral" subtitle={`${year} · cards de ${monthName.toLowerCase()}`} />
+      <CompanyHeader monthly title="Geral" subtitle={`cards de ${monthName.toLowerCase()}`} />
 
       <YearSummary />
 
@@ -247,7 +248,7 @@ export default function Dashboard() {
       </div>
 
       <Link
-        to="/comparativo"
+        to={ROUTES.pj.comparison}
         className="inline-block py-2 text-sm text-neutral-500 underline underline-offset-4 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200"
       >
         Comparar os anos

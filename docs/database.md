@@ -361,8 +361,6 @@ erDiagram
         url notification_webhook_url
         number selic_rate
         bool selic_rate_set
-        number account_balance
-        date account_balance_at
         number card_closing_day
         number card_due_day
     }
@@ -398,7 +396,7 @@ erDiagram
 | `fii_dividends_invest` | Distributions received from a fund | | |
 | `broker_transactions_invest` | The broker's statement | | |
 | `notifications_invest` | Maturity notices already sent. Left out of exports and backups | `key` | |
-| `settings_invest` | Reference rates, account balance typed by hand, card days and webhook address, in a single record. `cash_balance` is no longer used | None: the code reads one record | |
+| `settings_invest` | Reference rates, card days and webhook address, in a single record. `cash_balance` is no longer used | None: the code reads one record | |
 
 Links made only in code:
 

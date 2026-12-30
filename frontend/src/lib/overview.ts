@@ -2,13 +2,19 @@
 import {
   CARD_BILL,
   accountCategoryOf,
+  billDueDate,
+  billUnpaid,
+  cardBills,
   cents,
-  matchCardBills,
+  isCardBill,
   partyOf,
   sideOf,
   type AccountTransaction,
+  type BillMatch,
 } from "./account";
 import { byPayee, categoryOf, type CardInvoice, type CardTransaction } from "./card";
+import { wholeMonths, type Period } from "./coverage";
+import { isMonth, monthLabel } from "./period";
 
 export interface SpentRow {
   id: string;
@@ -34,17 +40,16 @@ export function paidPurchases(
   invoices: CardInvoice[],
   purchases: CardTransaction[],
 ) {
-  const byInvoice = invoices.map((i) => {
-    const rows = purchases.filter((p) => p.invoice === i.id);
-    return { month: i.month, rows, total: rows.reduce((s, p) => s + p.amount, 0) };
-  });
-  const { bills } = matchCardBills(transactions, byInvoice);
+  const { bills } = cardBills(transactions, invoices, purchases);
   const paid = new Map<string, CardTransaction[]>();
   for (const bill of bills) {
     if (!bill.paidAt || cents(bill.paid) !== cents(bill.total)) continue;
-    const payment = transactions.find((t) => t.date === bill.paidAt && cents(t.amount) === -cents(bill.total));
-    const invoice = byInvoice.find((i) => i.month === bill.month);
-    if (payment && invoice) paid.set(payment.id, invoice.rows);
+    // Two invoices of one total may be paid at the same moment, each by its own payment.
+    const payment = transactions.find(
+      (t) => isCardBill(t) && !paid.has(t.id) && t.date === bill.paidAt && cents(t.amount) === -cents(bill.total),
+    );
+    const invoice = invoices.find((i) => i.month === bill.month);
+    if (payment && invoice) paid.set(payment.id, purchases.filter((p) => p.invoice === invoice.id));
   }
   return paid;
 }
@@ -80,6 +85,90 @@ export function spentByCategory(
   }
   for (const g of groups.values()) g.rows.sort((a, b) => a.date.localeCompare(b.date));
   return [...groups.values()].sort((a, b) => b.total - a.total);
+}
+
+export interface CardMonth {
+  month: string;
+  card: number; // the purchases, exactly the card's part of spentByCategory
+  payment: number; // paid, but with no invoice of that total to split
+  missing: string; // why there is neither, "" otherwise
+}
+
+// What went on the card in each month, by the same rule: an invoice counts, net of
+// refunds, in the month it is paid.
+export function cardByMonth(
+  months: string[],
+  transactions: AccountTransaction[],
+  accountRules: Map<string, string>,
+  cardRules: Map<string, string>,
+  paid: Map<string, CardTransaction[]>,
+  gapOf: (month: string) => string, // cardGap
+): CardMonth[] {
+  return months.map((month) => {
+    const ofMonth = transactions.filter((t) => t.date.startsWith(month));
+    const groups = spentByCategory(ofMonth, accountRules, cardRules, paid);
+    const card = groups.reduce((s, g) => s + g.card, 0);
+    const bill = groups.find((g) => g.category === CARD_BILL)?.account ?? 0;
+    const found = bill || groups.some((g) => g.rows.some((r) => r.source === "card"));
+    return { month, card, payment: bill, missing: found ? "" : gapOf(month) };
+  });
+}
+
+// Why a month has nothing on the card, from what is stored of its invoice.
+export function cardGap(
+  month: string,
+  bills: BillMatch[],
+  periods: Period[], // of the invoices
+  { from, to, today, dueDay }: { from: string; to: string; today: string; dueDay?: number }, // from, to: the statement
+) {
+  const state = periods.find((p) => p.month === month)?.state;
+  // Before the first invoice stored none is expected, as in the alerts.
+  if (!periods.length || month < periods[0].month) return "Sem fatura";
+  if (state === "missing") return "Fatura não importada";
+  const bill = bills.find((b) => b.month === month);
+  if (bill?.paidAt) return `Paga em ${monthLabel(bill.paidAt)}`;
+  if (bill?.elsewhere) return "Paga de outra forma";
+  // With no state it has not closed yet either.
+  if (!bill || !state || state === "open") return "Fatura em aberto";
+  if (cents(bill.total) <= 0) return "Sem valor a pagar";
+  if (billUnpaid(bill, { from, to }, dueDay)) return "Sem pagamento na conta";
+  return billDueDate(month, dueDay) >= today ? "A vencer" : "Extrato incompleto";
+}
+
+const AVERAGE_MONTHS = 12; // at most, a year
+const MIN_MONTHS = 2; // one alone is not an average
+
+export interface MonthlyAverage {
+  average: number;
+  months: number; // how many it is made of
+  change: number | null; // the month on screen against it: 0.12 is 12% above
+  soFar: boolean; // that month is still in progress
+}
+
+// The average of a monthly total: of the latest complete months before the one on
+// screen, which stays out to be compared, or of the complete ones of the whole year.
+// Complete as the forecast sees it (wholeMonths), so never a month in progress,
+// missing or imported halfway. Not the forecast's own average, which is only of
+// what repeats.
+export function monthlyAverage(
+  period: string,
+  statement: Period[],
+  totalOf: (month: string) => number,
+): MonthlyAverage | null {
+  const whole = wholeMonths(statement);
+  const months = isMonth(period)
+    ? whole.filter((m) => m < period).slice(-AVERAGE_MONTHS)
+    : whole.filter((m) => m.startsWith(period));
+  if (months.length < MIN_MONTHS) return null;
+  const average = months.reduce((s, m) => s + totalOf(m), 0) / months.length;
+  const state = isMonth(period) ? statement.find((p) => p.month === period)?.state : undefined;
+  const compared = average > 0 && (state === "complete" || state === "open");
+  return {
+    average,
+    months: months.length,
+    change: compared ? totalOf(period) / average - 1 : null,
+    soFar: state === "open",
+  };
 }
 
 // Where the most money went, by name and net of what came back, whether paid

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { merchantKey } from "../lib/card";
+import { inColumns } from "../lib/columns";
 import { brl, fmtDate, num, pct } from "../lib/pb";
-import { MONTHS, isMonth, monthLabel } from "../lib/period";
+import { MONTHS, isMonth, monthLabel, periodLabel } from "../lib/period";
 import { CardIcon, categoryIcon, type IconName } from "./cardIcons";
 import { Button, Card, Field, Input, Modal, PageHeader, Select } from "./ui";
 
@@ -94,6 +95,8 @@ export function Segmented({
 // the selected one. No month selected is the whole year; the selected month,
 // clicked again, clears, unless `monthRequired`. Without `months`, only the years.
 //
+// The subtitle starts with the period in words, as no month selected says little.
+//
 // PageHeader places the lists. Their size follows the header's own width too, so
 // that five years fit: beside the title from 61rem (in a smaller text up to
 // 68rem), and on one line below it from 44rem. Narrower than that, each list has
@@ -104,13 +107,15 @@ export function PeriodHeader({
   years,
   months,
   period,
+  shown = periodLabel(period),
   onPeriod,
   monthRequired = false,
   section = false,
   children,
 }: {
   title: string;
-  subtitle?: string;
+  subtitle?: string; // after the period
+  shown?: string; // the period in words
   years: string[];
   months?: string[]; // "YYYY-MM", of every year
   period: string; // "YYYY" or "YYYY-MM"
@@ -123,7 +128,14 @@ export function PeriodHeader({
   return (
     <PageHeader
       title={title}
-      subtitle={subtitle}
+      subtitle={
+        <>
+          <span className="font-medium text-neutral-800 dark:text-neutral-200">{shown}</span>
+          {shown && subtitle && " · "}
+          {/* The line is kept while the data loads. */}
+          {subtitle || (!shown && "\u00A0")}
+        </>
+      }
       section={section}
       center={
         // The height is kept while the data loads.
@@ -166,7 +178,10 @@ export function PeriodHeader({
   );
 }
 
-export function StatCards({ items }: { items: { label: string; value: number; icon: IconName }[] }) {
+// `note` is a small line below the value, in pieces: those at its end are left out
+// where they do not fit. One card with it makes room for it in all.
+export function StatCards({ items }: { items: { label: string; value: number; icon: IconName; note?: string[] }[] }) {
+  const noted = items.some((item) => item.note);
   return (
     <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
       {items.map((item) => (
@@ -176,12 +191,23 @@ export function StatCards({ items }: { items: { label: string; value: number; ic
             <CardIcon name={item.icon} size={16} />
           </div>
           <p className="mt-1 font-semibold tabular-nums sm:text-lg">{brl(item.value)}</p>
+          {noted && (
+            // Of one line: what wraps falls out of it.
+            <p className="mt-0.5 flex h-4 flex-wrap overflow-hidden text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
+              {item.note?.map((piece) => (
+                <span key={piece} className="whitespace-pre">{piece}</span>
+              ))}
+            </p>
+          )}
         </Card>
       ))}
     </div>
   );
 }
 
+// The card's own width lays it out: one line, or, where it is narrow (a phone, half
+// of a page), the bar below the name. A third of a page (`tight`) has the name on a
+// line of its own. Its rows follow (`stacked` in index.css).
 function CategoryRow({
   group,
   peak,
@@ -198,21 +224,25 @@ function CategoryRow({
   onEdit?: (id: string) => void;
 }) {
   const parts = group.parts.filter((p) => p.value > 0);
+  const share = total !== undefined;
   const width = (v: number) => `${peak > 0 ? (v / peak) * 100 : 0}%`;
   return (
-    <Card className="overflow-hidden">
+    <Card className="@container/category overflow-hidden">
       <div className="flex flex-wrap items-center">
         <button
           type="button"
           aria-expanded={open}
           onClick={onToggle}
-          className="flex min-w-0 flex-1 basis-80 items-center gap-4 px-4 py-3 text-left max-sm:flex-wrap max-sm:gap-y-2 hover:bg-neutral-50 dark:hover:bg-neutral-800/50"
+          className="grid min-w-0 flex-1 basis-80 grid-cols-[minmax(0,1fr)_minmax(3.5rem,auto)_2.75rem_1rem] items-center gap-x-2 gap-y-1 px-4 py-2 text-left tabular-nums tight:px-3 @xl/category:grid-cols-[11rem_minmax(0,1fr)_7rem_1rem] in-data-row:@xl/category:grid-cols-[13rem_minmax(0,1fr)_7rem_1rem] @xl/category:gap-x-4 @xl/category:gap-y-0 @xl/category:py-3 hover:bg-neutral-50 dark:hover:bg-neutral-800/50"
         >
-          <span className="flex min-w-0 flex-1 items-center gap-3 text-sm font-medium sm:w-44 sm:flex-none">
+          <span className="flex min-w-0 items-center gap-3 text-sm font-medium tight:[grid-area:1/1/2/5] @xl/category:row-span-2">
             <CardIcon name={categoryIcon(group.category)} />
-            <span className="min-w-0 sm:truncate">{group.category}</span>
+            <span className="min-w-0">{group.category}</span>
           </span>
-          <span className="flex h-4 min-w-0 flex-1 gap-0.5 max-sm:order-last max-sm:h-2 max-sm:basis-full" aria-hidden="true">
+          <span
+            className={`flex h-2 gap-0.5 tight:[grid-area:3/1/4/5] @xl/category:h-4 @xl/category:[grid-area:1/2/3/3] ${share ? "[grid-area:2/1/3/3]" : "[grid-area:2/1/3/4]"}`}
+            aria-hidden="true"
+          >
             {parts.map((p, i) => (
               <span
                 key={p.color}
@@ -221,18 +251,20 @@ function CategoryRow({
               />
             ))}
           </span>
-          <span className="shrink-0 text-right sm:w-28 tabular-nums">
-            <span className="block text-sm font-medium">{brl(group.total)}</span>
-            {total !== undefined && (
-              <span className="block text-xs text-neutral-500 dark:text-neutral-400">
-                {pct(total ? (group.total / total) * 100 : 0)}%
-              </span>
-            )}
+          <span
+            className={`text-right text-sm font-medium [grid-area:1/2/2/4] tight:text-left tight:[grid-area:2/1/3/3] ${share ? "@xl/category:[grid-area:1/3/2/4]" : "@xl/category:[grid-area:1/3/3/4]"}`}
+          >
+            {brl(group.total)}
           </span>
+          {share && (
+            <span className="text-right text-xs text-neutral-500 [grid-area:2/3/3/4] dark:text-neutral-400">
+              {pct(total ? (group.total / total) * 100 : 0)}%
+            </span>
+          )}
           <svg
             width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
             strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
-            className={`shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
+            className={`transition-transform [grid-area:1/4/3/5] tight:[grid-area:2/4/3/5] ${open ? "rotate-180" : ""}`}
           >
             <path d="m6 9 6 6 6-6" />
           </svg>
@@ -241,7 +273,7 @@ function CategoryRow({
       </div>
       {open && (
         <div className="overflow-x-auto border-t border-neutral-100 dark:border-neutral-800">
-          <table className="stack w-full text-sm lg:min-w-[550px]">
+          <table className="stack w-full text-sm lg:@xl/category:min-w-[550px]">
             <tbody>
               {group.rows.map((t) => (
                 <tr key={t.id} className="border-t border-neutral-100 first:border-t-0 dark:border-neutral-800">
@@ -280,12 +312,14 @@ export function CategoryBreakdown({
   legend = [],
   groups,
   total,
+  columns = false,
   onEdit,
 }: {
   title: string;
   legend?: { label: string; color: string }[];
   groups: SpendingGroup[];
   total?: number;
+  columns?: boolean; // two of them, where they fit (inColumns)
   onEdit?: (id: string) => void;
 }) {
   const [open, setOpen] = useState<Set<string>>(new Set());
@@ -298,8 +332,20 @@ export function CategoryBreakdown({
   }
 
   if (!groups.length) return null;
+  const { columns: lists, row } = columns ? inColumns(groups) : { columns: [groups], row: [] };
+  const card = (group: SpendingGroup) => (
+    <CategoryRow
+      key={group.category}
+      group={group}
+      peak={peak}
+      total={total}
+      open={open.has(group.category)}
+      onToggle={() => toggle(group.category)}
+      onEdit={onEdit}
+    />
+  );
   return (
-    <div>
+    <div className="@container/cards">
       <h2 className="text-lg font-semibold">{title}</h2>
       {legend.length > 0 && (
         <div className="mt-1 flex gap-4 text-xs text-neutral-500 dark:text-neutral-400">
@@ -312,17 +358,22 @@ export function CategoryBreakdown({
         </div>
       )}
       <div className="mt-3 space-y-2">
-        {groups.map((group) => (
-          <CategoryRow
-            key={group.category}
-            group={group}
-            peak={peak}
-            total={total}
-            open={open.has(group.category)}
-            onToggle={() => toggle(group.category)}
-            onEdit={onEdit}
-          />
-        ))}
+        {/* Each column is a list of its own, so opening a card only moves the ones below
+            it. Where there is no room for two, they follow each other. */}
+        {lists.length > 0 && (
+          <div className={`grid items-start gap-x-3 gap-y-2 ${lists.length > 1 ? "@min-[44rem]/cards:grid-cols-2" : ""}`}>
+            {lists.map((list, i) => (
+              <div key={i} className="min-w-0 space-y-2">
+                {list.map(card)}
+              </div>
+            ))}
+          </div>
+        )}
+        {row.length > 0 && (
+          <div data-row className="grid grid-cols-1 items-start gap-x-3 gap-y-2 @min-[44rem]/cards:grid-cols-3">
+            {row.map(card)}
+          </div>
+        )}
       </div>
     </div>
   );

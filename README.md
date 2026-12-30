@@ -86,12 +86,30 @@ The old `FABE_MASTER_*` variables remain accepted during migration.
 - **Geral** (`/pf/geral`): o que você recebeu e onde foi gasto, por mês ou ano,
   juntando conta e cartão. A fatura paga aparece dividida nas compras dela, sem
   contar duas vezes; sem a fatura importada, fica em uma linha só, "Cartão".
+- **Conta** (`/pf/conta`): importe o CSV do extrato
+  (`Data;Hora;Descricao;Valor;Saldo`). A tela mostra entradas e saídas por
+  categoria, o saldo, o que foi para a conta investimento e se cada fatura do
+  cartão bate com o pagamento (ou foi paga de outra forma). Compara também
+  o que entrou da empresa com a Distribuição de Lucros do lado CNPJ. Extratos que se sobrepõem não duplicam, e dias
+  faltando geram um aviso.
+- **Cartão** (`/pf/cartao`): importe o CSV da fatura
+  (`Data;Estabelecimento;Portador;Valor;Parcela`). A tela mostra os gastos por
+  categoria e as parcelas já contratadas das próximas faturas. A categoria é
+  inferida pela loja e pode ser corrigida para a loja toda ou só para uma compra.
+  Sem um mês selecionado, soma as faturas do ano e projeta as próximas: parcelas em aberto
+  mais a média das compras à vista das últimas 3 faturas.
+- **Previsão** (`/pf/previsao`): os próximos 6 meses, somando às parcelas do cartão
+  a média do que se repete (água, luz, mercado, combustível, assinaturas) no último
+  ano, ou nos meses que houver. Cada categoria ou nome pode ser trocado entre
+  "Repete" e "Avulso". Meses sem extrato, ou importados antes do fim, ficam fora da
+  média e aparecem em Geral; informe o fechamento e o vencimento da fatura em
+  Config → Cartão para valer também para o cartão.
 - **Conta investimento** (`/pf/conta-investimento`): valor atual, aplicado e
   resultado da carteira por modalidade e por ativo, o que pode ser resgatado e a
   movimentação da corretora. Importe o XLSX do extrato para ver o saldo parado,
   para onde foi o dinheiro e o que não bate com a conta ou com os ativos
   cadastrados.
-- **Renda Fixa** (`/pf`): CDB e LCI/LCA com taxa CDI, IPCA + taxa ou prefixada.
+- **Renda Fixa** (`/pf/renda-fixa`): CDB e LCI/LCA com taxa CDI, IPCA + taxa ou prefixada.
   O valor aplicado aparece em destaque. CDI,
   IPCA e Selic ficam em Config → Taxas; as estimativas de IPCA e Selic também podem ser
   informadas no modal do investimento.
@@ -100,24 +118,6 @@ The old `FABE_MASTER_*` variables remain accepted during migration.
 - **Fundos Imobiliários** (`/pf/fiis`): informe manualmente ticker, cotas, preço médio,
   cotação e proventos recebidos. A tela mostra o valor atual, a variação de
   preço e o histórico de proventos.
-- **Cartão** (`/pf/cartao`): importe o CSV da fatura
-  (`Data;Estabelecimento;Portador;Valor;Parcela`). A tela mostra os gastos por
-  categoria e as parcelas já contratadas das próximas faturas. A categoria é
-  inferida pela loja e pode ser corrigida para a loja toda ou só para uma compra.
-  Sem um mês selecionado, soma as faturas do ano e projeta as próximas: parcelas em aberto
-  mais a média das compras à vista das últimas 3 faturas.
-- **Conta** (`/pf/conta`): importe o CSV do extrato
-  (`Data;Hora;Descricao;Valor;Saldo`). A tela mostra entradas e saídas por
-  categoria, o saldo, o que foi para a conta investimento e se cada fatura do
-  cartão bate com o pagamento (ou foi paga de outra forma). Compara também
-  o que entrou da empresa com a Distribuição de Lucros do lado CNPJ. Extratos que se sobrepõem não duplicam, e dias
-  faltando geram um aviso. Informe o saldo atual para comparar com o extrato.
-- **Previsão** (`/pf/previsao`): os próximos 6 meses, somando às parcelas do cartão
-  a média do que se repete (água, luz, mercado, combustível, assinaturas) no último
-  ano, ou nos meses que houver. Cada categoria ou nome pode ser trocado entre
-  "Repete" e "Avulso". Meses sem extrato, ou importados antes do fim, ficam fora da
-  média e aparecem em Geral; informe o fechamento e o vencimento da fatura em
-  Config → Cartão para valer também para o cartão.
 
 Uma possível evolução futura é atualizar cotações e importar proventos
 automaticamente. A versão atual usa somente os valores informados pelo usuário.
