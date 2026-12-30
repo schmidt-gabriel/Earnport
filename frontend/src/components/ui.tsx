@@ -143,11 +143,14 @@ export function FormActions({
 const fieldClass =
   "w-full min-w-0 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-base text-neutral-900 placeholder-neutral-400 outline-none focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:placeholder-neutral-500 dark:focus:border-neutral-400 dark:focus:ring-neutral-400 max-lg:min-h-10.5 lg:text-sm";
 
-// A year typed halfway ("0026") or with a digit too many is a date all the same.
+// A year typed halfway ("0026") or with a digit too many is a date all the same. One
+// already stored is left alone, not to hold the other fields of the form.
 const DATE_LIMITS = { min: "2000-01-01", max: "2099-12-31" };
 
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={fieldClass} {...(props.type === "date" && DATE_LIMITS)} {...props} />;
+  const stored = useRef(props.value);
+  const limits = props.type === "date" && props.value !== stored.current && DATE_LIMITS;
+  return <input className={fieldClass} {...limits} {...props} />;
 }
 
 // Cents-first money field: typed digits fill from the right ("1099" ->
