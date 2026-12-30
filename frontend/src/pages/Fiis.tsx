@@ -84,7 +84,7 @@ export default function Fiis() {
   function openNewFii() {
     setEditingFii(null);
     setFiiForm(emptyFii);
-    saving.setError("");
+    saving.reset();
     setFiiOpen(true);
   }
 
@@ -100,14 +100,14 @@ export default function Fiis() {
       quoted_at: toDateInput(fii.quoted_at),
       notes: fii.notes ?? "",
     });
-    saving.setError("");
+    saving.reset();
     setFiiOpen(true);
   }
 
   async function saveFii(e: React.FormEvent) {
     e.preventDefault();
     const ticker = fiiForm.ticker.trim().toUpperCase();
-    if (fiis.some((fii) => fii.ticker === ticker && fii.id !== editingFii?.id)) {
+    if (fiis.some((fii) => fii.ticker === ticker && fii.id !== (editingFii?.id ?? saving.recordId))) {
       saving.setError("Ticker já cadastrado.");
       return;
     }
@@ -123,7 +123,7 @@ export default function Fiis() {
     };
     const done = await saving.run(
       () =>
-        editingFii ? holdings.update.mutateAsync({ id: editingFii.id, data }) : holdings.create.mutateAsync(data),
+        editingFii ? holdings.update.mutateAsync({ id: editingFii.id, data }) : holdings.create.mutateAsync({ id: saving.recordId, ...data }),
       "Não foi possível salvar o FII.",
     );
     if (done) setFiiOpen(false);
@@ -132,7 +132,7 @@ export default function Fiis() {
   function openNewDividend(fiiId = fiis[0]?.id ?? "") {
     setEditingDividend(null);
     setDividendForm({ ...emptyDividend, fii: fiiId });
-    saving.setError("");
+    saving.reset();
     setDividendOpen(true);
   }
 
@@ -144,7 +144,7 @@ export default function Fiis() {
       amount: String(dividend.amount),
       notes: dividend.notes ?? "",
     });
-    saving.setError("");
+    saving.reset();
     setDividendOpen(true);
   }
 
@@ -160,7 +160,7 @@ export default function Fiis() {
       () =>
         editingDividend
           ? payments.update.mutateAsync({ id: editingDividend.id, data })
-          : payments.create.mutateAsync(data),
+          : payments.create.mutateAsync({ id: saving.recordId, ...data }),
       "Não foi possível salvar o provento.",
     );
     if (done) setDividendOpen(false);

@@ -60,7 +60,7 @@ import {
 } from "../lib/types";
 import { anchor } from "../lib/pending";
 import { useArrival } from "../lib/useArrival";
-import { useCollection, usePlatforms } from "../lib/useCollection";
+import { reload, useCollection, usePlatforms } from "../lib/useCollection";
 import { MONTHS, isMonth, monthYear } from "../lib/period";
 import { useYear } from "../lib/year";
 
@@ -684,9 +684,7 @@ export default function CompanyAccount() {
         for (const t of list) await setLink(t, mark);
       }
     } finally {
-      await Promise.all(
-        ["account_rules", "account_transactions"].map((name) => queryClient.invalidateQueries({ queryKey: [name] })),
-      );
+      await reload(queryClient, "account_rules", "account_transactions");
     }
   }
 
@@ -696,7 +694,7 @@ export default function CompanyAccount() {
         await pb.collection("expenses").update(r.key.split(":")[1], { paid_elsewhere: true }, { requestKey: null });
       }
     } finally {
-      await queryClient.invalidateQueries({ queryKey: ["expenses"] });
+      await reload(queryClient, "expenses");
     }
   }
 
@@ -728,7 +726,7 @@ export default function CompanyAccount() {
         for (const d of repeated) await collection.delete(d.id, options);
       }
     } finally {
-      await queryClient.invalidateQueries({ queryKey: ["profit_distributions"] });
+      await reload(queryClient, "profit_distributions");
     }
   }
 

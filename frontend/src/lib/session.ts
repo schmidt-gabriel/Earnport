@@ -1,3 +1,8 @@
+// How long to wait for an answer: enough for a record on a bad connection, and more for
+// what goes through a whole statement or database.
+export const answerTimeout = (path: string) =>
+  /^\/api\/(collections\/|batch$)/.test(path) ? 30_000 : 5 * 60_000;
+
 // When to renew the login, which lasts 24 hours from the last time: now and then while in
 // use, and when the app comes back to the front, not on every switch of window.
 const EVERY = 10 * 60_000;

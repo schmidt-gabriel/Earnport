@@ -89,7 +89,7 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
   function openNew() {
     setEditing(null);
     setForm(tesouro ? emptyTesouro : empty);
-    saving.setError("");
+    saving.reset();
     setOpen(true);
   }
 
@@ -107,7 +107,7 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
       liquidity: inv.liquidity ?? "maturity",
       maturity: toDateInput(inv.maturity),
     });
-    saving.setError("");
+    saving.reset();
     setOpen(true);
   }
 
@@ -142,7 +142,7 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
         if (typed !== undefined) await saveReference(form.indexer, typed === "" ? null : Number(typed));
       }
       if (editing) await update.mutateAsync({ id: editing.id, data });
-      else await create.mutateAsync(data);
+      else await create.mutateAsync({ id: saving.recordId, ...data });
     }, "Não foi possível salvar o investimento.");
     if (done) setOpen(false);
   }

@@ -59,7 +59,7 @@ export default function NewCompanyRecord({
   );
   const [usd, setUsd] = useState("");
   const [created, setCreated] = useState(""); // record key: from then on only the link is tried again
-  const { saving, error, setError, run } = useSubmit();
+  const { saving, error, setError, run, recordId } = useSubmit();
   const rate = Number(usd) > 0 ? amount / Number(usd) : 0;
 
   async function save(e: React.FormEvent) {
@@ -71,15 +71,15 @@ export default function NewCompanyRecord({
       if (key) {
         // Already there.
       } else if (isExpense) {
-        const record = await expenses.create.mutateAsync({
-          date, payee, category, amount, currency: "BRL", notes: "", payment_type: "manual", scheduled: false, paid: true,
+        await expenses.create.mutateAsync({
+          id: recordId, date, payee, category, amount, currency: "BRL", notes: "", payment_type: "manual", scheduled: false, paid: true,
         });
-        key = `expenses:${record.id}`;
+        key = `expenses:${recordId}`;
       } else {
-        const record = await imports.create.mutateAsync({
-          platform, amount_usd: Number(usd), convert_day: date, rate, amount_brl: amount, notes: "",
+        await imports.create.mutateAsync({
+          id: recordId, platform, amount_usd: Number(usd), convert_day: date, rate, amount_brl: amount, notes: "",
         });
-        key = `imports:${record.id}`;
+        key = `imports:${recordId}`;
       }
       setCreated(key);
       if (!proLabore) await transactions.update.mutateAsync({ id: t.id, data: { link: key } });

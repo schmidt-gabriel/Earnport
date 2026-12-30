@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { endsSession, refreshDue } from "../src/lib/session";
+import { answerTimeout, endsSession, refreshDue } from "../src/lib/session";
 
 const MINUTE = 60_000;
 
@@ -17,4 +17,11 @@ test("only the refusal of the token in use ends the session", () => {
   assert.equal(endsSession(401, "old", "a"), false);
   assert.equal(endsSession(401, undefined, ""), false);
   for (const status of [200, 400, 403, 502]) assert.equal(endsSession(status, "a", "a"), false);
+});
+
+test("an import waits longer for its answer than a record", () => {
+  const record = answerTimeout("/api/collections/imports/records");
+  assert.equal(answerTimeout("/api/batch"), record);
+  for (const heavy of ["/api/card/import", "/api/account/import", "/api/maintenance/auto-register"])
+    assert.ok(answerTimeout(heavy) > record);
 });

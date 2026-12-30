@@ -75,7 +75,7 @@ export default function Remittances() {
   function openNew() {
     setEditing(null);
     setForm({ ...empty, pay_day: todayInput() });
-    saving.setError("");
+    saving.reset();
     setOpen(true);
   }
   function openEdit(r: Remittance) {
@@ -87,7 +87,7 @@ export default function Remittances() {
       pay_day: toDateInput(r.pay_day),
       notes: r.notes ?? "",
     });
-    saving.setError("");
+    saving.reset();
     setOpen(true);
   }
   async function submit(e: React.FormEvent) {
@@ -98,7 +98,7 @@ export default function Remittances() {
       pay_day: fromDateInput(form.pay_day as string),
     };
     const done = await saving.run(
-      () => (editing ? update.mutateAsync({ id: editing.id, data }) : create.mutateAsync(data)),
+      () => (editing ? update.mutateAsync({ id: editing.id, data }) : create.mutateAsync({ id: saving.recordId, ...data })),
       "Não foi possível salvar a remessa.",
     );
     if (done) setOpen(false);
