@@ -51,31 +51,38 @@ type statementRow struct {
 
 // registerAccountRoutes wires the import of bank (PF and CNPJ) and broker statements.
 //
-//	POST /api/account/import {account, transactions, preview} -> replaces the period
-//	they cover and tells what changed; with preview it only tells
+//	POST /api/account/import {account, transactions} -> replaces the period they
+//	cover and tells what changed
+//	POST /api/account/import/preview -> the same answer, with nothing written. A route
+//	of its own: a backend without it refuses the request instead of importing.
 func registerAccountRoutes(app core.App, e *core.ServeEvent) {
-	e.Router.POST("/api/account/import", func(re *core.RequestEvent) error {
-		var in struct {
-			Account      string               `json:"account"`
-			Transactions []accountTransaction `json:"transactions"`
-			Preview      bool                 `json:"preview"`
-		}
-		if err := json.NewDecoder(re.Request.Body).Decode(&in); err != nil {
-			return apis.NewBadRequestError("invalid JSON body", err)
-		}
-		collection, ok := statementCollections[in.Account]
-		if !ok {
-			return apis.NewBadRequestError("account must be 'bank', 'broker' or 'company'", nil)
-		}
-		if len(in.Transactions) == 0 {
-			return apis.NewBadRequestError("nenhum lançamento para importar", nil)
-		}
-		change, err := replaceStatementPeriod(app, collection, in.Transactions, in.Preview)
-		if err != nil {
-			return apis.NewApiError(http.StatusUnprocessableEntity, err.Error(), nil)
-		}
-		return re.JSON(http.StatusOK, change)
-	}).Bind(apis.RequireAuth())
+	handler := func(preview bool) func(*core.RequestEvent) error {
+		return func(re *core.RequestEvent) error { return importStatement(app, re, preview) }
+	}
+	e.Router.POST("/api/account/import", handler(false)).Bind(apis.RequireAuth())
+	e.Router.POST("/api/account/import/preview", handler(true)).Bind(apis.RequireAuth())
+}
+
+func importStatement(app core.App, re *core.RequestEvent, preview bool) error {
+	var in struct {
+		Account      string               `json:"account"`
+		Transactions []accountTransaction `json:"transactions"`
+	}
+	if err := json.NewDecoder(re.Request.Body).Decode(&in); err != nil {
+		return apis.NewBadRequestError("invalid JSON body", err)
+	}
+	collection, ok := statementCollections[in.Account]
+	if !ok {
+		return apis.NewBadRequestError("account must be 'bank', 'broker' or 'company'", nil)
+	}
+	if len(in.Transactions) == 0 {
+		return apis.NewBadRequestError("nenhum lançamento para importar", nil)
+	}
+	change, err := replaceStatementPeriod(app, collection, in.Transactions, preview)
+	if err != nil {
+		return apis.NewApiError(http.StatusUnprocessableEntity, err.Error(), nil)
+	}
+	return re.JSON(http.StatusOK, change)
 }
 
 // replaceStatementPeriod stores a statement (oldest transaction first) in place of

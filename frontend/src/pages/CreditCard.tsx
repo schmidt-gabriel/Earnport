@@ -26,6 +26,7 @@ import {
   type MonthInvoice,
   type ParsedTransaction,
 } from "../lib/card";
+import { decodeText, failureReason } from "../lib/importFile";
 import { invoicesLabel, latestMonth, periodOf } from "../lib/period";
 import { usePicked } from "../lib/usePicked";
 import { ColumnChart } from "../components/charts";
@@ -99,7 +100,7 @@ function ImportModal({
     setError("");
     if (!file) return;
     try {
-      setParsed(parseCardCsv(await file.text()));
+      setParsed(parseCardCsv(decodeText(new Uint8Array(await file.arrayBuffer()))));
       setMonth(monthFromFilename(file.name));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Não foi possível ler o CSV.");
@@ -131,8 +132,8 @@ function ImportModal({
         ),
       );
       onImported(month);
-    } catch {
-      setError("Não foi possível importar a fatura.");
+    } catch (e) {
+      setError(failureReason(e, "Não foi possível importar a fatura."));
       setSaving(false);
     }
   }
