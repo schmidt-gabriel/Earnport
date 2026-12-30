@@ -79,7 +79,7 @@ export default function Maintenance() {
       </Card>
 
       {msg && <p className="text-sm text-emerald-600 dark:text-emerald-400">{msg}</p>}
-      {[error, ...problems].map((text) => (
+      {[...new Set([error, ...problems])].map((text) => (
         <ErrorText key={text}>{text}</ErrorText>
       ))}
     </div>
