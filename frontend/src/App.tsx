@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { pb } from "./lib/pb";
-import { modeHome, savedMode } from "./lib/mode";
+import { savedMode } from "./lib/mode";
+import { ROUTES, redirectOf } from "./lib/routes";
 import { YearProvider } from "./lib/year";
 import Layout from "./components/Layout";
 import Login from "./pages/Login";
@@ -23,13 +24,15 @@ import CreditCard from "./pages/CreditCard";
 import Forecast from "./pages/Forecast";
 import Pending from "./pages/Pending";
 
-// Landing route. The CNPJ Dashboard owns "/", so a reload while the CPF
-// side was in use is bounced over to it. It has to be a component (not
-// an inline ternary in the `element` prop): that prop is built when App
-// renders, which a route change does not do, so the decision would be frozen
-// at whatever the mode was on the first render.
-function Home() {
-  return savedMode() === "pf" ? <Navigate to={modeHome("pf")} replace /> : <Dashboard />;
+const { pj, pf } = ROUTES;
+
+// An address without a page of its own: "/", a bare side, or one that moved. Outside
+// the Layout, which would remember the wrong side. It has to be a component, as an
+// element built by App would be frozen at the side of its first render.
+function Elsewhere() {
+  const { pathname, search, hash } = useLocation();
+  const to = redirectOf(pathname, search, savedMode());
+  return to ? <Navigate to={{ pathname: to, search, hash }} replace /> : null;
 }
 
 export default function App() {
@@ -41,30 +44,29 @@ export default function App() {
     <YearProvider>
       <Routes>
         <Route element={<Layout />}>
-          {/* Dashboard is the landing page of the CNPJ side: month + year
-              summary + charts. */}
-          <Route index element={<Home />} />
-          <Route path="remessas" element={<Remittances />} />
-          <Route path="importacoes" element={<Imports />} />
-          <Route path="despesas" element={<Expenses />} />
-          <Route path="conta" element={<CompanyAccount />} />
-          <Route path="lucros" element={<ProfitDistributions />} />
-          <Route path="impostos" element={<Taxes />} />
-          <Route path="comparativo" element={<YearComparison />} />
-          <Route path="pendencias" element={<Pending />} />
-          <Route path="pf/pendencias" element={<Pending />} />
-          <Route path="config/:section?" element={<Config />} />
+          <Route path={pj.overview} element={<Dashboard />} />
+          <Route path={pj.remittances} element={<Remittances />} />
+          <Route path={pj.imports} element={<Imports />} />
+          <Route path={pj.expenses} element={<Expenses />} />
+          <Route path={pj.account} element={<CompanyAccount />} />
+          <Route path={pj.profits} element={<ProfitDistributions />} />
+          <Route path={pj.taxes} element={<Taxes />} />
+          <Route path={pj.comparison} element={<YearComparison />} />
+          <Route path={pj.pending} element={<Pending />} />
 
-          {/* CPF: geral, conta investimento, renda fixa, FIIs, conta, cartão e previsão. */}
-          <Route path="pf/geral" element={<PersonalOverview />} />
-          <Route path="pf/conta-investimento" element={<InvestmentAccount />} />
-          <Route path="pf" element={<Investments key="renda-fixa" />} />
-          <Route path="pf/tesouro" element={<Investments key="tesouro" tesouro />} />
-          <Route path="pf/fiis" element={<Fiis />} />
-          <Route path="pf/conta" element={<BankAccount />} />
-          <Route path="pf/cartao" element={<CreditCard />} />
-          <Route path="pf/previsao" element={<Forecast />} />
+          <Route path={pf.overview} element={<PersonalOverview />} />
+          <Route path={pf.investmentAccount} element={<InvestmentAccount />} />
+          <Route path={pf.fixedIncome} element={<Investments key="renda-fixa" />} />
+          <Route path={pf.tesouro} element={<Investments key="tesouro" tesouro />} />
+          <Route path={pf.fiis} element={<Fiis />} />
+          <Route path={pf.account} element={<BankAccount />} />
+          <Route path={pf.card} element={<CreditCard />} />
+          <Route path={pf.forecast} element={<Forecast />} />
+          <Route path={pf.pending} element={<Pending />} />
+
+          <Route path="config/:section?" element={<Config />} />
         </Route>
+        <Route path="*" element={<Elsewhere />} />
       </Routes>
     </YearProvider>
   );

@@ -1,43 +1,46 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { applyTheme } from "../lib/theme";
-import { MODULE_NAME, modeHome, moduleOf, pendingRoute, saveMode, savedMode, type Mode, type Module } from "../lib/mode";
+import { MODULE_NAME, moduleOf, saveMode, savedMode, type Mode, type Module } from "../lib/mode";
 import { num, pb } from "../lib/pb";
+import { ROUTES } from "../lib/routes";
 import { readCollapsed, saveCollapsed } from "../lib/sidebar";
 import { CHECK_FAILED, PendingProvider, usePending } from "../lib/usePending";
 import { useNumberFormat } from "../lib/useNumberFormat";
 import { configGroups } from "../pages/Config";
 import { CardIcon, type IconName } from "./cardIcons";
 
+const { pj, pf } = ROUTES;
+
 // Pages with a year or month period, separated from the annual ones.
 const navMonthly: NavItem[] = [
-  { to: "/", label: "Geral", icon: "grid", end: true },
-  { to: "/remessas", label: "Remessas", icon: "globe", newTo: "/remessas?new=1" },
-  { to: "/importacoes", label: "Notas Fiscais", icon: "file", newTo: "/importacoes?new=1" },
-  { to: "/despesas", label: "Despesas", icon: "arrowOut", newTo: "/despesas?new=1" },
-  { to: "/conta", label: "Conta", icon: "bank", newTo: "/conta?new=1" },
+  { to: pj.overview, label: "Geral", icon: "grid" },
+  { to: pj.remittances, label: "Remessas", icon: "globe", creates: true },
+  { to: pj.imports, label: "Notas Fiscais", icon: "file", creates: true },
+  { to: pj.expenses, label: "Despesas", icon: "arrowOut", creates: true },
+  { to: pj.account, label: "Conta", icon: "bank", creates: true },
 ];
 const navAnnual: NavItem[] = [
-  { to: "/lucros", label: "Distribuição de Lucros", icon: "pie", newTo: "/lucros?new=1" },
-  { to: "/impostos", label: "Impostos", icon: "percent" },
-  { to: "/comparativo", label: "Comparativo", icon: "bars" },
+  { to: pj.profits, label: "Distribuição de Lucros", icon: "pie", creates: true },
+  { to: pj.taxes, label: "Impostos", icon: "percent" },
+  { to: pj.comparison, label: "Comparativo", icon: "bars" },
 ];
 
 // CPF: a separate app sharing the same DB (collections suffixed
 // `_invest`).
 const navInvestments: NavItem[] = [
-  { to: "/pf/conta-investimento", label: "Conta investimento", icon: "wallet", end: true, newTo: "/pf/conta-investimento?new=1" },
-  { to: "/pf", label: "Renda Fixa", icon: "trend", end: true, newTo: "/pf?new=1" },
-  { to: "/pf/tesouro", label: "Tesouro Direto", icon: "shield", end: true, newTo: "/pf/tesouro?new=1" },
-  { to: "/pf/fiis", label: "Fundos Imobiliários", icon: "building", end: true, newTo: "/pf/fiis?new=1" },
+  { to: pf.investmentAccount, label: "Conta investimento", icon: "wallet", creates: true },
+  { to: pf.fixedIncome, label: "Renda Fixa", icon: "trend", creates: true },
+  { to: pf.tesouro, label: "Tesouro Direto", icon: "shield", creates: true },
+  { to: pf.fiis, label: "Fundos Imobiliários", icon: "building", creates: true },
 ];
 const navAccount: NavItem[] = [
-  { to: "/pf/conta", label: "Conta", icon: "bank", end: true, newTo: "/pf/conta?new=1" },
-  { to: "/pf/cartao", label: "Cartão", icon: "card", end: true, newTo: "/pf/cartao?new=1" },
-  { to: "/pf/previsao", label: "Previsão", icon: "calendar", end: true },
+  { to: pf.account, label: "Conta", icon: "bank", creates: true },
+  { to: pf.card, label: "Cartão", icon: "card", creates: true },
+  { to: pf.forecast, label: "Previsão", icon: "calendar" },
 ];
 const navPF: NavGroup[] = [
-  { items: [{ to: "/pf/geral", label: "Geral", icon: "grid", end: true }] },
+  { items: [{ to: pf.overview, label: "Geral", icon: "grid" }] },
   { label: "Investimentos", items: navInvestments },
   { label: "Conta", items: navAccount },
 ];
@@ -45,12 +48,12 @@ const navPF: NavGroup[] = [
 // Config: a module of its own, belonging to neither side.
 const navConfig: NavGroup[] = configGroups.map((g) => ({
   label: g.label,
-  items: g.sections.map((s) => ({ to: `/config/${s.key}`, label: s.label, icon: s.icon, end: true })),
+  items: g.sections.map((s) => ({ to: `/config/${s.key}`, label: s.label, icon: s.icon })),
 }));
 
 const titleOf = (mode: Module) => `Earnport · ${MODULE_NAME[mode]}`;
 
-type NavItem = { to: string; label: string; icon: IconName; end?: boolean; newTo?: string };
+type NavItem = { to: string; label: string; icon: IconName; creates?: boolean };
 type NavGroup = { label?: string; items: NavItem[] };
 
 const PENDING = "Pendências";
@@ -59,7 +62,7 @@ const navAll: NavItem[] = [
   ...navMonthly,
   ...navAnnual,
   ...[...navPF, ...navConfig].flatMap((g) => g.items),
-  ...(["pj", "pf"] as const).map((mode) => ({ to: pendingRoute(mode), label: PENDING, icon: "checklist" as const })),
+  ...(["pj", "pf"] as const).map((mode) => ({ to: ROUTES[mode].pending, label: PENDING, icon: "checklist" as const })),
 ];
 
 export const pageName = (path: string) => navAll.find((item) => item.to === path)?.label;
@@ -125,7 +128,7 @@ function PendingRow({ mode, collapsed }: { mode: Module; collapsed: boolean }) {
   return (
     <>
       <NavLink
-        to={pendingRoute(mode === "config" ? savedMode() : mode)}
+        to={ROUTES[mode === "config" ? savedMode() : mode].pending}
         title={collapsed ? PENDING : undefined}
         className={({ isActive }) => `${linkClass(isActive, collapsed)} ${collapsed ? "" : "pr-2"}`}
       >
@@ -147,9 +150,9 @@ function PendingRow({ mode, collapsed }: { mode: Module; collapsed: boolean }) {
 function NavRow({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const active = item.end ? pathname === item.to : pathname.startsWith(item.to);
+  const active = pathname === item.to;
   const count = usePending().countOf(item.to);
-  const create = item.newTo && !collapsed;
+  const create = item.creates && !collapsed;
   const space = count
     ? `pr-2 ${create ? "max-lg:pr-12 pointer-coarse:pr-9" : ""}`
     : create
@@ -159,7 +162,7 @@ function NavRow({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
     <div className="group relative">
       <NavLink
         to={item.to}
-        end={item.end}
+        end
         title={collapsed ? item.label : undefined}
         className={({ isActive }) => `${linkClass(isActive, collapsed)} ${collapsed ? "" : space}`}
       >
@@ -178,7 +181,7 @@ function NavRow({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
       </NavLink>
       {create && (
         <button
-          onClick={() => navigate(item.newTo!)}
+          onClick={() => navigate(`${item.to}?new=1`)}
           aria-label={`Novo registro em ${item.label}`}
           title={`Novo registro em ${item.label}`}
           className={`absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md p-1 opacity-0 transition max-lg:right-0 max-lg:p-3.25 pointer-coarse:opacity-60 group-hover:opacity-50 hover:opacity-100 focus-visible:opacity-100 ${
@@ -218,7 +221,7 @@ function ModeSwitch({ mode, collapsed }: { mode: Module; collapsed: boolean }) {
           aria-selected={mode === key}
           onClick={() => {
             saveMode(key);
-            navigate(modeHome(key));
+            navigate(ROUTES[key].overview);
           }}
           className={`relative flex-1 whitespace-nowrap rounded-md py-1.5 text-xs font-medium transition-colors max-lg:py-2.5 max-lg:text-sm ${
             mode === key
@@ -403,7 +406,7 @@ function PendingChip({ mode }: { mode: Module }) {
   const { status, total } = usePending();
   const { pathname } = useLocation();
   const failed = status === "failed";
-  const to = pendingRoute(mode === "config" ? savedMode() : mode);
+  const to = ROUTES[mode === "config" ? savedMode() : mode].pending;
   if ((!failed && !total) || pathname === to) return null;
   return (
     <Link
