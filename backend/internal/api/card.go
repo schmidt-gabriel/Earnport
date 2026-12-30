@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 
 	"github.com/pocketbase/dbx"
@@ -36,11 +37,11 @@ func registerCardRoutes(app core.App, e *core.ServeEvent) {
 			return apis.NewBadRequestError("invalid JSON body", err)
 		}
 		if len(in.Transactions) == 0 {
-			return apis.NewBadRequestError("no transactions to import", nil)
+			return apis.NewBadRequestError("nenhuma compra para importar", nil)
 		}
 		id, err := replaceCardInvoice(app, in)
 		if err != nil {
-			return apis.NewApiError(http.StatusUnprocessableEntity, "import failed: "+err.Error(), err)
+			return apis.NewApiError(http.StatusUnprocessableEntity, err.Error(), nil)
 		}
 		return re.JSON(http.StatusOK, map[string]any{"invoice": id, "imported": len(in.Transactions)})
 	}).Bind(apis.RequireAuth())
@@ -64,7 +65,7 @@ func replaceCardInvoice(app core.App, in cardImport) (string, error) {
 			return err
 		}
 		if err := tx.Save(invoice); err != nil {
-			return err
+			return errors.New(saveReason(err))
 		}
 		id = invoice.Id
 
@@ -82,7 +83,7 @@ func replaceCardInvoice(app core.App, in cardImport) (string, error) {
 		if err != nil {
 			return err
 		}
-		for _, t := range in.Transactions {
+		for i, t := range in.Transactions {
 			r := core.NewRecord(col)
 			r.Set("invoice", id)
 			r.Set("date", t.Date)
@@ -93,7 +94,7 @@ func replaceCardInvoice(app core.App, in cardImport) (string, error) {
 			r.Set("installments", t.Installments)
 			r.Set("category", t.Category)
 			if err := tx.Save(r); err != nil {
-				return err
+				return fmt.Errorf("compra %d: %s", i+1, saveReason(err))
 			}
 		}
 		return nil
