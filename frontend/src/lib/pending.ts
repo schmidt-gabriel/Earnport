@@ -78,6 +78,7 @@ export interface PendingItem {
   detail: string;
   amount?: number; // of a difference, how much it is
   usd?: boolean; // `amount` is in USD
+  late?: true; // past its day, and not only to check
   to: string; // the page, on the right period, asked to show the item
 }
 
@@ -178,6 +179,7 @@ export function companyPending(data: CompanyData, today: string): PendingItem[] 
     detail: fmtDate(date),
     amount: (expense ? expense.amount : service!.default_amount) || undefined,
     usd: !!expense && expenseIsUsd(expense),
+    late: true,
     period: date.slice(0, 7),
     item: (expense ?? service!).id,
   }));
@@ -233,6 +235,7 @@ export function companyPending(data: CompanyData, today: string): PendingItem[] 
     label: p.label,
     detail: p.due ? `Venceu em ${fmtDate(p.due)}` : p.kind === "Destravado" ? "Trave de novo" : "Confira a nota ou destrave e trave de novo",
     amount: p.amount,
+    ...(p.due && { late: true }),
     period: String(p.year),
     item: p.item,
   }));

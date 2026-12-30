@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { companyRecords, matchCompany, paidExpenses, type CompanyTransaction } from "../src/lib/companyAccount";
-import { companyDarfs, irrfByMonth, nextPayment, quarterDueDate, taxProblems, type TaxYear } from "../src/lib/taxes";
+import { companyDarfs, forecastOf, irrfByMonth, nextPayment, quarterDueDate, taxProblems, type TaxYear } from "../src/lib/taxes";
 import { irrfDueDate, type Expense, type ProfitDistribution, type TaxPeriod } from "../src/lib/types";
 import { LONG_AFTER } from "./helpers";
 
@@ -445,4 +445,13 @@ test("the same without a name, on the statement", () => {
       assert.ok(told.length > 0, `${label} after ${days} days`);
     }
   }
+});
+
+test("a tax without an amount shows what the quarter adds up to now", () => {
+  const assessed = { year: 2026, year_total: 0, quarters: [{ quarter: 3, irpj: 1500, irpj_adicional: 100.1, csll: 900, total: 2500.1 }] } as unknown as TaxYear;
+  assert.equal(forecastOf("darf:2026-3:IRPJ", assessed), 1600.1);
+  assert.equal(forecastOf("darf:2026-3:CSLL", assessed), 900);
+  assert.equal(forecastOf("quarter:2026-3", assessed), 2500.1);
+  for (const item of ["darf:2025-3:IRPJ", "darf:2026-2:CSLL", "darf:2026-08:IRRF", ""]) assert.equal(forecastOf(item, assessed), undefined);
+  assert.equal(forecastOf("quarter:2026-3", undefined), undefined);
 });

@@ -5,18 +5,27 @@ import { loadOf } from "../lib/load";
 import { MONTHS } from "../lib/period";
 import { useYear } from "../lib/year";
 import { reload, useCollection } from "../lib/useCollection";
-import { irrfByMonth, nextPayment, QUARTER_MONTHS, type IrrfMonth, type TaxProblem } from "../lib/taxes";
+import {
+  FORECAST,
+  forecastOf,
+  irrfByMonth,
+  nextPayment,
+  QUARTER_MONTHS,
+  type IrrfMonth,
+  type TaxProblem,
+  type TaxYear,
+} from "../lib/taxes";
 import type { ProfitDistribution } from "../lib/types";
 import { useArrival } from "../lib/useArrival";
 import { useSubmit } from "../lib/useSubmit";
 import { taxFetch, useDarfs, useTaxYear } from "../lib/useTaxYear";
 import CompanyHeader from "../components/CompanyHeader";
 import { LoadCard } from "../components/loading";
-import { WARN } from "../components/statements";
-import { Button, Card, ErrorText, TableCard } from "../components/ui";
+import { TONE, WARN } from "../lib/tone";
+import { Badge, Button, Card, CardTitle, ErrorText, TableCard } from "../components/ui";
 
 // What does not agree, by the rules of Pendências, whose lines lead here.
-function Problems({ rows }: { rows: TaxProblem[] }) {
+function Problems({ rows, assessed }: { rows: TaxProblem[]; assessed?: TaxYear }) {
   if (!rows.length) return null;
   const detail = (p: TaxProblem) => {
     if (p.due) return `Venceu em ${fmtDate(p.due)}, sem despesa nem lançamento no extrato`;
@@ -25,28 +34,33 @@ function Problems({ rows }: { rows: TaxProblem[] }) {
   };
   return (
     <Card className="p-4">
-      <h2 className="text-sm font-semibold text-neutral-700 dark:text-neutral-300">Para conferir</h2>
+      <CardTitle>Para conferir</CardTitle>
       <ul className="mt-2 divide-y divide-neutral-100 dark:divide-neutral-800">
-        {rows.map((p) => (
-          <li
-            key={`${p.kind}:${p.item}`}
-            data-item={p.item}
-            className="flex items-center justify-between gap-4 py-2 text-sm tabular-nums"
-          >
-            <span className="min-w-0">
-              <span className="block">{p.label}</span>
-              <span className="block text-xs text-neutral-500 dark:text-neutral-400">
-                <span className={WARN}>{p.kind}</span> · {detail(p)}
+        {rows.map((p) => {
+          const forecast = p.amount === undefined ? forecastOf(p.item, assessed) : undefined;
+          const amount = p.amount ?? forecast;
+          return (
+            <li
+              key={`${p.kind}:${p.item}`}
+              data-item={p.item}
+              className="flex items-center justify-between gap-4 py-2 text-sm tabular-nums"
+            >
+              <span className="min-w-0">
+                <span className="block">{p.label}</span>
+                <span className="block text-xs text-neutral-500 dark:text-neutral-400">
+                  <span className={p.due ? TONE.bad : WARN}>{p.kind}</span> · {detail(p)}
+                  {forecast !== undefined && ` · ${FORECAST}`}
+                </span>
               </span>
-            </span>
-            {p.amount !== undefined && (
-              <span className="shrink-0 font-medium">
-                {p.revenue && p.amount > 0 ? "+" : ""}
-                {brl(p.amount)}
-              </span>
-            )}
-          </li>
-        ))}
+              {amount !== undefined && (
+                <span className="shrink-0 font-medium">
+                  {p.revenue && amount > 0 ? "+" : ""}
+                  {brl(amount)}
+                </span>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </Card>
   );
@@ -85,7 +99,7 @@ function IrrfSection({ rows }: { rows: IrrfMonth[] }) {
                 data-cell="value"
                 className={`px-4 py-3 text-right ${
                   r.irrf > 0
-                    ? "font-medium text-amber-600 dark:text-amber-400"
+                    ? `font-medium ${WARN}`
                     : "text-neutral-500 dark:text-neutral-400"
                 }`}
               >
@@ -104,7 +118,7 @@ function IrrfSection({ rows }: { rows: IrrfMonth[] }) {
         </tfoot>
       </TableCard>
       <p className="text-xs text-neutral-400 dark:text-neutral-500">
-        Retido na distribuição, 10% sobre o mês que passa de R$50k, recolhido até o
+        Retido na distribuição, 10% sobre o mês que passa de R$ 50k, recolhido até o
         dia 20 do mês seguinte, ou o dia útil anterior. O valor é o guardado em
         Distribuição de Lucros, onde é calculado pela regra.
       </p>
@@ -158,7 +172,7 @@ export default function Taxes() {
       <CompanyHeader annual title="Impostos" />
 
       {load.status !== "ready" && <LoadCard load={load} what="os impostos" />}
-      <Problems rows={(checked?.problems ?? []).filter((p) => p.year === year)} />
+      <Problems rows={(checked?.problems ?? []).filter((p) => p.year === year)} assessed={data} />
 
       {next && (
         <Card className="p-5">
@@ -199,15 +213,9 @@ export default function Taxes() {
                     </span>
                   </td>
                   <td className="px-4 py-3">
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                        locked
-                          ? "bg-neutral-200 text-neutral-700 dark:bg-neutral-700 dark:text-neutral-200"
-                          : "bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400"
-                      }`}
-                    >
+                    <Badge tone={q.reopened ? "warn" : "neutral"}>
                       {locked ? "Travado" : q.reopened ? "Destravado" : "Previsão"}
-                    </span>
+                    </Badge>
                   </td>
                   <td data-label="Vence" className="px-4 py-3 text-neutral-600 dark:text-neutral-400">
                     {fmtDate(q.due_date)}

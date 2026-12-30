@@ -155,6 +155,8 @@ test("a DARF past due without a payment, and a quarter that no longer agrees wit
     ["/pj/impostos", "Destravado", "T2 de 2026", "Trave de novo", undefined],
   ]);
   assert.equal(items[0].to, "/pj/impostos?p=2026&t=darf%3A2026-1%3ACSLL");
+  // Red on the page: past the day to pay. The rest is only to check.
+  assert.deepEqual(items.map((i) => !!i.late), [true, true, false, false]);
 });
 
 // Balances that follow, so only the test at hand has something to say.

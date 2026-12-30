@@ -1,53 +1,71 @@
 import { Link } from "react-router-dom";
 import { pageName } from "../components/Layout";
 import { LoadCard } from "../components/loading";
-import { WARN } from "../components/statements";
-import { Card, PageHeader } from "../components/ui";
+import { TONE, WARN } from "../lib/tone";
+import { Card, CardTitle, PageHeader } from "../components/ui";
 import { groupBy } from "../lib/coverage";
 import { MODULE_NAME } from "../lib/mode";
 import { brl, num, usd } from "../lib/pb";
 import type { PendingItem } from "../lib/pending";
+import { FORECAST, forecastOf, type TaxYear } from "../lib/taxes";
+import { useTaxForecasts } from "../lib/useTaxYear";
+import { ROUTES } from "../lib/routes";
 import { usePending, type PendingSide } from "../lib/usePending";
 
-function PageItems({ page, items }: { page: string; items: PendingItem[] }) {
+// Of a tax without an amount, the item and the year Impostos opens on.
+function taxOf(i: PendingItem) {
+  if (i.page !== ROUTES.pj.taxes || i.amount !== undefined) return undefined;
+  const item = new URLSearchParams(i.to.split("?")[1]).get("t") ?? "";
+  const year = Number(item.match(/:(\d{4})-/)?.[1]);
+  return year ? { item, year } : undefined;
+}
+
+function PageItems({ page, items, assessed }: { page: string; items: PendingItem[]; assessed: TaxYear[] }) {
   return (
     <Card className="p-4">
-      <h3 className="flex items-baseline justify-between gap-4 text-sm font-semibold text-neutral-700 dark:text-neutral-300">
-        {pageName(page)}
-        <span className="font-normal tabular-nums text-neutral-500 dark:text-neutral-400">{num(items.length)}</span>
-      </h3>
+      <div className="flex items-baseline justify-between gap-4 text-sm">
+        <CardTitle>{pageName(page)}</CardTitle>
+        <span className="tabular-nums text-neutral-500 dark:text-neutral-400">{num(items.length)}</span>
+      </div>
       <ul className="mt-2 divide-y divide-neutral-100 dark:divide-neutral-800">
-        {items.map((i) => (
-          <li key={i.key}>
-            <Link
-              to={i.to}
-              className="-mx-2 flex items-center justify-between gap-4 rounded-lg px-2 py-2 text-sm tabular-nums hover:bg-neutral-50 dark:hover:bg-neutral-800/50"
-            >
-              <span className="min-w-0">
-                <span className="block wrap-anywhere">{i.label}</span>
-                <span className="block text-xs text-neutral-500 dark:text-neutral-400">
-                  <span className={WARN}>{i.kind}</span>
-                  {i.detail && ` · ${i.detail}`}
+        {items.map((i) => {
+          const tax = taxOf(i);
+          const forecast = tax && forecastOf(tax.item, assessed.find((a) => a.year === tax.year));
+          const amount = i.amount ?? forecast;
+          return (
+            <li key={i.key}>
+              <Link
+                to={i.to}
+                className="-mx-2 flex items-center justify-between gap-4 rounded-lg px-2 py-2 text-sm tabular-nums hover:bg-neutral-50 dark:hover:bg-neutral-800/50"
+              >
+                <span className="min-w-0">
+                  <span className="block wrap-anywhere">{i.label}</span>
+                  <span className="block text-xs text-neutral-500 dark:text-neutral-400">
+                    <span className={i.late ? TONE.bad : WARN}>{i.kind}</span>
+                    {i.detail && ` · ${i.detail}`}
+                      {forecast !== undefined && ` · ${FORECAST}`}
+                  </span>
                 </span>
-              </span>
-              {i.amount !== undefined && (
-                <span className="shrink-0 font-medium">{i.usd ? usd(i.amount) : brl(i.amount)}</span>
-              )}
-            </Link>
-          </li>
-        ))}
+                {amount !== undefined && (
+                  <span className="shrink-0 font-medium">{i.usd ? usd(amount) : brl(amount)}</span>
+                )}
+              </Link>
+            </li>
+          );
+        })}
       </ul>
     </Card>
   );
 }
 
 function Side({ side, status, items, onRetry }: PendingSide & { onRetry: () => void }) {
+  const assessed = useTaxForecasts([...new Set(items.flatMap((i) => taxOf(i)?.year ?? []))]);
   if (status === "ready" && !items.length) return null;
   return (
     <section aria-label={MODULE_NAME[side]} className="space-y-3">
       <h2 className="text-lg font-semibold">{MODULE_NAME[side]}</h2>
       {status === "ready" ? (
-        [...groupBy(items, (i) => i.page)].map(([page, list]) => <PageItems key={page} page={page} items={list} />)
+        [...groupBy(items, (i) => i.page)].map(([page, list]) => <PageItems key={page} page={page} items={list} assessed={assessed} />)
       ) : (
         <LoadCard load={{ status, retry: onRetry }} what={`as pendências do ${MODULE_NAME[side]}`} />
       )}

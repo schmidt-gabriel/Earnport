@@ -103,8 +103,8 @@ var pending = (() => {
     "Novembro",
     "Dezembro"
   ];
-  var MONTH_SHORT = MONTHS.map((m) => m.slice(0, 3).toLowerCase());
-  var monthLabel = (month) => `${MONTHS[Number(month.slice(5, 7)) - 1].slice(0, 3)}/${month.slice(2, 4)}`;
+  var MONTH_SHORT = MONTHS.map((m) => m.slice(0, 3));
+  var monthLabel = (month) => `${MONTH_SHORT[Number(month.slice(5, 7)) - 1]}/${month.slice(2, 4)}`;
   var monthYear = (date) => `${MONTHS[Number(date.slice(5, 7)) - 1]}/${date.slice(0, 4)}`;
   var fmtDate = (pbDate) => {
     if (!pbDate) return "";
@@ -1272,6 +1272,7 @@ var pending = (() => {
       detail: fmtDate(date),
       amount: (expense ? expense.amount : service.default_amount) || void 0,
       usd: !!expense && expenseIsUsd(expense),
+      late: true,
       period: date.slice(0, 7),
       item: (expense ?? service).id
     }));
@@ -1323,6 +1324,7 @@ var pending = (() => {
       label: p.label,
       detail: p.due ? `Venceu em ${fmtDate(p.due)}` : p.kind === "Destravado" ? "Trave de novo" : "Confira a nota ou destrave e trave de novo",
       amount: p.amount,
+      ...p.due && { late: true },
       period: String(p.year),
       item: p.item
     }));
