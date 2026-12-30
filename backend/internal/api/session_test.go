@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
@@ -92,6 +93,45 @@ func TestMasterUserNewValueRecoversTheLogin(t *testing.T) {
 	}
 }
 
+// The same with the email changed in the app: the login left behind would go on working.
+func TestMasterUserNewValueGoesToTheOnlyUser(t *testing.T) {
+	app := newTestApp(t)
+	EnsureMasterUser(app, testEmail, testPassword)
+	record := superuser(t, app, testEmail)
+	record.SetEmail("new@example.com")
+	save(t, app, record)
+
+	EnsureMasterUser(app, testEmail, "another-invented-one")
+	if n, _ := app.CountRecords(core.CollectionNameSuperusers); n != 1 {
+		t.Errorf("superusers = %d, want 1", n)
+	}
+	recovered := superuser(t, app, testEmail)
+	if recovered.Id != record.Id || !recovered.ValidatePassword("another-invented-one") {
+		t.Error("the new value was not applied to the user there was")
+	}
+}
+
+func TestMasterUserAmongSeveral(t *testing.T) {
+	app := newTestApp(t)
+	EnsureMasterUser(app, testEmail, testPassword)
+	other := core.NewRecord(superuser(t, app, testEmail).Collection())
+	other.SetEmail("other@example.com")
+	other.SetPassword("password-of-the-other")
+	save(t, app, other)
+
+	EnsureMasterUser(app, testEmail, "another-invented-one")
+	if !superuser(t, app, testEmail).ValidatePassword("another-invented-one") {
+		t.Error("the user of the environment did not take the new value")
+	}
+	if !superuser(t, app, "other@example.com").ValidatePassword("password-of-the-other") {
+		t.Error("another user was changed")
+	}
+	EnsureMasterUser(app, "third@example.com", testPassword)
+	if n, _ := app.CountRecords(core.CollectionNameSuperusers); n != 3 {
+		t.Errorf("superusers = %d, want 3", n)
+	}
+}
+
 // A password PocketBase refuses is not taken as applied.
 func TestMasterUserRefusedPassword(t *testing.T) {
 	app := newTestApp(t)
@@ -116,6 +156,10 @@ func TestDeadSessionIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// As apis.Serve and main.go serve the admin and the app.
+	page := fstest.MapFS{"index.html": {Data: []byte("page")}}
+	router.GET("/_/{path...}", apis.Static(page, false))
+	router.GET("/{path...}", apis.Static(page, true))
 	event := &core.ServeEvent{App: app, Router: router}
 	RefuseDeadSessions(event)
 	mux, err := router.BuildMux()
@@ -144,10 +188,34 @@ func TestDeadSessionIsRefused(t *testing.T) {
 		{"list without a good token", http.MethodGet, list, "", dead, http.StatusUnauthorized},
 		{"batch", http.MethodPost, "/api/batch", `{"requests":[{"method":"POST","url":"/api/collections/platforms/records","body":{"name":"Acme"}}]}`, alive, http.StatusOK},
 		{"batch without a good token", http.MethodPost, "/api/batch", `{"requests":[]}`, dead, http.StatusUnauthorized},
+		{"one record without a good token", http.MethodGet, list + "/abc", "", "Bearer " + dead, http.StatusUnauthorized},
+		{"list behind the password of a proxy", http.MethodGet, list, "", "Basic b3duZXI6eA==", http.StatusOK},
 		{"login with an old token", http.MethodPost, login, credentials, dead, http.StatusOK},
+		{"login methods with an old token", http.MethodGet, "/api/collections/_superusers/auth-methods", "", dead, http.StatusOK},
+		{"a collection called records", http.MethodGet, "/api/collections/records", "", alive, http.StatusNotFound},
+		{"health with an old token", http.MethodGet, "/api/health", "", dead, http.StatusOK},
+		{"admin with an old token", http.MethodGet, "/_/", "", dead, http.StatusOK},
+		{"page with an old token", http.MethodGet, "/pj/records", "", dead, http.StatusOK},
 	} {
 		if got := ask(c.method, c.path, c.body, c.token); got != c.want {
 			t.Errorf("%s = %d, want %d", c.name, got, c.want)
+		}
+	}
+}
+
+func TestWantsRecords(t *testing.T) {
+	for path, want := range map[string]bool{
+		"/api/batch":                                      true,
+		"/api/collections/imports/records":                true,
+		"/api/collections/imports/records/abc":            true,
+		"/api/collections/records":                        false,
+		"/api/collections/imports/records-old":            false,
+		"/api/collections/_superusers/auth-with-password": false,
+		"/api/files/imports/records/a.pdf":                false,
+		"/api/batches":                                    false,
+	} {
+		if got := wantsRecords(path); got != want {
+			t.Errorf("wantsRecords(%s) = %v", path, got)
 		}
 	}
 }
