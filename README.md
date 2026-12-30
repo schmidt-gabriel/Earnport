@@ -188,15 +188,17 @@ Exports are available for backup and for migrating to another database:
 - **CSV per collection:** `GET /api/export/csv/{name}`
 - **Full JSON dump:** `GET /api/export/backup` (all collections, portable)
 
-Both need a login and are in **Config → Dados**, which also imports the JSON. It first shows what the file holds beside what is stored:
+Both need a login and are in **Config → Dados**, which also imports the JSON. It first shows what the file holds beside what is stored
+and how much adding it would include, and makes a copy of the database before either:
 
 - **Adicionar** adds what is missing and never changes what is stored, the settings included.
-- **Sobrescrever tudo** makes a copy of the database, then leaves only what is in the file.
+- **Sobrescrever tudo** leaves only what is in the file.
 
 ## Automatic copies
 
 The backend zips the whole database into `pb_data/backups` every day at 05:00 (7 kept), before an update changes the
-database (3 kept) and before an overwrite (3 kept). Config → Dados shows the last one and why one failed, and makes one on
+database and before a backup is imported. Of these last two, the latest 3 of each always stay and older ones for 30 days, up to
+500 MB each. Any other file in the folder is left alone, and so is a copy that was renamed. Config → Dados shows the last one and why one failed, and makes one on
 demand. Writing waits while a copy is made, and it needs free space for two more copies of the data.
 
 > **The copies are in the same volume as the database.** They undo a mistake or a bad update, but losing the volume or

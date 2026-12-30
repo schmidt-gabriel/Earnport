@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   COPY_KIND,
+  backupGain,
   backupLoss,
   copyIsOld,
   megabytes,
@@ -9,7 +10,7 @@ import {
   type CopyStatus,
 } from "../lib/backup";
 import { localDay } from "../lib/coverage";
-import { decodeText, failureReason } from "../lib/importFile";
+import { decodeBackup, failureReason } from "../lib/importFile";
 import { loadOf } from "../lib/load";
 import { fmtDate, num, pb } from "../lib/pb";
 import { useSubmit } from "../lib/useSubmit";
@@ -46,15 +47,22 @@ function moment(at: string) {
   return `${fmtDate(localDay(date))} ${time}`;
 }
 
-// What the file holds beside what is stored, and a warning when it holds much less.
+// What the file holds beside what is stored, and a warning when overwriting would lose
+// much or adding would repeat much.
 function Preview({ preview }: { preview: BackupPreview }) {
   const rows = preview.collections.filter((r) => r.file || r.stored);
   const loss = backupLoss(rows);
+  const gain = backupGain(rows);
   return (
     <div className="space-y-3 text-sm">
       {loss.muchLess && (
         <p role="alert" className={`rounded-lg bg-red-50 px-3 py-2 font-medium dark:bg-red-950/40 ${DANGER}`}>
           O arquivo tem bem menos do que o app. Sobrescrever apaga o que falta nele.
+        </p>
+      )}
+      {gain.doubled.length > 0 && (
+        <p role="alert" className={`rounded-lg bg-amber-50 px-3 py-2 font-medium dark:bg-amber-950/40 ${WARN}`}>
+          Adicionar quase dobra: {gain.doubled.join(", ")}. Podem ser os mesmos registros.
         </p>
       )}
       <table className="w-full tabular-nums">
@@ -63,6 +71,7 @@ function Preview({ preview }: { preview: BackupPreview }) {
             <th className="py-1 text-left font-normal">Registros</th>
             <th className="py-1 pl-3 text-right font-normal">Arquivo</th>
             <th className="py-1 pl-3 text-right font-normal">App</th>
+            {!preview.append_error && <th className="py-1 pl-3 text-right font-normal">Adicionar</th>}
           </tr>
         </thead>
         <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
@@ -71,22 +80,32 @@ function Preview({ preview }: { preview: BackupPreview }) {
               <td className="py-1">{r.label}</td>
               <td className={`py-1 pl-3 text-right ${r.file < r.stored ? WARN : ""}`}>{num(r.file)}</td>
               <td className="py-1 pl-3 text-right">{num(r.stored)}</td>
+              {!preview.append_error && (
+                <td className={`py-1 pl-3 text-right ${gain.doubled.includes(r.label) ? WARN : ""}`}>
+                  {r.adds ? `+${num(r.adds)}` : "0"}
+                </td>
+              )}
             </tr>
           ))}
           <tr className="font-medium">
             <td className="py-1">Total</td>
             <td className="py-1 pl-3 text-right">{num(loss.file)}</td>
             <td className="py-1 pl-3 text-right">{num(loss.stored)}</td>
+            {!preview.append_error && (
+              <td className="py-1 pl-3 text-right">{gain.adds ? `+${num(gain.adds)}` : "0"}</td>
+            )}
           </tr>
           {(preview.file_date || preview.stored_date) && (
             <tr>
               <td className="py-1">Última alteração</td>
               <td className="py-1 pl-3 text-right">{preview.file_date ? moment(preview.file_date).slice(0, 10) : "?"}</td>
               <td className="py-1 pl-3 text-right">{preview.stored_date ? moment(preview.stored_date).slice(0, 10) : "?"}</td>
+              {!preview.append_error && <td />}
             </tr>
           )}
         </tbody>
       </table>
+      {preview.append_error && <p className={WARN}>Não dá para adicionar: {preview.append_error}</p>}
       {preview.ignored.length > 0 && (
         <p className={WARN}>O app não tem mais e ignora: {preview.ignored.join(", ")}.</p>
       )}
@@ -116,8 +135,15 @@ function ImportModal({ onClose }: { onClose: () => void }) {
     setError("");
     if (!file) return;
     setReading(true);
+    let content: string;
     try {
-      const content = decodeText(new Uint8Array(await file.arrayBuffer()));
+      content = decodeBackup(new Uint8Array(await file.arrayBuffer()));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Não foi possível ler o arquivo.");
+      setReading(false);
+      return;
+    }
+    try {
       setPreview(await send<BackupPreview>("preview", content));
       setText(content);
     } catch (e) {
@@ -129,11 +155,14 @@ function ImportModal({ onClose }: { onClose: () => void }) {
 
   async function runImport(mode: "overwrite" | "append") {
     if (!preview) return;
-    if (mode === "overwrite") {
-      const { file, stored } = backupLoss(preview.collections);
-      const question = `Isso apaga os ${num(stored)} registros do app e deixa só os ${num(file)} do arquivo. Continuar?`;
-      if (!window.confirm(question)) return;
-    }
+    const { file, stored } = backupLoss(preview.collections);
+    const { adds, doubled } = backupGain(preview.collections);
+    const question =
+      mode === "overwrite"
+        ? `Isso apaga os ${num(stored)} registros do app e deixa só os ${num(file)} do arquivo.`
+        : `Isso inclui ${num(adds)} registros nos ${num(stored)} do app.` +
+          (doubled.length ? ` Quase dobra: ${doubled.join(", ")}.` : "");
+    if (!window.confirm(`${question} Continuar?`)) return;
     await run(async () => {
       const result = await send<{ imported: Record<string, number>; kept: Record<string, number>; copy: string }>(mode, text);
       const kept = total(result.kept);
@@ -186,18 +215,19 @@ function ImportModal({ onClose }: { onClose: () => void }) {
           <>
             <Preview preview={preview} />
             <ul className="space-y-1 text-xs text-neutral-500 dark:text-neutral-400">
+              <li>Antes de qualquer um dos dois, o app guarda uma cópia do que há hoje.</li>
               <li>
                 <strong>Adicionar:</strong> inclui o que falta. O que já está no app não muda.
               </li>
               <li>
-                <strong>Sobrescrever:</strong> guarda uma cópia do que há hoje, apaga tudo e deixa só o arquivo.
+                <strong>Sobrescrever:</strong> apaga tudo e deixa só o arquivo.
               </li>
             </ul>
           </>
         )}
         <ErrorText>{error}</ErrorText>
         <div className="flex flex-wrap justify-end gap-2 pt-2">
-          <Button variant="ghost" onClick={() => runImport("append")} disabled={!preview || busy}>
+          <Button variant="ghost" onClick={() => runImport("append")} disabled={!preview || busy || !!preview.append_error || !backupGain(preview.collections).adds}>
             Adicionar
           </Button>
           <Button variant="danger" onClick={() => runImport("overwrite")} disabled={!preview || busy}>
@@ -224,21 +254,21 @@ function Copies() {
         qc.setQueryData(queryKey, await pb.send<CopyStatus>("/api/maintenance/copy", { method: "POST", requestKey: null })),
       (e) => failureReason(e, "Não foi possível copiar."),
     );
-  const { last, failure, count = 0, size = 0 } = status.data ?? {};
+  const { last, failures = [], count = 0, size = 0 } = status.data ?? {};
   return (
     <Card className="p-6 space-y-3">
       <h2 className="font-semibold">Cópia automática</h2>
       <p className="text-sm text-neutral-500 dark:text-neutral-400">
-        Do banco inteiro, todo dia às 05:00 e antes de atualizar ou sobrescrever. Por padrão fica no mesmo disco do app: baixe
+        Do banco inteiro, todo dia às 05:00 e antes de atualizar ou importar um backup. Por padrão fica no mesmo disco do app: baixe
         também o JSON e guarde em outro lugar. Restaurar uma cópia volta também a senha daquele dia.
       </p>
       {status.data && (
         <div className="space-y-1 text-sm tabular-nums">
-          {failure && (
-            <p role="alert" className={`font-medium ${DANGER}`}>
-              A cópia de {moment(failure.at)} ({COPY_KIND[failure.kind]}) falhou: {failure.reason}.
+          {failures.map((f) => (
+            <p key={f.kind} role="alert" className={`font-medium ${DANGER}`}>
+              A cópia de {moment(f.at)} ({COPY_KIND[f.kind]}) falhou: {f.reason}.
             </p>
-          )}
+          ))}
           {last ? (
             <p className={copyIsOld(last, new Date()) ? WARN : ""}>
               Última: {moment(last.at)} · {COPY_KIND[last.kind]} · {num(megabytes(last.size), 1)} MB

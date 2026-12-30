@@ -17,7 +17,7 @@ import { anchor } from "../lib/pending";
 import { useSubmit } from "../lib/useSubmit";
 import { isZip, readXlsx } from "../lib/xlsx";
 import { ImportExample } from "./importing";
-import { Card, Field, FormActions, Input, Modal } from "./ui";
+import { Button, Card, Field, FormActions, Input, Modal } from "./ui";
 
 // Pieces shared by the pages that import a statement.
 
@@ -85,10 +85,11 @@ async function readStatement(account: Account, file: File): Promise<StatementRow
 interface StatementChange {
   added: number;
   updated: number;
+  corrected: ChangedRow[];
   kept: ChangedRow[];
   removed: ChangedRow[];
 }
-type ChangedRow = { date: string; description: string; amount: number; marked: boolean };
+type ChangedRow = { date: string; description: string; to?: string; amount: number; marked: boolean };
 
 const send = (account: Account, transactions: StatementRow[], preview: boolean) =>
   pb.send<StatementChange>(`/api/account/import${preview ? "/preview" : ""}`, {
@@ -97,7 +98,7 @@ const send = (account: Account, transactions: StatementRow[], preview: boolean) 
     requestKey: null,
   });
 
-// Stored rows that the file does not have, behind the line that counts them.
+// Stored rows that need a look, behind the line that counts them.
 function ChangedRows({ label, note, rows }: { label: string; note: string; rows: ChangedRow[] }) {
   if (!rows.length) return null;
   const marked = rows.filter((r) => r.marked).length;
@@ -111,12 +112,25 @@ function ChangedRows({ label, note, rows }: { label: string; note: string; rows:
         {rows.map((r, i) => (
           <li key={i} className="flex justify-between gap-3 py-1">
             <span className="shrink-0">{fmtDate(r.date)}</span>
-            <span className="min-w-0 flex-1 break-words">{r.description}</span>
+            <span className="min-w-0 flex-1 break-words">{r.to ? `${r.description} → ${r.to}` : r.description}</span>
             <span className="shrink-0">{brl(r.amount)}</span>
           </li>
         ))}
       </ul>
     </details>
+  );
+}
+
+function ChangeLines({ change }: { change: StatementChange }) {
+  return (
+    <>
+      <p>
+        {num(change.added)} {change.added === 1 ? "novo" : "novos"} · {num(change.updated)} já {change.updated === 1 ? "importado" : "importados"}
+      </p>
+      <ChangedRows label="Descrição corrigida em" note="já no app" rows={change.corrected} />
+      <ChangedRows label="Mantém" note="fora do arquivo, no primeiro ou último dia" rows={change.kept} />
+      <ChangedRows label="Remove" note="que não estão mais no extrato" rows={change.removed} />
+    </>
   );
 }
 
@@ -133,6 +147,8 @@ export function ImportModal({
   const [parsed, setParsed] = useState<StatementRow[] | null>(null);
   const [change, setChange] = useState<StatementChange | null>(null);
   const picked = useRef<File>(undefined);
+  // What the import did, when it was not what the dialog had told.
+  const [other, setOther] = useState<StatementChange | null>(null);
   const { saving, error, setError, run } = useSubmit();
   const first = parsed?.[0];
   const last = parsed?.at(-1);
@@ -164,11 +180,32 @@ export function ImportModal({
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (!parsed || !last) return;
-    const done = await run(async () => {
-      await send(account, parsed, false);
+    await run(async () => {
+      const did = await send(account, parsed, false);
       await qc.invalidateQueries({ queryKey: [ACCOUNTS[account].collection] });
+      if (JSON.stringify(did) !== JSON.stringify(change)) setOther(did);
+      else onImported(last.date.slice(0, 7));
     }, (e) => failureReason(e, "Não foi possível importar o extrato."));
-    if (done) onImported(last.date.slice(0, 7));
+  }
+
+  if (other && last) {
+    const close = () => onImported(last.date.slice(0, 7));
+    return (
+      // Another dialog: this one has nothing typed to lose.
+      <Modal key="done" title="Importar extrato" onClose={close}>
+        <div className="space-y-4">
+          <p role="alert" className={`text-sm font-medium ${WARN}`}>
+            Importado, mas o que havia no app mudou depois da conferência. O que foi feito:
+          </p>
+          <div className="space-y-1 text-sm tabular-nums text-neutral-500 dark:text-neutral-400">
+            <ChangeLines change={other} />
+          </div>
+          <div className="flex justify-end pt-2">
+            <Button onClick={close}>Fechar</Button>
+          </div>
+        </div>
+      </Modal>
+    );
   }
 
   return (
@@ -185,17 +222,7 @@ export function ImportModal({
             </p>
             {/* The company's bank does not give a balance. */}
             {account !== "company" && <p>Saldo final: {brl(last.balance)}</p>}
-            {change && change.updated > 0 && (
-              <p>
-                {num(change.added)} novos · {num(change.updated)} já importados
-              </p>
-            )}
-            {change && (
-              <>
-                <ChangedRows label="Mantém" note="fora do arquivo, no primeiro ou último dia" rows={change.kept} />
-                <ChangedRows label="Remove" note="que não estão mais no extrato" rows={change.removed} />
-              </>
-            )}
+            {change && <ChangeLines change={change} />}
           </div>
         )}
         <FormActions
