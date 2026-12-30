@@ -4,12 +4,25 @@ on:
   push:
     branches: [ "main" ]
 
+permissions:
+  contents: read
+
+# One push at a time, tests included, so that an older one never ends last and takes
+# ":latest" back. Of the pushes waiting, only the newest is kept.
+concurrency:
+  group: docker-publish
+  cancel-in-progress: false
+
 env:
   # ghcr requires lowercase image names.
   IMAGE_BASE: ghcr.io/schmidt-gabriel/earnport
 
 jobs:
+  tests:
+    uses: ./.github/workflows/test.yml
+
   build:
+    needs: tests
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -26,16 +39,25 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # The commit tag stays on its version when ":latest" moves on, to go back to it.
       - name: Build and push backend image
         uses: docker/build-push-action@v5
         with:
           context: backend/.
           push: true
-          tags: ${{ env.IMAGE_BASE }}-backend:latest
+          tags: |
+            ${{ env.IMAGE_BASE }}-backend:latest
+            ${{ env.IMAGE_BASE }}-backend:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
 
       - name: Build and push frontend image
         uses: docker/build-push-action@v5
         with:
           context: frontend/.
           push: true
-          tags: ${{ env.IMAGE_BASE }}-frontend:latest
+          tags: |
+            ${{ env.IMAGE_BASE }}-frontend:latest
+            ${{ env.IMAGE_BASE }}-frontend:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
