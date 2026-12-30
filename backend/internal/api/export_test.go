@@ -19,7 +19,7 @@ func TestImportIgnoresDroppedCNPJ(t *testing.T) {
 				t.Helper()
 				res := httptest.NewRecorder()
 				re := &core.RequestEvent{App: app}
-				re.Request = httptest.NewRequest("POST", "/api/import/backup?mode="+mode, strings.NewReader(backup))
+				re.Request = httptest.NewRequest("POST", "/api/import/backup?mode="+mode, strings.NewReader(completeBackup(backup)))
 				re.Response = res
 				if err := importBackup(app, re); err != nil {
 					t.Fatal(err)
@@ -69,7 +69,7 @@ func TestImportIgnoresDroppedAccountBalance(t *testing.T) {
 			app := newTestApp(t)
 			for range 2 { // the second time over what is already there
 				re := &core.RequestEvent{App: app}
-				re.Request = httptest.NewRequest("POST", "/api/import/backup?mode="+mode, strings.NewReader(backup))
+				re.Request = httptest.NewRequest("POST", "/api/import/backup?mode="+mode, strings.NewReader(completeBackup(backup)))
 				re.Response = httptest.NewRecorder()
 				if err := importBackup(app, re); err != nil {
 					t.Fatal(err)

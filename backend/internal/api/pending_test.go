@@ -380,7 +380,7 @@ func TestPendingCheckReadsAsTheApp(t *testing.T) {
 func importAll(t *testing.T, app core.App, mode, backup string) {
 	t.Helper()
 	re := &core.RequestEvent{App: app}
-	re.Request = httptest.NewRequest("POST", "/api/import/backup?mode="+mode, strings.NewReader(backup))
+	re.Request = httptest.NewRequest("POST", "/api/import/backup?mode="+mode, strings.NewReader(completeBackup(backup)))
 	re.Response = httptest.NewRecorder()
 	if err := importBackup(app, re); err != nil {
 		t.Fatal(err)
