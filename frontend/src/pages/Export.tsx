@@ -1,36 +1,28 @@
-import { useEffect, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { pb } from "../lib/pb";
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  COPY_KIND,
+  backupLoss,
+  copyIsOld,
+  megabytes,
+  type BackupPreview,
+  type CopyStatus,
+} from "../lib/backup";
+import { localDay } from "../lib/coverage";
+import { decodeText, failureReason } from "../lib/importFile";
+import { fmtDate, num, pb } from "../lib/pb";
 import { Button, Card, Modal } from "../components/ui";
 
-const COLLECTIONS = [
-  { name: "remittances", label: "Remessas" },
-  { name: "imports", label: "Notas Fiscais" },
-  { name: "expenses", label: "Despesas" },
-  { name: "profit_distributions", label: "Distribuição de Lucros" },
-  { name: "tax_periods", label: "Impostos (períodos)" },
-  { name: "clients", label: "Clientes" },
-  { name: "platforms", label: "Plataformas" },
-  { name: "recurring_services", label: "Serviços recorrentes" },
-  { name: "settings", label: "Configurações" },
-  { name: "investments_invest", label: "Investimentos (CPF)" },
-  { name: "fiis_invest", label: "FIIs (CPF)" },
-  { name: "fii_dividends_invest", label: "Proventos de FIIs (CPF)" },
-  { name: "card_transactions_invest", label: "Cartão: compras (CPF)" },
-  { name: "card_rules_invest", label: "Cartão: categorias por loja (CPF)" },
-  { name: "account_transactions", label: "Conta: lançamentos (CNPJ)" },
-  { name: "account_rules", label: "Conta: marcações por nome (CNPJ)" },
-  { name: "account_transactions_invest", label: "Conta: lançamentos (CPF)" },
-  { name: "account_rules_invest", label: "Conta: categorias por nome (CPF)" },
-  { name: "recurring_rules_invest", label: "Previsão: repete ou avulso (CPF)" },
-  { name: "broker_transactions_invest", label: "Corretora: lançamentos (CPF)" },
-];
+const DANGER = "text-red-600 dark:text-red-400";
+const WARN = "text-amber-600 dark:text-amber-400";
 
 async function download(path: string, filename: string) {
   const res = await fetch(path, {
     headers: { Authorization: pb.authStore.token },
+  }).catch(() => {
+    throw { status: 0 };
   });
-  if (!res.ok) throw new Error("Falha ao exportar");
+  if (!res.ok) throw { status: res.status, response: await res.json().catch(() => null) };
   const blob = await res.blob();
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -42,121 +34,175 @@ async function download(path: string, filename: string) {
   URL.revokeObjectURL(url);
 }
 
-// Check inside a circle, drawn inline like the rest of the app's few icons.
-function CheckIcon() {
+const total = (counts: Record<string, number>) => Object.values(counts).reduce((a, b) => a + b, 0);
+
+// The local day and time of a moment: "30/12/2026 05:00".
+function moment(at: string) {
+  const date = new Date(at.replace(" ", "T"));
+  const time = [date.getHours(), date.getMinutes()].map((n) => String(n).padStart(2, "0")).join(":");
+  return `${fmtDate(localDay(date))} ${time}`;
+}
+
+// What the file holds beside what is stored, and a warning when it holds much less.
+function Preview({ preview }: { preview: BackupPreview }) {
+  const rows = preview.collections.filter((r) => r.file || r.stored);
+  const loss = backupLoss(rows);
   return (
-    <svg
-      viewBox="0 0 20 20"
-      aria-hidden="true"
-      className="h-4 w-4 shrink-0 fill-current"
-    >
-      <path d="M10 1.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Zm4.03 6.28-4.75 4.75a.75.75 0 0 1-1.06 0L5.97 10.28a.75.75 0 1 1 1.06-1.06l1.72 1.72 4.22-4.22a.75.75 0 1 1 1.06 1.06Z" />
-    </svg>
+    <div className="space-y-3 text-sm">
+      {loss.muchLess && (
+        <p role="alert" className={`rounded-lg bg-red-50 px-3 py-2 font-medium dark:bg-red-950/40 ${DANGER}`}>
+          O arquivo tem bem menos do que o app. Sobrescrever apaga o que falta nele.
+        </p>
+      )}
+      <table className="w-full tabular-nums">
+        <thead className="text-xs text-neutral-500 dark:text-neutral-400">
+          <tr>
+            <th className="py-1 text-left font-normal">Registros</th>
+            <th className="py-1 pl-3 text-right font-normal">Arquivo</th>
+            <th className="py-1 pl-3 text-right font-normal">App</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
+          {rows.map((r) => (
+            <tr key={r.name}>
+              <td className="py-1">{r.label}</td>
+              <td className={`py-1 pl-3 text-right ${r.file < r.stored ? WARN : ""}`}>{num(r.file)}</td>
+              <td className="py-1 pl-3 text-right">{num(r.stored)}</td>
+            </tr>
+          ))}
+          <tr className="font-medium">
+            <td className="py-1">Total</td>
+            <td className="py-1 pl-3 text-right">{num(loss.file)}</td>
+            <td className="py-1 pl-3 text-right">{num(loss.stored)}</td>
+          </tr>
+          {(preview.file_date || preview.stored_date) && (
+            <tr>
+              <td className="py-1">Última alteração</td>
+              <td className="py-1 pl-3 text-right">{preview.file_date ? moment(preview.file_date).slice(0, 10) : "?"}</td>
+              <td className="py-1 pl-3 text-right">{preview.stored_date ? moment(preview.stored_date).slice(0, 10) : "?"}</td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+      {preview.ignored.length > 0 && (
+        <p className={WARN}>O app não tem mais e ignora: {preview.ignored.join(", ")}.</p>
+      )}
+    </div>
   );
 }
 
-// How long the success message stays on screen before the modal closes on its
-// own: enough to read the count, short enough not to need a click.
-const CLOSE_DELAY_MS = 1600;
-
 function ImportModal({ onClose }: { onClose: () => void }) {
   const qc = useQueryClient();
-  const [file, setFile] = useState<File | null>(null);
-  const [importing, setImporting] = useState(false);
-  const [msg, setMsg] = useState("");
-  const [done, setDone] = useState(false);
+  const [text, setText] = useState("");
+  const [preview, setPreview] = useState<BackupPreview | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState<string[] | null>(null);
 
-  // Closes itself once the import succeeded, so the confirmation is the last
-  // thing seen instead of a modal waiting to be dismissed.
-  useEffect(() => {
-    if (!done) return;
-    const t = setTimeout(onClose, CLOSE_DELAY_MS);
-    return () => clearTimeout(t);
-  }, [done, onClose]);
+  const send = <T,>(mode: string, body: string) =>
+    pb.send<T>(`/api/import/backup?mode=${mode}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body,
+      requestKey: null,
+    });
+
+  async function readFile(file?: File) {
+    setPreview(null);
+    setError("");
+    if (!file) return;
+    setBusy(true);
+    try {
+      const content = decodeText(new Uint8Array(await file.arrayBuffer()));
+      setPreview(await send<BackupPreview>("preview", content));
+      setText(content);
+    } catch (e) {
+      setError(failureReason(e, "Não foi possível ler o backup."));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function runImport(mode: "overwrite" | "append") {
-    if (!file) {
-      setMsg("Selecione um arquivo .json primeiro.");
-      return;
+    if (!preview) return;
+    if (mode === "overwrite") {
+      const { file, stored } = backupLoss(preview.collections);
+      const question = `Isso apaga os ${num(stored)} registros do app e deixa só os ${num(file)} do arquivo. Continuar?`;
+      if (!window.confirm(question)) return;
     }
-    if (
-      mode === "overwrite" &&
-      !window.confirm("Isso vai APAGAR todos os dados atuais e substituir pelo backup. Continuar?")
-    ) {
-      return;
-    }
-    setImporting(true);
-    setMsg("");
+    setBusy(true);
+    setError("");
     try {
-      const text = await file.text();
-      const res = await fetch(`/api/import/backup?mode=${mode}`, {
-        method: "POST",
-        headers: { Authorization: pb.authStore.token, "Content-Type": "application/json" },
-        body: text,
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.message ?? "Falha ao importar");
-      const total = Object.values(data.imported as Record<string, number>).reduce(
-        (a, b) => a + b,
-        0,
-      );
-      setMsg(
-        `${total} registro(s) importado(s) (${mode === "overwrite" ? "substituição completa" : "adição"}).`,
-      );
-      setDone(true);
+      const result = await send<{ imported: Record<string, number>; kept: Record<string, number>; copy: string }>(mode, text);
+      const kept = total(result.kept);
+      setDone([
+        `${num(total(result.imported))} registros importados.`,
+        ...(kept ? [`${num(kept)} já estavam no app e não mudaram.`] : []),
+        ...(result.copy ? [`O que havia antes está na cópia ${result.copy}.`] : []),
+      ]);
       // Every collection was just replaced under the app's feet; drop the
       // cached lists so the pages behind the modal show the imported data.
       qc.invalidateQueries();
     } catch (e) {
-      setMsg("Erro: " + (e as Error).message);
+      setError(failureReason(e, "Não foi possível importar."));
     } finally {
-      setImporting(false);
+      setBusy(false);
     }
+  }
+
+  if (done) {
+    return (
+      <Modal title="Importar backup" onClose={onClose}>
+        <div role="status" className="space-y-2 text-sm">
+          {done.map((line, i) => (
+            <p key={line} className={i ? "break-words" : "font-medium text-emerald-700 dark:text-emerald-400"}>
+              {line}
+            </p>
+          ))}
+          <div className="flex justify-end pt-2">
+            <Button onClick={onClose}>Fechar</Button>
+          </div>
+        </div>
+      </Modal>
+    );
   }
 
   return (
     <Modal title="Importar backup" onClose={onClose}>
       <div className="space-y-4">
-        <p className="text-sm text-neutral-500 dark:text-neutral-400">
-          Carregue um arquivo de backup (JSON) e escolha como aplicar.
-        </p>
         <input
           type="file"
+          aria-label="Arquivo de backup (JSON)"
           accept="application/json,.json"
-          onChange={(e) => {
-            setFile(e.target.files?.[0] ?? null);
-            setMsg("");
-            setDone(false);
-          }}
+          disabled={busy}
+          onChange={(e) => readFile(e.target.files?.[0])}
           className="block w-full text-sm text-neutral-600 file:mr-3 file:rounded-lg file:border-0 file:bg-neutral-900 file:px-3 file:py-2 file:text-sm file:font-medium file:text-white hover:file:bg-neutral-800 dark:text-neutral-400 dark:file:bg-neutral-100 dark:file:text-neutral-900"
         />
-        <p className="text-xs text-neutral-400 dark:text-neutral-500">
-          <strong>Adicionar:</strong> insere registros novos, mantendo os existentes.{" "}
-          <strong>Sobrescrever:</strong> apaga tudo e substitui pelo backup.
-        </p>
-        {msg &&
-          (done ? (
-            <p className="flex items-center gap-2 text-sm font-medium text-emerald-600 dark:text-emerald-400">
-              <CheckIcon />
-              {msg}
-            </p>
-          ) : (
-            <p
-              className={
-                msg.startsWith("Erro")
-                  ? "text-sm text-red-600 dark:text-red-400"
-                  : "text-sm text-neutral-700 dark:text-neutral-300"
-              }
-            >
-              {msg}
-            </p>
-          ))}
+        {!preview && !error && (
+          <p className="text-sm text-neutral-500 dark:text-neutral-400">
+            {busy ? "Lendo…" : "O JSON baixado aqui. Nada muda antes de você confirmar."}
+          </p>
+        )}
+        {preview && (
+          <>
+            <Preview preview={preview} />
+            <ul className="space-y-1 text-xs text-neutral-500 dark:text-neutral-400">
+              <li>
+                <strong>Adicionar:</strong> inclui o que falta. O que já está no app não muda.
+              </li>
+              <li>
+                <strong>Sobrescrever:</strong> guarda uma cópia do que há hoje, apaga tudo e deixa só o arquivo.
+              </li>
+            </ul>
+          </>
+        )}
+        {error && <p role="alert" className={`text-sm ${DANGER}`}>{error}</p>}
         <div className="flex flex-wrap justify-end gap-2 pt-2">
-          <Button variant="ghost" onClick={() => runImport("append")} disabled={importing}>
-            {importing ? "Importando…" : "Adicionar (append)"}
+          <Button variant="ghost" onClick={() => runImport("append")} disabled={!preview || busy}>
+            Adicionar
           </Button>
-          <Button variant="danger" onClick={() => runImport("overwrite")} disabled={importing}>
-            Sobrescrever tudo
+          <Button variant="danger" onClick={() => runImport("overwrite")} disabled={!preview || busy}>
+            {preview && busy ? "Importando…" : "Sobrescrever tudo"}
           </Button>
         </div>
       </div>
@@ -164,14 +210,87 @@ function ImportModal({ onClose }: { onClose: () => void }) {
   );
 }
 
+// The copies the app makes by itself, and whether the latest one went well.
+function Copies() {
+  const qc = useQueryClient();
+  const queryKey = ["copies"];
+  const status = useQuery({
+    queryKey,
+    queryFn: () => pb.send<CopyStatus>("/api/maintenance/copy", { requestKey: null }),
+  });
+  const copy = useMutation({
+    mutationFn: () => pb.send<CopyStatus>("/api/maintenance/copy", { method: "POST", requestKey: null }),
+    onSuccess: (data) => qc.setQueryData(queryKey, data),
+  });
+  const error = copy.error ?? status.error;
+  const { last, failure, count = 0, size = 0 } = status.data ?? {};
+  return (
+    <Card className="p-6 space-y-3">
+      <h2 className="font-semibold">Cópia automática</h2>
+      <p className="text-sm text-neutral-500 dark:text-neutral-400">
+        Do banco inteiro, todo dia às 05:00 e antes de atualizar ou sobrescrever. Por padrão fica no mesmo disco do app: baixe
+        também o JSON e guarde em outro lugar.
+      </p>
+      {status.data && (
+        <div className="space-y-1 text-sm tabular-nums">
+          {failure && (
+            <p role="alert" className={`font-medium ${DANGER}`}>
+              A cópia de {moment(failure.at)} ({COPY_KIND[failure.kind]}) falhou: {failure.reason}.
+            </p>
+          )}
+          {last ? (
+            <p className={copyIsOld(last, new Date()) ? WARN : ""}>
+              Última: {moment(last.at)} · {COPY_KIND[last.kind]} · {num(megabytes(last.size), 1)} MB
+            </p>
+          ) : (
+            <p className={WARN}>Nenhuma cópia ainda.</p>
+          )}
+          {count > 0 && (
+            <p className="text-neutral-500 dark:text-neutral-400">
+              {num(count)} {count === 1 ? "guardada" : "guardadas"} · {num(megabytes(size), 1)} MB
+            </p>
+          )}
+        </div>
+      )}
+      {error && (
+        <p role="alert" className={`text-sm ${DANGER}`}>
+          {failureReason(error, copy.error ? "Não foi possível copiar." : "Não foi possível ver as cópias.")}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button onClick={() => copy.mutate()} disabled={copy.isPending}>
+          {copy.isPending ? "Copiando…" : "Copiar agora"}
+        </Button>
+        <a
+          href="/_/#/settings/backups"
+          target="_blank"
+          rel="noreferrer"
+          className="rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-100 max-lg:py-2.5 dark:text-neutral-300 dark:hover:bg-neutral-800"
+        >
+          Baixar ou restaurar ↗
+        </a>
+      </div>
+    </Card>
+  );
+}
+
 export default function Export() {
   const [busy, setBusy] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  // Where a download failed, to tell it beside its button.
+  const [failed, setFailed] = useState<{ key: string; text: string } | null>(null);
+  const collections = useQuery({
+    queryKey: ["export-collections"],
+    queryFn: () => pb.send<{ name: string; label: string }[]>("/api/export/collections", { requestKey: null }),
+  });
 
   async function run(key: string, path: string, filename: string) {
     setBusy(key);
+    setFailed(null);
     try {
       await download(path, filename);
+    } catch (e) {
+      setFailed({ key, text: failureReason(e, "Não foi possível baixar.") });
     } finally {
       setBusy(null);
     }
@@ -196,7 +315,10 @@ export default function Export() {
             Importar backup
           </Button>
         </div>
+        {failed?.key === "backup" && <p role="alert" className={`text-sm ${DANGER}`}>{failed.text}</p>}
       </Card>
+
+      <Copies />
 
       <Card className="p-6 space-y-4">
         <div>
@@ -205,13 +327,21 @@ export default function Export() {
             Uma planilha por tabela. Abre no Excel/Numbers e importa em qualquer banco.
           </p>
         </div>
+        {collections.isError && (
+          <p role="alert" className={`text-sm ${DANGER}`}>
+            {failureReason(collections.error, "Não foi possível listar as tabelas.")}
+          </p>
+        )}
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {COLLECTIONS.map((c) => (
+          {collections.data?.map((c) => (
             <div
               key={c.name}
-              className="flex items-center justify-between rounded-lg border border-neutral-200 px-4 py-2 dark:border-neutral-700"
+              className="flex items-center justify-between gap-3 rounded-lg border border-neutral-200 px-4 py-2 dark:border-neutral-700"
             >
-              <span className="text-sm">{c.label}</span>
+              <span className="min-w-0 text-sm">
+                {c.label}
+                {failed?.key === c.name && <span role="alert" className={`block text-xs ${DANGER}`}>{failed.text}</span>}
+              </span>
               <Button
                 variant="ghost"
                 onClick={() => run(c.name, `/api/export/csv/${c.name}`, `${c.name}.csv`)}
