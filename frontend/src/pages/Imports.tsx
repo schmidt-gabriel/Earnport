@@ -50,7 +50,7 @@ export default function Imports() {
     setEditing(null);
     setForm(empty);
     setFxError("");
-    saving.setError("");
+    saving.reset();
     setOpen(true);
   }
   function openEdit(i: ImportRecord) {
@@ -63,7 +63,7 @@ export default function Imports() {
       amount_brl: String(i.amount_brl),
       notes: i.notes ?? "",
     });
-    saving.setError("");
+    saving.reset();
     setOpen(true);
   }
 
@@ -98,7 +98,7 @@ export default function Imports() {
       notes: form.notes,
     };
     const done = await saving.run(
-      () => (editing ? update.mutateAsync({ id: editing.id, data }) : create.mutateAsync(data)),
+      () => (editing ? update.mutateAsync({ id: editing.id, data }) : create.mutateAsync({ id: saving.recordId, ...data })),
       "Não foi possível salvar a nota.",
     );
     if (done) setOpen(false);

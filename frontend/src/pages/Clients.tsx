@@ -44,7 +44,7 @@ export default function Clients() {
   function openNew() {
     setEditing(null);
     setForm(empty);
-    saving.setError("");
+    saving.reset();
     setOpen(true);
   }
   function openEdit(c: Client) {
@@ -57,7 +57,7 @@ export default function Clients() {
       pay_frequency: c.pay_frequency || "monthly",
       active: c.active ?? true,
     });
-    saving.setError("");
+    saving.reset();
     setOpen(true);
   }
   async function submit(e: React.FormEvent) {
@@ -67,7 +67,7 @@ export default function Clients() {
       monthly_amount: form.monthly_amount === "" ? 0 : Number(form.monthly_amount),
     };
     const done = await saving.run(
-      () => (editing ? update.mutateAsync({ id: editing.id, data }) : create.mutateAsync(data)),
+      () => (editing ? update.mutateAsync({ id: editing.id, data }) : create.mutateAsync({ id: saving.recordId, ...data })),
       "Não foi possível salvar o cliente.",
     );
     if (done) setOpen(false);

@@ -10,7 +10,7 @@ export function LoadNotice({ load, what }: { load: Load; what: string }) {
   return (
     <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm">
       <p role="alert" className="text-red-600 dark:text-red-400">Não foi possível carregar {what}.</p>
-      <Button type="button" variant="ghost" onClick={load.retry}>Tentar de novo</Button>
+      <Button type="button" variant="ghost" aria-label={`Tentar de novo: ${what}`} onClick={load.retry}>Tentar de novo</Button>
     </div>
   );
 }

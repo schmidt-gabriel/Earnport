@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { useArrival } from "../lib/useArrival";
-import { useCollection } from "../lib/useCollection";
+import { collectionQuery, reload } from "../lib/useCollection";
 import { confirmDelete } from "../lib/confirm";
+import { batchFailure, isUnreachable } from "../lib/errors";
 import { loadOf } from "../lib/load";
 import { irrfAfter } from "../lib/distributions";
 import { useSubmit } from "../lib/useSubmit";
@@ -26,13 +27,12 @@ import { Button, Card, ErrorText, Field, FormActions, Input, Modal, MoneyInput, 
 const yearOf = (d: string) => d.slice(0, 4);
 const monthOf = (d: string) => d.slice(0, 7);
 
+const listQuery = collectionQuery<ProfitDistribution>("profit_distributions", { sort: "-month" });
+
 const empty = { month: "", amount: "", notes: "" };
 
 export default function ProfitDistributions() {
-  const { list } = useCollection<ProfitDistribution>(
-    "profit_distributions",
-    { sort: "-month" },
-  );
+  const list = useQuery(listQuery);
   const qc = useQueryClient();
   // Saving the form, and deleting a row.
   const saving = useSubmit();
@@ -56,23 +56,31 @@ export default function ProfitDistributions() {
   // The withholding belongs to the month, not to the record, so a change of one record
   // rewrites the share of the others. All in one transaction, over what is stored now:
   // saved apart, a failure halfway would leave the month with wrong shares.
-  async function change(id: string | undefined, data?: Record<string, unknown> & { month: string; amount: number }) {
-    const stored = (await list.refetch({ throwOnError: true })).data ?? [];
+  async function change(id: string, data?: Record<string, unknown> & { month: string; amount: number }) {
+    const stored = await qc.fetchQuery({ ...listQuery, retry: false });
     const batch = pb.createBatch();
     const records = batch.collection("profit_distributions");
     const irrf = irrfAfter(stored, { id, saved: data });
-    if (!data) records.delete(id!);
-    else if (id) records.update(id, { ...data, irrf: irrf.own });
-    else records.create({ ...data, irrf: irrf.own });
+    if (data) {
+      const all = { ...data, irrf: irrf.own };
+      if (editing) records.update(id, all);
+      else records.upsert({ id, ...all }); // stored already when the answer to the first try was lost
+    } else if (stored.some((d) => d.id === id)) records.delete(id);
+    else return; // the same, for a delete
     for (const other of irrf.others) records.update(other.id, { irrf: other.irrf });
-    await batch.send();
-    await qc.invalidateQueries({ queryKey: ["profit_distributions"] });
+    try {
+      await batch.send();
+    } catch (error) {
+      if (isUnreachable(error)) reload(qc, "profit_distributions"); // maybe saved all the same
+      throw error;
+    }
+    await reload(qc, "profit_distributions");
   }
 
   function openNew() {
     setEditing(null);
     setForm(empty);
-    saving.setError("");
+    saving.reset();
     setOpen(true);
   }
   function openEdit(d: ProfitDistribution) {
@@ -82,7 +90,7 @@ export default function ProfitDistributions() {
       amount: String(d.amount),
       notes: d.notes ?? "",
     });
-    saving.setError("");
+    saving.reset();
     setOpen(true);
   }
   async function submit(e: React.FormEvent) {
@@ -92,13 +100,15 @@ export default function ProfitDistributions() {
       amount: Number(form.amount),
       notes: editing ? notesAfterEdit(editing, form.month, form.notes) : form.notes,
     };
-    const done = await saving.run(() => change(editing?.id, data), "Não foi possível salvar a distribuição.");
+    const done = await saving.run(() => change(editing?.id ?? saving.recordId, data), (e) =>
+      batchFailure("Não foi possível salvar a distribuição.", e),
+    );
     if (done) setOpen(false);
   }
 
   function removeOne(d: ProfitDistribution) {
     if (!confirmDelete(`distribuição de ${fmtDate(d.month)}, ${brl(d.amount)}`)) return;
-    deleting.run(() => change(d.id), "Não foi possível excluir a distribuição.");
+    deleting.run(() => change(d.id), (e) => batchFailure("Não foi possível excluir a distribuição.", e));
   }
 
   const load = loadOf(list);
@@ -130,7 +140,7 @@ export default function ProfitDistributions() {
   const divergent = new Map(irrfDivergences(list.data ?? []).map((x) => [x.distribution.id, x.expected]));
 
   // What the rule charges for what is currently typed in the form.
-  const formIrrf = irrfShare(form.month, Number(form.amount), list.data ?? [], editing?.id);
+  const formIrrf = irrfShare(form.month, Number(form.amount), list.data ?? [], editing?.id ?? saving.recordId);
 
   return (
     <div className="space-y-6">

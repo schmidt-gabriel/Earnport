@@ -23,19 +23,19 @@ export default function Platforms() {
   function openNew() {
     setEditing(null);
     setForm(empty);
-    saving.setError("");
+    saving.reset();
     setOpen(true);
   }
   function openEdit(p: PlatformRecord) {
     setEditing(p);
     setForm({ name: p.name, active: p.active ?? true });
-    saving.setError("");
+    saving.reset();
     setOpen(true);
   }
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     const done = await saving.run(
-      () => (editing ? update.mutateAsync({ id: editing.id, data: form }) : create.mutateAsync(form)),
+      () => (editing ? update.mutateAsync({ id: editing.id, data: form }) : create.mutateAsync({ id: saving.recordId, ...form })),
       "Não foi possível salvar a plataforma.",
     );
     if (done) setOpen(false);

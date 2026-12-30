@@ -19,7 +19,8 @@ const masterParam = "earnport_master"
 // is not the one last applied. A restart with the same value changes nothing, so
 // sessions stay (setting a password, even the same one, signs everybody out) and an
 // email or password changed in the app is not undone. A new value is the way back in
-// after a lost password.
+// after a lost password: it goes to the only superuser there is, whatever its email is
+// now, and with several to the one of that email, created if there is none.
 func EnsureMasterUser(app core.App, email, password string) {
 	email = strings.TrimSpace(email)
 	if email == "" || password == "" {
@@ -36,12 +37,12 @@ func ensureMasterUser(app core.App, email, password string) error {
 	var applied string
 	// Nothing stored reads as empty, which matches nothing.
 	_ = app.DB().Select("value").From("_params").Where(dbx.HashExp{"id": masterParam}).Row(&applied)
-	superusers, err := app.CountRecords(core.CollectionNameSuperusers,
+	superusers, err := app.FindAllRecords(core.CollectionNameSuperusers,
 		dbx.Not(dbx.HashExp{"email": core.DefaultInstallerEmail}))
 	if err != nil {
 		return err
 	}
-	if superusers > 0 && bcrypt.CompareHashAndPassword([]byte(strings.Trim(applied, `"`)), digest[:]) == nil {
+	if len(superusers) > 0 && bcrypt.CompareHashAndPassword([]byte(strings.Trim(applied, `"`)), digest[:]) == nil {
 		return nil
 	}
 
@@ -50,16 +51,18 @@ func ensureMasterUser(app core.App, email, password string) error {
 		return err
 	}
 	return app.RunInTransaction(func(tx core.App) error {
-		record, err := tx.FindAuthRecordByEmail(core.CollectionNameSuperusers, email)
-		if err != nil {
+		var record *core.Record
+		if len(superusers) == 1 {
+			record = superusers[0]
+		} else if record, _ = tx.FindAuthRecordByEmail(core.CollectionNameSuperusers, email); record == nil {
 			collection, err := tx.FindCollectionByNameOrId(core.CollectionNameSuperusers)
 			if err != nil {
 				return err
 			}
 			record = core.NewRecord(collection)
-			record.SetEmail(email)
 		}
-		if !record.ValidatePassword(password) {
+		if record.Email() != email || !record.ValidatePassword(password) {
+			record.SetEmail(email)
 			record.SetPassword(password)
 			if err := tx.Save(record); err != nil {
 				return err
@@ -77,17 +80,30 @@ func ensureMasterUser(app core.App, email, password string) error {
 // RefuseDeadSessions answers 401 to a request for records whose token is no longer
 // good. PocketBase takes it as a visitor and, by the rules, answers a list with an
 // empty 200, which looks like there is no data. Logging in is left alone, as it may
-// carry the old token.
+// carry the old token, and so is a header that is not a token, as the Basic one of a proxy.
 func RefuseDeadSessions(se *core.ServeEvent) {
 	se.Router.BindFunc(func(e *core.RequestEvent) error {
-		if e.Auth == nil && e.Request.Header.Get("Authorization") != "" && wantsRecords(e.Request.URL.Path) {
+		if e.Auth == nil && carriesToken(e.Request.Header.Get("Authorization")) && wantsRecords(e.Request.URL.Path) {
 			return e.UnauthorizedError("The session is no longer valid.", nil)
 		}
 		return e.Next()
 	})
 }
 
+// As PocketBase reads it: the token alone or after "Bearer".
+func carriesToken(header string) bool {
+	if len(header) > 7 && strings.EqualFold(header[:7], "Bearer ") {
+		header = header[7:]
+	}
+	return header != "" && !strings.Contains(header, " ")
+}
+
+// /api/batch, /api/collections/NAME/records and /api/collections/NAME/records/ID.
 func wantsRecords(path string) bool {
-	return path == "/api/batch" ||
-		strings.HasPrefix(path, "/api/collections/") && strings.Contains(path, "/records")
+	if path == "/api/batch" {
+		return true
+	}
+	rest, found := strings.CutPrefix(path, "/api/collections/")
+	parts := strings.Split(rest, "/")
+	return found && (len(parts) == 2 || len(parts) == 3) && parts[1] == "records"
 }

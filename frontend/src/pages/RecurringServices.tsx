@@ -25,7 +25,7 @@ export default function RecurringServices() {
   function openNew() {
     setEditing(null);
     setForm(empty);
-    saving.setError("");
+    saving.reset();
     setOpen(true);
   }
   function openEdit(s: RecurringService) {
@@ -37,7 +37,7 @@ export default function RecurringServices() {
       default_amount: s.default_amount ? String(s.default_amount) : "",
       payment_type: s.payment_type || "manual",
     });
-    saving.setError("");
+    saving.reset();
     setOpen(true);
   }
   async function submit(e: React.FormEvent) {
@@ -50,7 +50,7 @@ export default function RecurringServices() {
       payment_type: form.payment_type,
     };
     const done = await saving.run(
-      () => (editing ? update.mutateAsync({ id: editing.id, data }) : create.mutateAsync(data)),
+      () => (editing ? update.mutateAsync({ id: editing.id, data }) : create.mutateAsync({ id: saving.recordId, ...data })),
       "Não foi possível salvar o vencimento.",
     );
     if (done) setOpen(false);

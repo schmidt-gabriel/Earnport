@@ -1,5 +1,7 @@
-import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { pb } from "./pb";
+import { createOnce } from "./submit";
+import { isUnreachable } from "./errors";
 import type { PlatformRecord } from "./types";
 
 type Options = { sort?: string; expand?: string };
@@ -19,6 +21,14 @@ export const collectionQuery = <T>(name: string, options: Options = {}) =>
       }),
   });
 
+// Loads the lists again after a change. Waited for so that a form closes over the new
+// list, but only for a moment: what was saved is saved, however long the lists take.
+export const reload = (qc: QueryClient, ...names: string[]) =>
+  Promise.race([
+    Promise.all(names.map((name) => qc.invalidateQueries({ queryKey: [name] }))),
+    new Promise((resolve) => setTimeout(resolve, 2000)),
+  ]);
+
 // Generic CRUD bound to a PocketBase collection, wired to TanStack Query so
 // the list refreshes automatically after any mutation.
 export function useCollection<T extends { id: string }>(
@@ -26,24 +36,44 @@ export function useCollection<T extends { id: string }>(
   options: Options = {},
 ) {
   const qc = useQueryClient();
-  const invalidate = () => qc.invalidateQueries({ queryKey: [name] });
+  const settled = {
+    onSuccess: () => reload(qc, name),
+    // Without an answer, what was asked may have been done all the same.
+    onError: (error: unknown) => {
+      if (isUnreachable(error)) reload(qc, name);
+    },
+  };
 
   const list = useQuery(collectionQuery<T>(name, options));
 
   const create = useMutation({
-    mutationFn: (data: Record<string, unknown>) => pb.collection(name).create<T>(data),
-    onSuccess: invalidate,
+    mutationFn: (data: Record<string, unknown>) =>
+      createOnce<T>(
+        {
+          create: (fields) => pb.collection(name).create<T>(fields),
+          update: (id, fields) => pb.collection(name).update<T>(id, fields),
+        },
+        data,
+      ),
+    ...settled,
   });
 
   const update = useMutation({
     mutationFn: ({ id, data }: { id: string; data: Record<string, unknown> }) =>
       pb.collection(name).update<T>(id, data),
-    onSuccess: invalidate,
+    ...settled,
   });
 
   const remove = useMutation({
-    mutationFn: (id: string) => pb.collection(name).delete(id),
-    onSuccess: invalidate,
+    mutationFn: async (id: string) => {
+      try {
+        await pb.collection(name).delete(id);
+      } catch (error) {
+        // Gone already, as when the answer to the first try was lost.
+        if ((error as { status?: number }).status !== 404) throw error;
+      }
+    },
+    ...settled,
   });
 
   return { list, create, update, remove };

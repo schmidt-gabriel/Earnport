@@ -43,7 +43,7 @@ There is no separate `users` collection. Create the login in any of these ways:
   `EARNPORT_MASTER_PASSWORD`. The backend creates that login on the first start, so you can
   log in right away. Each value is applied once: restarting keeps the sessions and a password
   changed in the app. **Lost the password?** Set a new `EARNPORT_MASTER_PASSWORD`, different from
-  the last one, and restart.
+  the last one, and restart: it goes to the login there is, which takes the email of the variable too.
 - **CLI:** `cd backend && go run . superuser upsert EMAIL PASS` (local), or
   `docker compose exec backend /app/fin superuser upsert EMAIL PASS` (Docker).
 - **Install link:** on a fresh DB the backend prints a one-time `pbinstall` link
@@ -217,8 +217,8 @@ webhook address included, so keep that folder private.
 
 ### Restoring a copy
 
-A restore replaces the whole database, **the login included: the password is again the one of the day of the copy**, and
-open sessions end if it was changed since. If `EARNPORT_MASTER_PASSWORD` has a value newer than the copy, that one is
+A restore replaces the whole database, **the login included: the email and password are again those of the day of the copy**, and
+open sessions end if they were changed since. If `EARNPORT_MASTER_PASSWORD` has a value newer than the copy, that one is
 applied instead. Do not remember it? Set a new value there and restart. (Importing the JSON, even with Sobrescrever, does
 not touch the login.)
 

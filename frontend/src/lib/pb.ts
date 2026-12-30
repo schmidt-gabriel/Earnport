@@ -1,11 +1,20 @@
 import PocketBase from "pocketbase";
 import { currency, num } from "./numberFormat";
+import { answerTimeout } from "./session";
 
 // "/" → root-relative to the current origin. Using "" would make the SDK
 // resolve API paths relative to the current route (e.g. "/lucros/api/..."),
 // which breaks on nested routes. In dev, Vite proxies /api and /_ to the
 // backend; in production PocketBase serves the SPA, so same origin works too.
 export const pb = new PocketBase("/");
+
+// A request that is never answered fails, instead of holding a form or a page forever.
+// It takes the place of the SDK's own signal, which cancels a request when the same
+// one is made again.
+pb.beforeSend = (url, options) => ({
+  url,
+  options: { ...options, signal: AbortSignal.timeout(answerTimeout(new URL(url, window.location.origin).pathname)) },
+});
 
 // Display formatters. Separators follow the app-wide number format preference
 // (lib/numberFormat.ts); symbols stay per currency. Never use them for values

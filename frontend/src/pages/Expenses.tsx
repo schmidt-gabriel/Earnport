@@ -79,7 +79,7 @@ export default function Expenses() {
     setPaga(true);
     setElsewhere(false);
     setRegistering(false);
-    saving.setError("");
+    saving.reset();
     setOpen(true);
   }
   function openEdit(x: Expense) {
@@ -96,7 +96,7 @@ export default function Expenses() {
     setPaga(expensePaid(x));
     setElsewhere(!!x.paid_elsewhere);
     setRegistering(false);
-    saving.setError("");
+    saving.reset();
     setOpen(true);
   }
   // "Registrar" on an upcoming service row: opens the new-expense modal
@@ -123,7 +123,7 @@ export default function Expenses() {
     setPaga(true);
     setElsewhere(false);
     setRegistering(true);
-    saving.setError("");
+    saving.reset();
     setOpen(true);
   }
   // What the company's statement could show: it has no USD, nor what is still to pay.
@@ -148,7 +148,7 @@ export default function Expenses() {
       ...(marked !== !!editing?.paid_elsewhere || (editing && !canBeElsewhere) ? { paid_elsewhere: marked } : {}),
     };
     const done = await saving.run(
-      () => (editing ? update.mutateAsync({ id: editing.id, data }) : create.mutateAsync(data)),
+      () => (editing ? update.mutateAsync({ id: editing.id, data }) : create.mutateAsync({ id: saving.recordId, ...data })),
       "Não foi possível salvar a despesa.",
     );
     if (done) setOpen(false);

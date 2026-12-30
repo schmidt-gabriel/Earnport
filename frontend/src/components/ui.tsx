@@ -148,8 +148,11 @@ export function FormActions({
 const fieldClass =
   "w-full min-w-0 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-base text-neutral-900 placeholder-neutral-400 outline-none focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:placeholder-neutral-500 dark:focus:border-neutral-400 dark:focus:ring-neutral-400 max-lg:min-h-10.5 lg:text-sm";
 
+// A date already stored outside the limits is left alone, not to hold the other fields.
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={fieldClass} {...dateLimits(props.type)} {...props} />;
+  const stored = useRef(props.value);
+  const limits = props.value !== stored.current && dateLimits(props.type);
+  return <input className={fieldClass} {...limits} {...props} />;
 }
 
 // Cents-first money field: typed digits fill from the right ("1099" ->

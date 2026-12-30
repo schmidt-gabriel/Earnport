@@ -13,6 +13,15 @@ export const isRefused = (error: unknown) => {
 export const failureText = (text: string, error: unknown) =>
   isUnreachable(error) ? `${text} Servidor sem resposta.` : text;
 
+// The same for a change saved as one batch. A backend older than the app does not take
+// batches (403), and the size of one has a limit.
+export function batchFailure(text: string, error: unknown) {
+  if (statusOf(error) === 403) return `${text} Atualize o servidor.`;
+  const { requests } = (error as { response?: { data?: { requests?: { code?: unknown } } } } | null)?.response?.data ?? {};
+  // The requests themselves come by position, without a code.
+  return typeof requests?.code === "string" ? `${text} Registros demais no mês.` : failureText(text, error);
+}
+
 // Why the login, or the current password asked again in Config, was refused.
 export function loginError(error: unknown, refused = "Credenciais inválidas.") {
   const status = statusOf(error);
