@@ -67,6 +67,7 @@ type NavItem = { to: string; label: string; icon: IconName; creates?: boolean };
 type NavGroup = { label?: string; items: NavItem[] };
 
 const PENDING = "Pendências";
+const BACK = "Voltar";
 
 const navAll: NavItem[] = [
   ...Object.values(NAV).flatMap((groups) => groups.flatMap((g) => g.items)),
@@ -276,8 +277,20 @@ function ThemeToggle() {
 const Divider = () => <div className="my-2 border-t border-neutral-200 dark:border-neutral-800" />;
 
 // The whole menu: a fixed column from lg up, which collapses to its icons, and a drawer
-// below it. `toggle` is the button that closes the drawer or collapses the column.
-function Sidebar({ mode, collapsed = false, toggle }: { mode: Module; collapsed?: boolean; toggle: ReactNode }) {
+// below it. `toggle` is the button that closes the drawer or collapses the column, `back`
+// where Voltar leads, which takes the place of Config while in it.
+function Sidebar({
+  mode,
+  back,
+  collapsed = false,
+  toggle,
+}: {
+  mode: Module;
+  back: string;
+  collapsed?: boolean;
+  toggle: ReactNode;
+}) {
+  const inConfig = mode === "config";
   // Re-render when the auth record changes (e.g. email edited in Config →
   // Usuário) so the sidebar shows the current email.
   const [, setAuthTick] = useState(0);
@@ -316,13 +329,14 @@ function Sidebar({ mode, collapsed = false, toggle }: { mode: Module; collapsed?
       </nav>
 
       <div className="mt-2 space-y-1 border-t border-neutral-200 pt-2 dark:border-neutral-800">
-        <NavLink
-          to="/config"
-          title={collapsed ? MODULE_NAME.config : undefined}
-          className={({ isActive }) => linkClass(isActive, collapsed)}
+        {/* One link for both, so it keeps the focus. Never the page on screen. */}
+        <Link
+          to={inConfig ? back : "/config"}
+          title={collapsed ? (inConfig ? BACK : MODULE_NAME.config) : undefined}
+          className={linkClass(false, collapsed)}
         >
-          <RowLabel icon="gear" label={MODULE_NAME.config} collapsed={collapsed} />
-        </NavLink>
+          <RowLabel icon={inConfig ? "arrowLeft" : "gear"} label={inConfig ? BACK : MODULE_NAME.config} collapsed={collapsed} />
+        </Link>
         <div className={`flex gap-1 ${collapsed ? "flex-col" : "items-center justify-between"}`}>
           <button
             onClick={() => {
@@ -345,7 +359,7 @@ function Sidebar({ mode, collapsed = false, toggle }: { mode: Module; collapsed?
 // it back to the menu button, and closes on Escape, on the backdrop, on navigation and on
 // its own button, which stands where the menu button was. Both keep clear of the rounded
 // corner of a phone's screen: 14px from the left and 10px from the top, plus the safe area.
-function Drawer({ mode, onClose }: { mode: Module; onClose: () => void }) {
+function Drawer({ mode, back, onClose }: { mode: Module; back: string; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   // Changes on every navigation, even to the page already on screen.
   const { key } = useLocation();
@@ -379,6 +393,7 @@ function Drawer({ mode, onClose }: { mode: Module; onClose: () => void }) {
       <div className="flex min-h-full flex-col pb-3 pl-[calc(0.75rem+env(safe-area-inset-left))] pr-3 pt-[calc(0.5rem+env(safe-area-inset-top))]">
         <Sidebar
           mode={mode}
+          back={back}
           toggle={
             <button
               type="button"
@@ -407,7 +422,9 @@ function PendingChip({ mode }: { mode: Module }) {
       to={to}
       className="ml-auto flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg px-2 text-sm text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800"
     >
-      {PENDING}
+      {/* On the narrowest phones Voltar needs the room: the icon stands for the name. */}
+      {mode === "config" && <CardIcon name="checklist" className="min-[22rem]:hidden" />}
+      <span className={mode === "config" ? "max-[22rem]:sr-only" : ""}>{PENDING}</span>
       <PendingBadge failed={failed} count={total} />
     </Link>
   );
@@ -428,12 +445,19 @@ function Shell() {
   const numberFormat = useNumberFormat();
   // Which module is on screen. Derived from the route; the side (never Config)
   // is remembered so a reload lands on it again.
-  const { pathname } = useLocation();
+  const { pathname, search, hash } = useLocation();
   const mode = moduleOf(pathname);
   useEffect(() => {
     if (mode !== "config") saveMode(mode);
     document.title = titleOf(mode);
   }, [mode]);
+  // The last page outside Config, which Voltar leads to. A load straight into Config
+  // has none, and then it is the landing page of the side last used.
+  const lastPage = useRef("");
+  useEffect(() => {
+    if (mode !== "config") lastPage.current = pathname + search + hash;
+  }, [mode, pathname, search, hash]);
+  const back = lastPage.current || ROUTES[savedMode()].overview;
 
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const collapse = () => {
@@ -470,6 +494,16 @@ function Shell() {
             <path d="M4 7h16M4 12h16M4 17h16" />
           </svg>
         </button>
+        {/* Beside the menu button, which stays: the sections of Config are only in the menu. */}
+        {mode === "config" && (
+          <Link
+            to={back}
+            aria-label={BACK}
+            className="-mr-1 flex size-11 shrink-0 items-center justify-center rounded-lg text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800"
+          >
+            <CardIcon name="arrowLeft" size={22} className="" />
+          </Link>
+        )}
         {/* The menu is closed: which side this is goes with the page's name. */}
         <div className="min-w-0">
           <p className="w-fit rounded bg-neutral-200 px-1.5 text-[11px]/4 font-semibold dark:bg-neutral-700">
@@ -479,7 +513,7 @@ function Shell() {
         </div>
         <PendingChip mode={mode} />
       </header>
-      {menu && <Drawer mode={mode} onClose={() => setMenu(false)} />}
+      {menu && <Drawer mode={mode} back={back} onClose={() => setMenu(false)} />}
       <div className="flex">
         <aside
           className={`sticky top-0 hidden h-screen shrink-0 flex-col overflow-y-auto border-r border-neutral-200 bg-white lg:flex dark:border-neutral-800 dark:bg-neutral-900 ${
@@ -488,6 +522,7 @@ function Shell() {
         >
           <Sidebar
             mode={mode}
+            back={back}
             collapsed={collapsed}
             toggle={
               <button
