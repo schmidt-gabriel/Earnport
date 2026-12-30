@@ -22,7 +22,7 @@ const navPJ: NavGroup[] = [
       { to: pj.remittances, label: "Remessas", icon: "globe", creates: true },
       { to: pj.imports, label: "Notas Fiscais", icon: "file", creates: true },
       { to: pj.expenses, label: "Despesas", icon: "arrowOut", creates: true },
-      { to: pj.account, label: "Conta", icon: "bank", creates: true },
+      { to: pj.account, label: "Conta", icon: "bank", imports: "extrato" },
     ],
   },
   {
@@ -38,14 +38,14 @@ const navPJ: NavGroup[] = [
 // CPF: a separate app sharing the same DB (collections suffixed
 // `_invest`).
 const navInvestments: NavItem[] = [
-  { to: pf.investmentAccount, label: "Conta investimento", icon: "wallet", creates: true },
+  { to: pf.investmentAccount, label: "Conta investimento", icon: "wallet", imports: "extrato" },
   { to: pf.fixedIncome, label: "Renda Fixa", icon: "trend", creates: true },
   { to: pf.tesouro, label: "Tesouro Direto", icon: "shield", creates: true },
   { to: pf.fiis, label: "Fundos Imobiliários", icon: "building", creates: true },
 ];
 const navAccount: NavItem[] = [
-  { to: pf.account, label: "Conta", icon: "bank", creates: true },
-  { to: pf.card, label: "Cartão", icon: "card", creates: true },
+  { to: pf.account, label: "Conta", icon: "bank", imports: "extrato" },
+  { to: pf.card, label: "Cartão", icon: "card", imports: "fatura" },
   { to: pf.forecast, label: "Previsão", icon: "calendar" },
 ];
 const navPF: NavGroup[] = [
@@ -64,7 +64,8 @@ const NAV: Record<Module, NavGroup[]> = { pj: navPJ, pf: navPF, config: navConfi
 
 const titleOf = (mode: Module) => `Earnport · ${MODULE_NAME[mode]}`;
 
-type NavItem = { to: string; label: string; icon: IconName; creates?: boolean };
+// `creates`: opens the form of a new record; `imports`: what it takes a file of.
+type NavItem = { to: string; label: string; icon: IconName; creates?: boolean; imports?: string };
 type NavGroup = { label?: string; items: NavItem[] };
 
 const PENDING = "Pendências";
@@ -150,19 +151,21 @@ function PendingRow({ mode, collapsed }: { mode: Module; collapsed: boolean }) {
   );
 }
 
-// Each row that can create a record carries a "+" at its right edge. It is
+// Each row that can create a record carries a "+" at its right edge, or the icon of the
+// import buttons where records come from a file. It is
 // hidden until the pointer is over the row (or the button takes keyboard
 // focus, so it stays reachable without a mouse) and goes solid on hover; a touch
 // screen always shows it. The count of what is pending gives it its place, or stands
-// beside it where it always shows. With a mouse, a name that needs the place of the "+" is cut
+// beside it where it always shows. With a mouse, a name that needs its place is cut
 // only while it shows. It sits beside the link, not inside it, so the two targets stay separate.
-// Collapsed, there is no "+".
+// Collapsed, there is none.
 function NavRow({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const active = pathname === item.to;
   const count = usePending().countOf(item.to);
-  const create = item.creates && !collapsed;
+  const create = (item.creates || item.imports) && !collapsed;
+  const createName = item.imports ? `Importar ${item.imports} em ${item.label}` : `Novo registro em ${item.label}`;
   const space = count
     ? `pr-2 ${create ? "max-lg:pr-12 pointer-coarse:pr-9" : ""}`
     : create
@@ -192,17 +195,21 @@ function NavRow({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
       {create && (
         <button
           onClick={() => navigate(`${item.to}?new=1`)}
-          aria-label={`Novo registro em ${item.label}`}
-          title={`Novo registro em ${item.label}`}
+          aria-label={createName}
+          title={createName}
           className={`absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md p-1 opacity-0 transition max-lg:right-0 max-lg:p-3.25 pointer-coarse:opacity-60 group-hover:opacity-50 hover:opacity-100 focus-visible:opacity-100 ${
             active
               ? "text-white hover:bg-white/20 dark:text-neutral-900 dark:hover:bg-black/15"
               : "text-neutral-500 hover:bg-neutral-200 dark:text-neutral-400 dark:hover:bg-neutral-700"
           }`}
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-            <path d="M12 5v14M5 12h14" />
-          </svg>
+          {item.imports ? (
+            <CardIcon name="fileUp" size={16} className="" />
+          ) : (
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+          )}
         </button>
       )}
     </div>

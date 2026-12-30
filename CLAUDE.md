@@ -203,7 +203,7 @@ on the CPF side.
 The names come from `MODULE_NAME` (`lib/mode.ts`). Whenever the menu is closed the side still shows: above the
 page's name in the top bar of a phone ("Config" there) and in the switch of the collapsed sidebar. Every menu item has an icon of
 `components/cardIcons.tsx`. From `lg` up the sidebar collapses to those icons, each with its name for screen readers and as a
-tooltip, the counts on the corner of the icon and no "+"; the choice is kept in localStorage (`lib/sidebar.ts`).
+tooltip, the counts on the corner of the icon and no "+" or import shortcut; the choice is kept in localStorage (`lib/sidebar.ts`).
 
 The mode is **derived from the route** (`lib/mode.ts`), never held in state, so the
 two can never disagree; localStorage only remembers which side to land on after a
@@ -588,6 +588,8 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   can interleave them. Creating records is not a button row on the page: each sidebar
   entry that owns a collection carries a "+" that only shows while the pointer is on
   that row (or the button has keyboard focus; always on a touch screen) and opens the page with `?new=1`.
+  Where that opens an import (both Conta, Cartão, Conta investimento) it is the `fileUp` icon instead, as in the page's own
+  `ImportButton` (`components/importing.tsx`): `imports` instead of `creates` in `NAV`.
   It is kept dense on purpose: a number that needs a paragraph of context (the R$600k
   IRRF quota, the quarterly assessment) is a hint here and gets the full explanation on
   its own page.

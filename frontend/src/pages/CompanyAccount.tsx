@@ -5,6 +5,7 @@ import { ColumnChart } from "../components/charts";
 import NewCompanyRecord from "../components/NewCompanyRecord";
 import StatementAlerts from "../components/StatementAlerts";
 import CompanyHeader from "../components/CompanyHeader";
+import { ImportButton } from "../components/importing";
 import { StatCards } from "../components/spending";
 import { Figure, ImportModal, WARN } from "../components/statements";
 import { Button, Card, Field, Modal, Select } from "../components/ui";
@@ -759,9 +760,7 @@ export default function CompanyAccount() {
   return (
     <div className="viz space-y-6">
       <CompanyHeader title="Conta" subtitle="Extrato importado">
-        <Button className="whitespace-nowrap" disabled={!ready} onClick={() => setImporting(true)}>
-          Importar extrato
-        </Button>
+        <ImportButton disabled={!ready} onClick={() => setImporting(true)}>Importar extrato</ImportButton>
       </CompanyHeader>
 
       {!ready || !all.length ? (

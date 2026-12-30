@@ -28,6 +28,7 @@ import {
 import { latestMonth, periodOf } from "../lib/period";
 import { usePicked } from "../lib/usePicked";
 import { ColumnChart } from "../components/charts";
+import { ImportButton } from "../components/importing";
 import {
   CategoryBreakdown,
   CategoryModal,
@@ -366,15 +367,13 @@ export default function CreditCard() {
     <div className="viz space-y-6">
       <PeriodHeader
         title="Cartão"
-        subtitle="Faturas importadas do CSV"
+        subtitle="Faturas importadas"
         years={[...new Set(months.map((m) => m.slice(0, 4)))]}
         months={months}
         period={period}
         onPeriod={setPicked}
       >
-        <Button className="whitespace-nowrap" disabled={!ready} onClick={() => setImporting(true)}>
-          Importar CSV
-        </Button>
+        <ImportButton disabled={!ready} onClick={() => setImporting(true)}>Importar fatura</ImportButton>
       </PeriodHeader>
 
       {!ready || !months.length ? (

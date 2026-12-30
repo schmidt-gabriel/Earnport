@@ -35,6 +35,7 @@ import {
   type ProfitMatch,
 } from "../lib/account";
 import { ColumnChart, LineChart } from "../components/charts";
+import { ImportButton } from "../components/importing";
 import {
   CategoryBreakdown,
   CategoryModal,
@@ -397,9 +398,7 @@ export default function BankAccount() {
         period={period}
         onPeriod={setPicked}
       >
-        <Button className="whitespace-nowrap" disabled={!ready} onClick={() => setImporting(true)}>
-          Importar extrato
-        </Button>
+        <ImportButton disabled={!ready} onClick={() => setImporting(true)}>Importar extrato</ImportButton>
       </PeriodHeader>
 
       {!ready || !last ? (
