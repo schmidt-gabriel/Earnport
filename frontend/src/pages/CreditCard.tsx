@@ -148,7 +148,7 @@ function ImportModal({
               <Input
                 required
                 type="month"
-                pattern="\d{4}-(0[1-9]|1[0-2])"
+                pattern="20\d{2}-(0[1-9]|1[0-2])"
                 placeholder="2027-01"
                 value={month}
                 onChange={(e) => setMonth(e.target.value)}

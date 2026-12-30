@@ -3,8 +3,13 @@
 
 const FIRST_YEAR = 2023; // first year with data
 
-// Limits of the date fields, as a year typed halfway ("0206") is a valid date.
-export const DATE_LIMITS = { min: "2000-01-01", max: "2099-12-31" };
+// Limits of the date and month fields (Input in components/ui.tsx), as a year typed
+// halfway ("0206") is a valid date.
+const DATE_LIMITS = { min: "2000-01-01", max: "2099-12-31" };
+export function dateLimits(type?: string) {
+  if (type === "month") return { min: DATE_LIMITS.min.slice(0, 7), max: DATE_LIMITS.max.slice(0, 7) };
+  return type === "date" ? DATE_LIMITS : undefined;
+}
 
 export const MONTHS = [
   "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
