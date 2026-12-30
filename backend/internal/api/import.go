@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
@@ -16,9 +17,12 @@ import (
 
 // registerImportRoutes wires the way back of /api/export/backup.
 //
-//	POST /api/import/backup?mode=preview   -> what the file holds against what is stored
-//	POST /api/import/backup?mode=overwrite -> replaces everything, after a safety copy
+//	POST /api/import/backup?mode=preview   -> what the file holds against what is
+//	stored, and what appending it would add
+//	POST /api/import/backup?mode=overwrite -> replaces everything
 //	POST /api/import/backup?mode=append    -> adds what is not stored yet
+//
+// Both make a copy of the database first.
 func registerImportRoutes(app core.App, e *core.ServeEvent) {
 	e.Router.POST("/api/import/backup", func(re *core.RequestEvent) error {
 		return importBackup(app, re)
@@ -38,10 +42,13 @@ type backupDump map[string][]map[string]any
 // that this version does not have. Its errors are shown to the user.
 func readBackup(body io.Reader) (dump backupDump, ignored []string, err error) {
 	raw, err := io.ReadAll(body)
+	if errors.Is(err, apis.ErrRequestEntityTooLarge) {
+		return nil, nil, err
+	}
 	if err != nil {
 		return nil, nil, errors.New("não foi possível ler o arquivo")
 	}
-	if !json.Valid(raw) {
+	if !json.Valid(raw) || !utf8.Valid(raw) {
 		return nil, nil, errors.New("o arquivo não é um JSON ou está incompleto")
 	}
 	errForeign := errors.New("o arquivo não é um backup do Earnport")
@@ -86,7 +93,7 @@ type importResult struct {
 	Mode     string         `json:"mode"`
 	Imported map[string]int `json:"imported"`
 	Kept     map[string]int `json:"kept"` // append: already stored, so left as they were
-	Copy     string         `json:"copy"` // overwrite: the safety copy of what there was
+	Copy     string         `json:"copy"` // the safety copy of what there was
 }
 
 func importBackup(app core.App, re *core.RequestEvent) error {
@@ -95,6 +102,9 @@ func importBackup(app core.App, re *core.RequestEvent) error {
 		return apis.NewBadRequestError("mode must be 'preview', 'overwrite' or 'append'", nil)
 	}
 	dump, ignored, err := readBackup(re.Request.Body)
+	if errors.Is(err, apis.ErrRequestEntityTooLarge) {
+		return apis.ErrRequestEntityTooLarge
+	}
 	if err != nil {
 		return apis.NewBadRequestError(err.Error(), nil)
 	}
@@ -107,11 +117,9 @@ func importBackup(app core.App, re *core.RequestEvent) error {
 	}
 
 	result := importResult{Mode: mode, Imported: map[string]int{}, Kept: map[string]int{}}
-	if mode == "overwrite" {
-		if result.Copy, err = createCopy(app, copyOverwrite); err != nil {
-			return apis.NewApiError(http.StatusUnprocessableEntity,
-				"nada foi alterado: a cópia de segurança falhou, "+diskReason(err), nil)
-		}
+	if result.Copy, err = createCopy(app, copyImport); err != nil {
+		return apis.NewApiError(http.StatusUnprocessableEntity,
+			"nada foi alterado: a cópia de segurança falhou, "+diskReason(err), nil)
 	}
 	err = app.RunInTransaction(func(tx core.App) error {
 		if mode == "overwrite" {
@@ -319,12 +327,14 @@ type previewRow struct {
 	Label  string `json:"label"`
 	File   int    `json:"file"`
 	Stored int    `json:"stored"`
+	Adds   int    `json:"adds"` // records that appending would add
 }
 
 type backupPreview struct {
 	Collections []previewRow `json:"collections"`
-	Ignored     []string     `json:"ignored"`   // in the file, unknown to this version
-	FileDate    string       `json:"file_date"` // latest change to a record, "" when unknown
+	Ignored     []string     `json:"ignored"`      // in the file, unknown to this version
+	AppendError string       `json:"append_error"` // why appending would fail, "" when it would not
+	FileDate    string       `json:"file_date"`    // latest change to a record, "" when unknown
 	StoredDate  string       `json:"stored_date"`
 }
 
@@ -335,6 +345,10 @@ func previewBackup(app core.App, dump backupDump, ignored []string) (backupPrevi
 		if d, err := types.ParseDateTime(value); err == nil && !d.IsZero() && d.String() > *date {
 			*date = d.String()
 		}
+	}
+	adds, err := tryAppend(app, dump)
+	if err != nil {
+		p.AppendError = err.Error()
 	}
 	for _, c := range exportable {
 		records, err := app.FindAllRecords(c.Name)
@@ -347,7 +361,24 @@ func previewBackup(app core.App, dump backupDump, ignored []string) (backupPrevi
 		for _, r := range dump[c.Name] {
 			latest(&p.FileDate, r["updated"])
 		}
-		p.Collections = append(p.Collections, previewRow{c.Name, c.Label, len(dump[c.Name]), len(records)})
+		p.Collections = append(p.Collections, previewRow{c.Name, c.Label, len(dump[c.Name]), len(records), adds[c.Name]})
 	}
 	return p, nil
+}
+
+// tryAppend appends the file and undoes it, to tell how many records of each
+// collection it adds.
+func tryAppend(app core.App, dump backupDump) (map[string]int, error) {
+	undo := errors.New("only a rehearsal")
+	result := importResult{Imported: map[string]int{}, Kept: map[string]int{}}
+	err := app.RunInTransaction(func(tx core.App) error {
+		if err := insertBackup(tx, dump, true, &result); err != nil {
+			return err
+		}
+		return undo
+	})
+	if !errors.Is(err, undo) {
+		return nil, err
+	}
+	return result.Imported, nil
 }

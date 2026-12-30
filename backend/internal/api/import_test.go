@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -9,7 +10,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/pocketbase/tools/router"
 )
 
 // completeBackup adds to a dump the collections every export writes.
@@ -76,6 +79,22 @@ func TestImportRefusesWhatIsNotABackup(t *testing.T) {
 	}
 }
 
+// Without a Content-Length the limit is only met while reading.
+func TestImportTellsAFileTooLarge(t *testing.T) {
+	re := &core.RequestEvent{App: newTestApp(t)}
+	re.Request = httptest.NewRequest("POST", "/api/import/backup?mode=preview", strings.NewReader(completeBackup(`{"platforms": [{"name": "X"}]}`)))
+	re.Request.ContentLength = -1
+	re.Response = httptest.NewRecorder()
+	limit := apis.BodyLimit(10)
+	if err := limit.Func(re); err != nil {
+		t.Fatal(err)
+	}
+	var apiErr *router.ApiError
+	if err := importBackup(re.App, re); !errors.As(err, &apiErr) || apiErr.Status != 413 {
+		t.Errorf("error = %v", err)
+	}
+}
+
 // The first export ever written, which had a collection since dropped.
 func TestImportTakesOldBackups(t *testing.T) {
 	app := newTestApp(t)
@@ -88,7 +107,7 @@ func TestImportTakesOldBackups(t *testing.T) {
 	if !slices.Equal(p.Ignored, []string{"other_taxes"}) || p.FileDate != "2026-07-01 10:00:00.000Z" || p.StoredDate != "" {
 		t.Errorf("preview = %+v", p)
 	}
-	if len(p.Collections) != len(exportable) || p.Collections[0] != (previewRow{"platforms", "Plataformas", 1, 0}) {
+	if len(p.Collections) != len(exportable) || p.Collections[0] != (previewRow{"platforms", "Plataformas", 1, 0, 1}) {
 		t.Errorf("rows = %+v", p.Collections)
 	}
 	if countRecords(t, app, "platforms") != 0 {
@@ -99,7 +118,7 @@ func TestImportTakesOldBackups(t *testing.T) {
 	}
 }
 
-func TestOverwriteCopiesFirstAndKeepsSettings(t *testing.T) {
+func TestImportCopiesFirstAndKeepsSettings(t *testing.T) {
 	app := newTestApp(t)
 	first := mustImport(t, app, "overwrite", `{"platforms": [{"id": "platform0000001", "name": "Deel"}]}`)
 	if _, err := os.Stat(filepath.Join(app.DataDir(), "backups", first.Copy)); err != nil || first.Copy == "" {
@@ -119,14 +138,18 @@ func TestOverwriteCopiesFirstAndKeepsSettings(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(app.DataDir(), "backups"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	err := postBackup(app, "overwrite", completeBackup(`{"platforms": [{"id": "platform0000002", "name": "Wise"}]}`), nil)
-	if err == nil {
-		t.Fatal("overwrote without a copy")
+	for _, mode := range []string{"overwrite", "append"} {
+		if err := postBackup(app, mode, completeBackup(`{"platforms": [{"id": "platform0000002", "name": "Wise"}]}`), nil); err == nil {
+			t.Fatalf("%s without a copy", mode)
+		}
+	}
+	if countRecords(t, app, "platforms") != 1 {
+		t.Error("the data was changed")
 	}
 	if _, err := app.FindRecordById("platforms", "platform0000001"); err != nil {
 		t.Error("the data was replaced")
 	}
-	if status, _ := readCopyStatus(app); status.Failure == nil || status.Failure.Kind != copyOverwrite {
+	if status, _ := readCopyStatus(app); len(status.Failures) != 1 || status.Failures[0].Kind != copyImport {
 		t.Errorf("failure not told: %+v", status)
 	}
 }
@@ -147,7 +170,7 @@ func TestAppendKeepsWhatIsStored(t *testing.T) {
 			{"id": "row000000000002", "date": "2026-01-02 12:00:00.000Z", "description": "Q", "amount": -7, "link": "none"}]}`)
 
 	// Another copy of the same data: most of it under other ids, as after a reimport.
-	r := mustImport(t, app, "append", `{
+	const again = `{
 		"settings": [{"id": "settings0000009", "irpj_rate": 0.22}],
 		"settings_invest": [{"id": "settings0000008", "cdi_rate": 22}],
 		"tax_periods": [{"id": "period000000009", "year": 2026, "quarter": 1}, {"id": "period000000008", "year": 2026, "quarter": 2}],
@@ -163,7 +186,20 @@ func TestAppendKeepsWhatIsStored(t *testing.T) {
 		"account_transactions": [
 			{"id": "row000000000009", "date": "2026-01-02 12:00:00.000Z", "description": "P", "amount": -5},
 			{"id": "row000000000008", "date": "2026-01-02 12:00:00.000Z", "description": "Q", "amount": -7},
-			{"id": "row000000000002", "date": "2026-01-02 12:00:00.000Z", "description": "Q", "amount": -7}]}`)
+			{"id": "row000000000002", "date": "2026-01-02 12:00:00.000Z", "description": "Q", "amount": -7}]}`
+	var p backupPreview
+	if err := postBackup(app, "preview", completeBackup(again), &p); err != nil {
+		t.Fatal(err)
+	}
+	if countRecords(t, app, "account_transactions") != 2 || countRecords(t, app, "tax_periods") != 1 {
+		t.Error("the preview stored something")
+	}
+	r := mustImport(t, app, "append", again)
+	for _, row := range p.Collections {
+		if row.Adds != r.Imported[row.Name] {
+			t.Errorf("%s: told %d, added %d", row.Name, row.Adds, r.Imported[row.Name])
+		}
+	}
 
 	for name, want := range map[string]int{
 		"settings": 1, "settings_invest": 1, "tax_periods": 2, "account_rules": 2, "fiis_invest": 1,
@@ -188,7 +224,7 @@ func TestAppendKeepsWhatIsStored(t *testing.T) {
 	if p, err := app.FindRecordById("card_transactions_invest", "purchase0000008"); err != nil || p.GetString("invoice") != "invoice00000002" {
 		t.Errorf("purchase = %v, %v", p, err)
 	}
-	if r.Imported["account_transactions"] != 1 || r.Kept["account_transactions"] != 2 || r.Copy != "" {
+	if r.Imported["account_transactions"] != 1 || r.Kept["account_transactions"] != 2 || r.Copy == "" {
 		t.Errorf("result = %+v", r)
 	}
 }
@@ -196,7 +232,12 @@ func TestAppendKeepsWhatIsStored(t *testing.T) {
 func TestImportTellsWhyInPortuguese(t *testing.T) {
 	app := newTestApp(t)
 	// As before platforms became relations.
-	err := postBackup(app, "append", completeBackup(`{"clients": [{"name": "Acme", "default_platform": "Deel"}]}`), nil)
+	old := completeBackup(`{"clients": [{"name": "Acme", "default_platform": "Deel"}]}`)
+	var p backupPreview
+	if err := postBackup(app, "preview", old, &p); err != nil || !strings.HasPrefix(p.AppendError, "Clientes, registro 1") {
+		t.Errorf("preview = %+v, %v", p, err)
+	}
+	err := postBackup(app, "append", old, nil)
 	if err == nil || !strings.Contains(err.Error(), "Clientes, registro 1: plataforma: aponta para um registro que não existe") {
 		t.Errorf("error = %v", err)
 	}
