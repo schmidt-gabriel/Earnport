@@ -55,7 +55,8 @@ frontend/
                                 # card (invoice CSV, category inference),
                                 # coverage (months not imported in full), forecast,
                                 # yearFigures (CNPJ totals of a year and what Comparativo charts),
-                                # taxes (IRRF by month and the next payment of Impostos),
+                                # taxes (IRRF by month, the next payment, which DARFs were paid and what Impostos asks to check), useTaxYear (the
+                                # assessment of a year and the DARFs, the only place that asks for them),
                                 # pending (what every page flags, one list), pendingLists (what it reads),
                                 # pendingBundle (the same rules for the backend),
                                 # labels (names at the end of the lines of a chart), confirm (before deleting)
@@ -253,11 +254,13 @@ year): Geral on the current month, or the latest one with data (`currentOrLatest
 invoice (`latestMonth`).
 
 The CNPJ pages use it through `components/CompanyHeader.tsx`, over one period they all share;
-a load always starts on the current month. Remessas, Notas Fiscais, Despesas and Conta
+a load always starts on the current month. The years and months offered also include any a record of the CNPJ side is
+dated in (`periodOptions`), so one dated ahead or mistyped can be reached. Remessas, Notas Fiscais, Despesas and Conta
 list the whole year or one month; Distribuição de Lucros and Impostos are `annual` and offer only
 the years. Comparativo has no picker and ignores the period. The CNPJ Geral (`monthly`) always has a month selected, that of its cards: in a whole year,
 the current one (December in a past year), which is only shown and never written into the shared
-period, and clicking it does not clear it. With no month selected Despesas offers only the current month's recurring services.
+period, and clicking it does not clear it. With no month selected Despesas offers only the current month's recurring services. While the lists load, or when one fails, Geral and Impostos say so
+(`QueryState`) instead of showing zeros.
 
 **Config** (everything under `/config`) is a third module that belongs to neither side: the
 switch shows with nothing selected, and visiting it never changes the remembered side. While in it, the Config item of
@@ -487,7 +490,22 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   `backend/internal/tax`.
 - **Quarterly DARF due date:** last business day of the month after the quarter end
   (T1→30/04, T2→31/07, T3→31/10, T4→31/01). Quarters auto-lock on their due date
-  (snapshot frozen); "Destravar" reopens for correction. No manual pre-locking.
+  (snapshot frozen); "Destravar" reopens for correction and "Travar" closes it again, with the
+  revenue of that moment. No manual pre-locking: "Travar" only shows on a reopened one.
+  A locked quarter does not follow its invoices: `live_revenue` comes beside `revenue`, and one that
+  differs is "Receita mudou" on Impostos and in Pendências, settled by reopening and locking it. One left
+  reopened is a line too ("Destravado"). There is one snapshot per quarter (unique index); a backup with
+  another of the same quarter keeps the one updated last (`keepOnePeriod`).
+- **Which DARFs were paid** (`companyDarfs` in `lib/taxes.ts`, pure): the payments are the tax expenses plus what the
+  statement shows as paid to the tax authority without one, never the assessment, and what was paid rarely is
+  the forecast to the cent. One that names its tax (IRPJ, CSLL, IRRF or 1841) settles it whatever the
+  amount; one that does not, from half to one and a half of the forecast, the closest first. IRPJ and CSLL
+  may be paid at once and one DARF in parts; INSS, TFE and the like never count. The payments up to the next
+  DARF are looked at first, then those of up to a year later. What is past due and has none is "Sem pagamento" on
+  Impostos and in Pendências. Silent on purpose: when in doubt, DARFs due over a year ago or under
+  R$10, one entered as "a pagar" (Despesas tells it), and an amount that does not agree. A quarter
+  with no snapshot has no amount, and any tax payment in its time settles it. "Próximos pagamentos" on Geral shows those
+  due in the month of the cards, with what was paid once it was, if that is known.
   It is `GET /api/tax/compute` that locks, for the year asked and only quarters with revenue and
   no record; `preview=true` returns the same without writing.
 - **IRRF alta renda (Lei 15.270/2025, from 2026 on):** profit distribution above
@@ -497,7 +515,8 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   accrued through 2025 are exempt. Only applies to years >= 2026.
   `profit_distributions.irrf` is **derived, never typed**: the threshold and the 10%
   apply to the **month as a whole**, so the form computes 10% of the month's total and
-  stores each record's share of it. Because the withholding belongs to the month and
+  stores each record's share of it (`irrfShares`: to the cent, the last one taking what is left, so they add up to
+  the DARF). Because the withholding belongs to the month and
   not to the record, saving or deleting one record **rewrites the share of every other
   record in that month** (`syncMonth` in `ProfitDistributions.tsx`), and moving a
   record between months rebalances both. It is still the stored value that every
@@ -524,7 +543,8 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
 - **Notas fiscais R$50k:** it is the accounting fee tier threshold, not a legal cap.
   Contador's table: ≤R$50k → R$295/mês; R$50k–100k → R$444; R$100k–1M → R$622; >R$1M → R$918.
 - **Recurring services** (`recurring_services`) have a due day; on the CNPJ Geral a
-  service shows red "atrasado" if past its day with no matching expense that month. It is
+  service shows red "atrasado" if past its day with no matching expense that month. A day the month does not
+  have is its last one (`dayInMonth`), as in the backend. It is
   only expected from its first expense (or from when it was added) on (`serviceStarted`).
   Matching is by payee: an expense whose `payee` equals the service name marks it paid
   (`expenseMatchesService`); the `category` is still accepted for the same match because
@@ -535,7 +555,8 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   **auto** one posts its expense automatically on the due date: `autoRegisterAutoServices`
   in `api/autoregister.go` runs on startup and daily (cron 06:00, local time), creating a paid expense
   (payee = service name, category = service category, amount = default_amount) for the
-  current month once `exp_day` is reached, skipping any already recorded. Only the current month is handled. The same
+  current month once `exp_day` is reached, skipping any already recorded. One without `default_amount` is skipped and named in
+  `skipped`. Only the current month is handled. The same
   routine also marks any **scheduled expense** with `payment_type=auto` (a "despesa a pagar"
   the user set to automatic) as paid once its date is reached (`autoPayScheduledAutoExpenses`).
   The same pass also sends **maturity notices** for CPF fixed income
@@ -557,7 +578,8 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   `{event: "pending.failed", text}` goes out instead, once, and the reason is logged. `internal/pending` has no rule of
   its own: see **Tests**.
   All of it can be triggered manually via `POST /api/maintenance/auto-register` (Config → Rotinas →
-  "Rodar agora"), which returns `{created, paid, notified, checking}` (`checking`: the weekly check began).
+  "Rodar agora"), which always runs every step (`runRoutine`) and returns `{created, skipped, paid, notified, checking, failed}`
+  (`checking`: the weekly check began; `failed`: the steps with an error, as `maturity` when the webhook is down).
 - **Despesa: recebedor x categoria.** `expenses.payee` ("Recebedor") is who was paid
   ("Unimed"); `category` is what groups it ("Health insurance") and is what the CNPJ Geral
   breakdown and the recurring-service matching aggregate on. Both are free text and the
@@ -568,8 +590,8 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   `amount` is in that currency. A USD expense is paid straight from USD received and not
   yet converted: it never enters a BRL total (notas, faturamento, the R$50k meter, tax
   base, the Despesas KPI/meter/charts or the Despesas page BRL total), and once paid it
-  only reduces the CNPJ Geral "A trazer" (received USD - imported USD - paid USD expenses
-  of the year). BRL totals filter with `expenseCountsInBrl` (`lib/types.ts`); the
+  only reduces the CNPJ Geral "A trazer" (received USD - imported USD - paid USD expenses, of every
+  year up to the end of the selected one: `usdToBring`). BRL totals filter with `expenseCountsInBrl` (`lib/types.ts`); the
   Despesas page shows USD rows with `usd()` and totals them on their own footer lines.
   Expenses the backend auto-posts for recurring services (`autoRegisterAutoServices`)
   have an empty currency, i.e. BRL; "Registrar" in Despesas only defaults Moeda to BRL
@@ -597,6 +619,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   quarter is what it shows. The choice is `nextPayment` in `lib/taxes.ts`. In the current year it
   also weighs what the previous one left to pay in January (December's IRRF and Q4), naming that
   year; the page asks for the previous year only in January, always with `preview=true`.
+  What was already paid is left out.
   A past year shows only its own, and with nothing upcoming there is no card. Each payment stays
   through its due date, a quarter included, though it locks that day.
 
