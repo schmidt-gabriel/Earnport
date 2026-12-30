@@ -56,7 +56,7 @@ test("a failure tells the reason only when it is for the user", () => {
   assert.equal(of({ status: 422, response: { message: "Lançamento 3: data inválida." } }), "Não deu. Lançamento 3: data inválida.");
   assert.equal(of({ status: 500, response: { message: "Something went wrong." } }), "Não deu.");
   assert.equal(of({ status: 401, response: { message: "The request requires..." } }), "Não deu. Entre de novo.");
-  assert.equal(of({ status: 0, response: {} }), "Não deu. Sem resposta do servidor.");
+  assert.equal(of({ status: 0, response: {} }), "Não deu. Servidor sem resposta.");
   assert.equal(of(new Error("x")), "Não deu.");
   assert.equal(of(undefined), "Não deu.");
 });

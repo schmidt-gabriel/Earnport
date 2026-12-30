@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { useCollection } from "../lib/useCollection";
+import { loadOf } from "../lib/load";
 import { MONTH_SHORT } from "../lib/period";
 import { ROUTES } from "../lib/routes";
 import { useYear } from "../lib/year";
 import CompanyHeader from "../components/CompanyHeader";
-import { QueryState, queryState } from "../components/QueryState";
+import { LoadCard, LoadNotice } from "../components/loading";
 import { Card } from "../components/ui";
 import type { Client, Expense, ImportRecord, ProfitDistribution, RecurringService, Remittance } from "../lib/types";
 import { expenseCountsInBrl, INVOICE_MONTHLY_LIMIT, IRRF_MONTHLY_LIMIT, IRRF_START_YEAR } from "../lib/types";
@@ -53,10 +54,10 @@ export default function Dashboard() {
   const taxLists = useTaxLists();
   const tax = useTaxYear(year);
   // All the cards read these. The assessment and the quote have their own state.
-  const state = queryState([
+  const load = loadOf(
     ...[imports, remittances, expenses, dist, clients, services].map((c) => c.list),
     ...Object.values(taxLists),
-  ]);
+  );
 
   // Market quote, drawn as a rule across the effective-rate chart. Third-party
   // data: a failure just drops the rule, the chart still stands.
@@ -128,11 +129,11 @@ export default function Dashboard() {
   const avgRate = averageRate(year, yearImports);
 
   const header = <CompanyHeader monthly title="Geral" subtitle={`cards de ${monthName.toLowerCase()}`} />;
-  if (state !== "ready") {
+  if (load.status !== "ready") {
     return (
       <div className="space-y-4">
         {header}
-        <QueryState state={state} what="os dados do CNPJ" />
+        <LoadCard load={load} what="os dados do CNPJ" />
       </div>
     );
   }
@@ -166,7 +167,7 @@ export default function Dashboard() {
             />
           ) : (
             <Card className="mt-auto p-4">
-              <QueryState state={queryState([tax])} what="os impostos por trimestre" />
+              <LoadNotice load={loadOf(tax)} what="os impostos por trimestre" />
             </Card>
           )}
         </div>

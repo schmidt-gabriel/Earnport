@@ -301,7 +301,7 @@ list the whole year or one month; Distribuição de Lucros and Impostos are `ann
 the years. Comparativo has no picker and ignores the period. The CNPJ Geral (`monthly`) always has a month selected, that of its cards: in a whole year,
 the current one (December in a past year), which is only shown and never written into the shared
 period, and clicking it does not clear it. With no month selected Despesas offers only the current month's recurring services. While the lists load, or when one fails, Geral and Impostos say so
-(`QueryState`) instead of showing zeros.
+(`LoadCard`) instead of showing zeros.
 
 **Config** (everything under `/config`) is a third module that belongs to neither side: the
 switch shows with nothing selected, and visiting it never changes the remembered side. While in it, the Config item of

@@ -1,17 +1,19 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { brl, fmtDate } from "../lib/pb";
 import { localDay } from "../lib/coverage";
+import { loadOf } from "../lib/load";
 import { MONTHS } from "../lib/period";
 import { useYear } from "../lib/year";
 import { useCollection } from "../lib/useCollection";
 import { irrfByMonth, nextPayment, QUARTER_MONTHS, type IrrfMonth, type TaxProblem } from "../lib/taxes";
 import type { ProfitDistribution } from "../lib/types";
 import { useArrival } from "../lib/useArrival";
+import { useSubmit } from "../lib/useSubmit";
 import { taxFetch, useDarfs, useTaxYear } from "../lib/useTaxYear";
 import CompanyHeader from "../components/CompanyHeader";
-import { QueryState, queryState } from "../components/QueryState";
+import { LoadCard } from "../components/loading";
 import { WARN } from "../components/statements";
-import { Button, Card, TableCard } from "../components/ui";
+import { Button, Card, ErrorText, TableCard } from "../components/ui";
 
 // What does not agree, by the rules of Pendências, whose lines lead here.
 function Problems({ rows }: { rows: TaxProblem[] }) {
@@ -123,12 +125,12 @@ export default function Taxes() {
   const inJanuary = today.startsWith(`${year}-01-`);
   const previous = useTaxYear(year - 1, { preview: true, enabled: inJanuary });
 
-  const lock = useMutation({
-    mutationFn: (v: { quarter: number; locked: boolean }) =>
-      taxFetch(v.locked ? "lock" : "unlock", { year, quarter: v.quarter }),
-    onSuccess: () =>
-      Promise.all(["tax", "tax_periods"].map((key) => qc.invalidateQueries({ queryKey: [key] }))),
-  });
+  const locking = useSubmit();
+  const setLock = (quarter: number, locked: boolean) =>
+    locking.run(async () => {
+      await taxFetch(locked ? "lock" : "unlock", { year, quarter });
+      await Promise.all(["tax", "tax_periods"].map((key) => qc.invalidateQueries({ queryKey: [key] })));
+    }, `Não foi possível ${locked ? "travar" : "destravar"} o T${quarter}.`);
 
   const profits = useCollection<ProfitDistribution>("profit_distributions", { sort: "-month" }).list;
   const distributions = profits.data;
@@ -146,13 +148,13 @@ export default function Taxes() {
     data && distributions && checked && (previous.data || !inJanuary)
       ? nextPayment(year, today, previous.data ? [previous.data, data] : [data], distributions, checked.darfs)
       : undefined;
-  const state = queryState([assessed, profits, ...(inJanuary ? [previous] : [])]);
+  const load = loadOf(assessed, profits, ...(inJanuary ? [previous] : []));
 
   return (
     <div className="space-y-6">
       <CompanyHeader annual title="Impostos" />
 
-      <QueryState state={state} what="os impostos" />
+      {load.status !== "ready" && <LoadCard load={load} what="os impostos" />}
       <Problems rows={(checked?.problems ?? []).filter((p) => p.year === year)} />
 
       {next && (
@@ -167,11 +169,7 @@ export default function Taxes() {
         </Card>
       )}
 
-      {lock.isError && (
-        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
-          Não foi possível {lock.variables.locked ? "travar" : "destravar"} o T{lock.variables.quarter}. Tente de novo.
-        </p>
-      )}
+      <ErrorText>{locking.error}</ErrorText>
       {data && (
         <TableCard>
           <thead className="bg-neutral-50 text-neutral-500 dark:bg-neutral-800/50 dark:text-neutral-400">
@@ -224,8 +222,8 @@ export default function Taxes() {
                     {(locked || q.reopened) && (
                       <Button
                         variant="ghost"
-                        disabled={lock.isPending}
-                        onClick={() => lock.mutate({ quarter: q.quarter, locked: !locked })}
+                        disabled={locking.saving}
+                        onClick={() => setLock(q.quarter, !locked)}
                       >
                         {locked ? "Destravar" : "Travar"}
                       </Button>

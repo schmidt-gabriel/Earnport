@@ -1,5 +1,6 @@
 // What every import has in common: reading the text of a file, checking what the
 // database would refuse and telling why an import failed. Pure, no React/IO.
+import { failureText, isUnreachable } from "./errors";
 
 // A spreadsheet saves its CSV in UTF-8, in UTF-16 with a mark at the start or, as
 // Excel in Portuguese does, in Windows-1252 (Latin-1 is a part of it).
@@ -37,7 +38,7 @@ export function calendarDay(where: string, day: string, month: string, year: str
 // 400 and 422 with the reason in Portuguese; any other message is not for the user.
 export function failureReason(error: unknown, fallback: string) {
   const { status, response } = (error ?? {}) as { status?: number; response?: { message?: string } };
-  if (status === 0) return `${fallback} Sem resposta do servidor.`;
+  if (isUnreachable(error)) return failureText(fallback, error);
   if (status === 401 || status === 403) return `${fallback} Entre de novo.`;
   if (status === 413) return `${fallback} Arquivo grande demais.`;
   if ((status === 400 || status === 422) && response?.message) return `${fallback} ${response.message}`;

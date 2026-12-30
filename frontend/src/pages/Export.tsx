@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   COPY_KIND,
   backupLoss,
@@ -10,8 +10,11 @@ import {
 } from "../lib/backup";
 import { localDay } from "../lib/coverage";
 import { decodeText, failureReason } from "../lib/importFile";
+import { loadOf } from "../lib/load";
 import { fmtDate, num, pb } from "../lib/pb";
-import { Button, Card, Modal } from "../components/ui";
+import { useSubmit } from "../lib/useSubmit";
+import { LoadNotice } from "../components/loading";
+import { Button, Card, ErrorText, Modal } from "../components/ui";
 
 const DANGER = "text-red-600 dark:text-red-400";
 const WARN = "text-amber-600 dark:text-amber-400";
@@ -95,8 +98,9 @@ function ImportModal({ onClose }: { onClose: () => void }) {
   const qc = useQueryClient();
   const [text, setText] = useState("");
   const [preview, setPreview] = useState<BackupPreview | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [reading, setReading] = useState(false);
+  const { saving, error, setError, run } = useSubmit();
+  const busy = reading || saving;
   const [done, setDone] = useState<string[] | null>(null);
 
   const send = <T,>(mode: string, body: string) =>
@@ -111,7 +115,7 @@ function ImportModal({ onClose }: { onClose: () => void }) {
     setPreview(null);
     setError("");
     if (!file) return;
-    setBusy(true);
+    setReading(true);
     try {
       const content = decodeText(new Uint8Array(await file.arrayBuffer()));
       setPreview(await send<BackupPreview>("preview", content));
@@ -119,7 +123,7 @@ function ImportModal({ onClose }: { onClose: () => void }) {
     } catch (e) {
       setError(failureReason(e, "Não foi possível ler o backup."));
     } finally {
-      setBusy(false);
+      setReading(false);
     }
   }
 
@@ -130,9 +134,7 @@ function ImportModal({ onClose }: { onClose: () => void }) {
       const question = `Isso apaga os ${num(stored)} registros do app e deixa só os ${num(file)} do arquivo. Continuar?`;
       if (!window.confirm(question)) return;
     }
-    setBusy(true);
-    setError("");
-    try {
+    await run(async () => {
       const result = await send<{ imported: Record<string, number>; kept: Record<string, number>; copy: string }>(mode, text);
       const kept = total(result.kept);
       setDone([
@@ -143,16 +145,13 @@ function ImportModal({ onClose }: { onClose: () => void }) {
       // Every collection was just replaced under the app's feet; drop the
       // cached lists so the pages behind the modal show the imported data.
       qc.invalidateQueries();
-    } catch (e) {
-      setError(failureReason(e, "Não foi possível importar."));
-    } finally {
-      setBusy(false);
-    }
+    }, (e) => failureReason(e, "Não foi possível importar."));
   }
 
   if (done) {
     return (
-      <Modal title="Importar backup" onClose={onClose}>
+      // Another dialog: this one has nothing typed to lose.
+      <Modal key="done" title="Importar backup" onClose={onClose}>
         <div role="status" className="space-y-2 text-sm">
           {done.map((line, i) => (
             <p key={line} className={i ? "break-words" : "font-medium text-emerald-700 dark:text-emerald-400"}>
@@ -168,7 +167,7 @@ function ImportModal({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Modal title="Importar backup" onClose={onClose}>
+    <Modal title="Importar backup" busy={saving} onClose={onClose}>
       <div className="space-y-4">
         <input
           type="file"
@@ -196,13 +195,13 @@ function ImportModal({ onClose }: { onClose: () => void }) {
             </ul>
           </>
         )}
-        {error && <p role="alert" className={`text-sm ${DANGER}`}>{error}</p>}
+        <ErrorText>{error}</ErrorText>
         <div className="flex flex-wrap justify-end gap-2 pt-2">
           <Button variant="ghost" onClick={() => runImport("append")} disabled={!preview || busy}>
             Adicionar
           </Button>
           <Button variant="danger" onClick={() => runImport("overwrite")} disabled={!preview || busy}>
-            {preview && busy ? "Importando…" : "Sobrescrever tudo"}
+            {saving ? "Importando…" : "Sobrescrever tudo"}
           </Button>
         </div>
       </div>
@@ -218,11 +217,13 @@ function Copies() {
     queryKey,
     queryFn: () => pb.send<CopyStatus>("/api/maintenance/copy", { requestKey: null }),
   });
-  const copy = useMutation({
-    mutationFn: () => pb.send<CopyStatus>("/api/maintenance/copy", { method: "POST", requestKey: null }),
-    onSuccess: (data) => qc.setQueryData(queryKey, data),
-  });
-  const error = copy.error ?? status.error;
+  const copying = useSubmit();
+  const copy = () =>
+    copying.run(
+      async () =>
+        qc.setQueryData(queryKey, await pb.send<CopyStatus>("/api/maintenance/copy", { method: "POST", requestKey: null })),
+      (e) => failureReason(e, "Não foi possível copiar."),
+    );
   const { last, failure, count = 0, size = 0 } = status.data ?? {};
   return (
     <Card className="p-6 space-y-3">
@@ -252,14 +253,11 @@ function Copies() {
           )}
         </div>
       )}
-      {error && (
-        <p role="alert" className={`text-sm ${DANGER}`}>
-          {failureReason(error, copy.error ? "Não foi possível copiar." : "Não foi possível ver as cópias.")}
-        </p>
-      )}
+      <LoadNotice load={loadOf(status)} what="as cópias" />
+      <ErrorText>{copying.error}</ErrorText>
       <div className="flex flex-wrap gap-2">
-        <Button onClick={() => copy.mutate()} disabled={copy.isPending}>
-          {copy.isPending ? "Copiando…" : "Copiar agora"}
+        <Button onClick={copy} disabled={copying.saving}>
+          {copying.saving ? "Copiando…" : "Copiar agora"}
         </Button>
         <a
           href="/_/#/settings/backups"
@@ -275,25 +273,18 @@ function Copies() {
 }
 
 export default function Export() {
-  const [busy, setBusy] = useState<string | null>(null);
+  const { saving, error, run } = useSubmit();
   const [importOpen, setImportOpen] = useState(false);
-  // Where a download failed, to tell it beside its button.
-  const [failed, setFailed] = useState<{ key: string; text: string } | null>(null);
+  // What was last downloaded, to tell how it goes beside its button.
+  const [key, setKey] = useState("");
   const collections = useQuery({
     queryKey: ["export-collections"],
     queryFn: () => pb.send<{ name: string; label: string }[]>("/api/export/collections", { requestKey: null }),
   });
 
-  async function run(key: string, path: string, filename: string) {
-    setBusy(key);
-    setFailed(null);
-    try {
-      await download(path, filename);
-    } catch (e) {
-      setFailed({ key, text: failureReason(e, "Não foi possível baixar.") });
-    } finally {
-      setBusy(null);
-    }
+  function save(key: string, path: string, filename: string) {
+    setKey(key);
+    run(() => download(path, filename), (e) => failureReason(e, "Não foi possível baixar."));
   }
 
   return (
@@ -306,16 +297,16 @@ export default function Export() {
         </p>
         <div className="flex flex-wrap gap-2">
           <Button
-            onClick={() => run("backup", "/api/export/backup", "earnport-backup.json")}
-            disabled={busy === "backup"}
+            onClick={() => save("backup", "/api/export/backup", "earnport-backup.json")}
+            disabled={saving}
           >
-            {busy === "backup" ? "Exportando…" : "Baixar backup (JSON)"}
+            {saving && key === "backup" ? "Exportando…" : "Baixar backup (JSON)"}
           </Button>
           <Button variant="ghost" onClick={() => setImportOpen(true)}>
             Importar backup
           </Button>
         </div>
-        {failed?.key === "backup" && <p role="alert" className={`text-sm ${DANGER}`}>{failed.text}</p>}
+        <ErrorText>{key === "backup" && error}</ErrorText>
       </Card>
 
       <Copies />
@@ -327,11 +318,7 @@ export default function Export() {
             Uma planilha por tabela. Abre no Excel/Numbers e importa em qualquer banco.
           </p>
         </div>
-        {collections.isError && (
-          <p role="alert" className={`text-sm ${DANGER}`}>
-            {failureReason(collections.error, "Não foi possível listar as tabelas.")}
-          </p>
-        )}
+        <LoadNotice load={loadOf(collections)} what="as tabelas" />
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {collections.data?.map((c) => (
             <div
@@ -340,14 +327,14 @@ export default function Export() {
             >
               <span className="min-w-0 text-sm">
                 {c.label}
-                {failed?.key === c.name && <span role="alert" className={`block text-xs ${DANGER}`}>{failed.text}</span>}
+                {key === c.name && error && <span role="alert" className={`block text-xs ${DANGER}`}>{error}</span>}
               </span>
               <Button
                 variant="ghost"
-                onClick={() => run(c.name, `/api/export/csv/${c.name}`, `${c.name}.csv`)}
-                disabled={busy === c.name}
+                onClick={() => save(c.name, `/api/export/csv/${c.name}`, `${c.name}.csv`)}
+                disabled={saving}
               >
-                {busy === c.name ? "…" : "CSV"}
+                {saving && key === c.name ? "…" : "CSV"}
               </Button>
             </div>
           ))}

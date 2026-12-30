@@ -7,15 +7,8 @@ import { companyDarfs, taxProblems, type TaxYear } from "./taxes";
 import type { Expense, ImportRecord, ProfitDistribution, TaxPeriod } from "./types";
 import { useCollection } from "./useCollection";
 
-export async function taxFetch(path: string, body?: object) {
-  const res = await fetch(`/api/tax/${path}`, {
-    method: body ? "POST" : "GET",
-    body: body && JSON.stringify(body),
-    headers: { Authorization: pb.authStore.token, "Content-Type": "application/json" },
-  });
-  if (!res.ok) throw new Error("Falha na requisição");
-  return res.json();
-}
+export const taxFetch = (path: string, body?: object) =>
+  pb.send(`/api/tax/${path}`, { method: body ? "POST" : "GET", body, requestKey: null });
 
 const periodsKey = ["tax_periods", LISTS.pj.taxes.sort];
 

@@ -121,11 +121,15 @@ export function FormActions({
   saving,
   error,
   submit = "Salvar",
+  submitting = "Salvando...",
+  disabled = false,
   onCancel,
 }: {
   saving: boolean;
   error: string;
   submit?: string;
+  submitting?: string; // the same button while it saves
+  disabled?: boolean; // nothing to save yet
   onCancel: () => void;
 }) {
   return (
@@ -133,7 +137,7 @@ export function FormActions({
       <ErrorText>{error}</ErrorText>
       <div className="flex justify-end gap-2 pt-2">
         <Button type="button" variant="ghost" disabled={saving} onClick={onCancel}>Cancelar</Button>
-        <Button type="submit" disabled={saving}>{saving ? "Salvando..." : submit}</Button>
+        <Button type="submit" disabled={disabled || saving}>{saving ? submitting : submit}</Button>
       </div>
     </>
   );

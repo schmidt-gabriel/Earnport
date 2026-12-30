@@ -14,9 +14,10 @@ import { COMPANY_EXAMPLE, parseCompanyCsv } from "../lib/companyAccount";
 import { decodeText, failureReason } from "../lib/importFile";
 import { brl, fmtDate, num, pb } from "../lib/pb";
 import { anchor } from "../lib/pending";
+import { useSubmit } from "../lib/useSubmit";
 import { isZip, readXlsx } from "../lib/xlsx";
 import { ImportExample } from "./importing";
-import { Button, Card, Field, Input, Modal } from "./ui";
+import { Card, Field, FormActions, Input, Modal } from "./ui";
 
 // Pieces shared by the pages that import a statement.
 
@@ -134,8 +135,7 @@ export function ImportModal({
   const [parsed, setParsed] = useState<StatementRow[] | null>(null);
   const [change, setChange] = useState<StatementChange | null>(null);
   const picked = useRef<File>(undefined);
-  const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
+  const { saving, error, setError, run } = useSubmit();
   const first = parsed?.[0];
   const last = parsed?.at(-1);
 
@@ -166,23 +166,18 @@ export function ImportModal({
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (!parsed || !last) return;
-    setSaving(true);
-    setError("");
-    try {
+    const done = await run(async () => {
       await send(account, parsed, false);
       await qc.invalidateQueries({ queryKey: [ACCOUNTS[account].collection] });
-      onImported(last.date.slice(0, 7));
-    } catch (e) {
-      setError(failureReason(e, "Não foi possível importar o extrato."));
-      setSaving(false);
-    }
+    }, (e) => failureReason(e, "Não foi possível importar o extrato."));
+    if (done) onImported(last.date.slice(0, 7));
   }
 
   return (
-    <Modal title="Importar extrato" onClose={onClose}>
+    <Modal title="Importar extrato" busy={saving} onClose={onClose}>
       <form onSubmit={save} className="space-y-4">
         <Field label={ACCOUNTS[account].file}>
-          <Input type="file" accept={ACCOUNTS[account].accept} onChange={(e) => readFile(e.target.files?.[0])} />
+          <Input type="file" accept={ACCOUNTS[account].accept} disabled={saving} onChange={(e) => readFile(e.target.files?.[0])} />
         </Field>
         {!parsed && <ImportExample csv={ACCOUNTS[account].example}>{ACCOUNTS[account].hint}</ImportExample>}
         {parsed && first && last && (
@@ -205,11 +200,14 @@ export function ImportModal({
             )}
           </div>
         )}
-        {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-        <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
-          <Button type="submit" disabled={!change || saving}>{saving ? "Importando..." : "Importar"}</Button>
-        </div>
+        <FormActions
+          saving={saving}
+          error={error}
+          submit="Importar"
+          submitting="Importando..."
+          disabled={!change}
+          onCancel={onClose}
+        />
       </form>
     </Modal>
   );
