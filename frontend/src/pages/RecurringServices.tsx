@@ -155,8 +155,10 @@ export default function RecurringServices() {
                 onChange={(e) => setForm({ ...form, exp_day: e.target.value })}
               />
             </Field>
-            <Field label="Valor padrão (R$, opcional)">
+            <Field label={form.payment_type === "auto" ? "Valor padrão (R$)" : "Valor padrão (R$, opcional)"}>
+              {/* The daily routine posts this amount, and skips a service without one. */}
               <MoneyInput
+                required={form.payment_type === "auto"}
                 value={form.default_amount as string}
                 onChange={(n) => setForm({ ...form, default_amount: n === null ? "" : String(n) })}
               />
