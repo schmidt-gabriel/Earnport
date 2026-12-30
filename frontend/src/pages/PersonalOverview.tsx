@@ -13,7 +13,7 @@ import {
 } from "../lib/account";
 import type { CardInvoice, CardRule, CardTransaction } from "../lib/card";
 import { invoiceAlerts, statementAlerts } from "../lib/coverage";
-import { paidPurchases, spentByCategory, topSpent, type SpentRow } from "../lib/overview";
+import { cardByMonth, paidPurchases, spentByCategory, topSpent, type SpentRow } from "../lib/overview";
 import { brl, num } from "../lib/pb";
 import type { ProfitDistribution } from "../lib/types";
 import { useArrival } from "../lib/useArrival";
@@ -24,6 +24,7 @@ import { currentOrLatestMonth, isMonth, periodOf } from "../lib/period";
 const RECEIVED = "var(--viz-s1)";
 const SPENT = "var(--viz-s2)";
 const CARD = "var(--viz-s3)";
+const UNSPLIT = "var(--viz-neutral)";
 const CHART_MONTHS = 6;
 
 const rowOf = (r: SpentRow) => ({ ...r, detail: r.source === "card" ? "Cartão" : "Conta" });
@@ -59,22 +60,23 @@ export default function PersonalOverview() {
 
   const current = all.filter((t) => t.date.startsWith(period));
   const summary = accountSummary(current, rules);
-  const spent = spentByCategory(
-    current,
-    rules,
-    new Map((cardRules.list.data ?? []).map((r) => [r.merchant, r.category])),
-    paidPurchases(all, invoices.list.data ?? [], purchases.list.data ?? []),
-  );
+  const byMerchant = new Map((cardRules.list.data ?? []).map((r) => [r.merchant, r.category]));
+  const paid = paidPurchases(all, invoices.list.data ?? [], purchases.list.data ?? []);
+  const spent = spentByCategory(current, rules, byMerchant, paid);
 
   const chartMonths =
     isMonth(period)
       ? months.slice(0, months.indexOf(period) + 1).slice(-CHART_MONTHS)
       : months.filter((m) => m.startsWith(period));
+  // Twelve names only fit in half of the page without the year.
+  const labelOf = (m: string) => (isMonth(period) ? monthLabel(m) : monthLabel(m).slice(0, 3));
   const flows = chartMonths.map((m) => {
     const s = accountSummary(all.filter((t) => t.date.startsWith(m)), rules);
-    // Twelve names only fit in half of the page without the year.
-    return { label: isMonth(period) ? monthLabel(m) : monthLabel(m).slice(0, 3), values: [s.income, s.spending] };
+    return { label: labelOf(m), values: [s.income, s.spending] };
   });
+  const cardMonths = cardByMonth(chartMonths, all, rules, byMerchant, paid, invoices.list.data ?? [], periods.invoices);
+  const hasCard = cardMonths.some((m) => !m.missing);
+  const onlyPaid = cardMonths.some((m) => m.payment);
 
   return (
     <div className="viz space-y-6">
@@ -104,23 +106,24 @@ export default function PersonalOverview() {
               { label: "Investido", value: summary.investments.net, icon: "trend" },
             ]}
           />
+          <CategoryBreakdown
+            title="O que recebi"
+            groups={summary.incomeGroups.map((g) => ({
+              category: g.category,
+              total: g.total,
+              parts: [{ value: g.total, color: RECEIVED }],
+              rows: g.transactions.map((t) => ({
+                id: t.id,
+                date: t.date,
+                name: partyOf(t.description),
+                amount: t.amount,
+              })),
+            }))}
+            total={summary.income}
+            columns
+          />
           <div className="@container">
             <div className="grid items-start gap-x-3 gap-y-6 @4xl:grid-cols-2">
-              <CategoryBreakdown
-                title="O que recebi"
-                groups={summary.incomeGroups.map((g) => ({
-                  category: g.category,
-                  total: g.total,
-                  parts: [{ value: g.total, color: RECEIVED }],
-                  rows: g.transactions.map((t) => ({
-                    id: t.id,
-                    date: t.date,
-                    name: partyOf(t.description),
-                    amount: t.amount,
-                  })),
-                }))}
-                total={summary.income}
-              />
               <ColumnChart
                 title="Recebido e gasto"
                 subtitle="Por mês"
@@ -131,9 +134,29 @@ export default function PersonalOverview() {
                 ]}
                 format={brl}
                 tick={(v) => num(v)}
-                halfWidth={summary.incomeGroups.length > 0}
+                halfWidth={hasCard}
                 className="only:col-span-full"
               />
+              {hasCard && (
+                <ColumnChart
+                  title="Cartão por mês"
+                  subtitle="No mês em que a fatura foi paga"
+                  data={cardMonths.map((m) => ({
+                    label: labelOf(m.month),
+                    values: onlyPaid ? [m.card, m.payment] : [m.card],
+                    missing: m.missing,
+                  }))}
+                  series={[
+                    { key: "card", label: "Cartão", color: CARD },
+                    // Known only by what left the account.
+                    ...(onlyPaid ? [{ key: "payment", label: "Só o pagamento", color: UNSPLIT }] : []),
+                  ]}
+                  format={brl}
+                  tick={(v) => num(v)}
+                  stacked
+                  halfWidth
+                />
+              )}
             </div>
           </div>
           <CategoryBreakdown

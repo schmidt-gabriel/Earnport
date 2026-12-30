@@ -253,8 +253,11 @@ where it was spent, by year or month, read only. `lib/overview.ts` (pure) replac
 payment by the purchases of the invoice it paid, so nothing counts twice and "Gasto" always
 equals "Saídas" on Conta. That needs a payment of exactly the invoice's total; any other stays
 as one "Cartão" line. The card therefore counts in the month its invoice is paid.
-Where there is room it has two columns: "O que recebi" beside "Recebido e gasto", and the categories
-of "Onde foi gasto" (`columns` in `CategoryBreakdown`) read top to bottom like the Top 10, each column a
+"Cartão por mês" (`cardByMonth`) follows the same rule, so each column is the "Cartão" part of that month in
+"Onde foi gasto"; a payment without its invoice is "Só o pagamento", and a month with neither says why
+(`missing` in `ColumnChart`) instead of showing zero.
+Where there is room it has two columns: the two monthly charts side by side, and the cards of "O que
+recebi" and "Onde foi gasto" (`columns` in `CategoryBreakdown`) read top to bottom like the Top 10, each column a
 list of its own so opening a card never moves the other one. A phone keeps one column: in half of its
 width the purchases of an open card are cramped.
 

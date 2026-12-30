@@ -9,6 +9,7 @@ import {
   type AccountTransaction,
 } from "./account";
 import { byPayee, categoryOf, type CardInvoice, type CardTransaction } from "./card";
+import type { Period } from "./coverage";
 
 export interface SpentRow {
   id: string;
@@ -80,6 +81,43 @@ export function spentByCategory(
   }
   for (const g of groups.values()) g.rows.sort((a, b) => a.date.localeCompare(b.date));
   return [...groups.values()].sort((a, b) => b.total - a.total);
+}
+
+export interface CardMonth {
+  month: string;
+  card: number; // the purchases, exactly the card's part of spentByCategory
+  payment: number; // paid, but with no invoice of that total to split
+  missing: string; // why there is neither, "" otherwise
+}
+
+// What went on the card in each month, by the same rule: an invoice counts, net of
+// refunds, in the month it is paid.
+export function cardByMonth(
+  months: string[],
+  transactions: AccountTransaction[],
+  accountRules: Map<string, string>,
+  cardRules: Map<string, string>,
+  paid: Map<string, CardTransaction[]>,
+  invoices: CardInvoice[],
+  periods: Period[], // of the invoices
+): CardMonth[] {
+  return months.map((month) => {
+    const ofMonth = transactions.filter((t) => t.date.startsWith(month));
+    const groups = spentByCategory(ofMonth, accountRules, cardRules, paid);
+    const card = groups.reduce((s, g) => s + g.card, 0);
+    const bill = groups.find((g) => g.category === CARD_BILL)?.account ?? 0;
+    const found = bill || groups.some((g) => g.rows.some((r) => r.source === "card"));
+    return { month, card, payment: bill, missing: found ? "" : whyMissing(month, invoices, periods) };
+  });
+}
+
+function whyMissing(month: string, invoices: CardInvoice[], periods: Period[]) {
+  const state = periods.find((p) => p.month === month)?.state;
+  const invoice = invoices.find((i) => i.month === month);
+  if (invoice?.paid_elsewhere) return "Paga de outra forma";
+  // Not listed after the first one: it has not closed yet.
+  if (state === "open" || (!state && periods.length && month > periods[0].month)) return "Fatura em aberto";
+  return invoice ? "Sem pagamento na conta" : "Fatura não importada";
 }
 
 // Where the most money went, by name and net of what came back, whether paid
