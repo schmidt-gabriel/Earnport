@@ -384,7 +384,6 @@ export default function BankAccount() {
       {importing && ready && (
         <ImportModal
           account="bank"
-          stored={all}
           onClose={() => setImporting(false)}
           onImported={(m) => {
             setPicked(m);

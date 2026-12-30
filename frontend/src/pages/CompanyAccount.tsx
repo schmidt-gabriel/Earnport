@@ -807,7 +807,6 @@ export default function CompanyAccount() {
       {importing && ready && (
         <ImportModal
           account="company"
-          stored={all}
           onClose={() => setImporting(false)}
           onImported={(m) => {
             setPeriod(m);

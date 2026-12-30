@@ -126,8 +126,6 @@ export function ImportModal({
   onImported,
 }: {
   account: Account;
-  // No longer read: the backend compares the file with what is stored.
-  stored?: { date: string }[];
   onClose: () => void;
   onImported: (month: string) => void;
 }) {

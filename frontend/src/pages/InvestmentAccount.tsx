@@ -299,7 +299,6 @@ export default function InvestmentAccount() {
       {importing && (
         <ImportModal
           account="broker"
-          stored={statement}
           onClose={() => setImporting(false)}
           onImported={() => setImporting(false)}
         />
