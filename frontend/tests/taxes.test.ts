@@ -278,6 +278,29 @@ test("a payment that names its tax still has to be about its size", () => {
   assert.deepEqual(overdue({ expenses: [csll, paidTax("2026-10-30", 5500, "DARF IRPJ", { notes: "Falta o compl. e a TFE" })] }), []);
 });
 
+test("the notes tell a complement when they name it, not when they mention it", () => {
+  const csll = paidTax("2026-10-30", 3300, "DARF CSLL");
+  const told = (notes: string) => overdue({ expenses: [csll, paidTax("2026-10-30", 5400, "DARF IRPJ", { notes })] });
+  for (const notes of ["IRPJ COMPL", "irpj compl. T2", "Complemento do IRPJ", "DARF IRPJ - complementar 2T2026"]) {
+    assert.deepEqual(told(notes), ["IRPJ T3 de 2026"], notes);
+  }
+  for (const notes of ["Falta o IRPJ compl.", "IRPJ compl. fica para novembro", "IRPJ + IRPJ COMPL", "Sem complemento do IRPJ", "Valor completo do IRPJ", "Guia com complemento de IRPJ"]) {
+    assert.deepEqual(told(notes), [], notes);
+  }
+});
+
+test("an expense entered as still to be paid is a payment once it is paid", () => {
+  const later = { scheduled: true, paid: true };
+  const expenses = [
+    paidTax("2026-10-30", 5500, "DARF IRPJ", later),
+    paidTax("2026-10-30", 3300, "DARF CSLL", { scheduled: true }),
+    paidTax("2026-11-30", 500, "DARF IRPJ", { ...later, notes: "IRPJ COMPL" }),
+  ];
+  assert.deepEqual(darfs({ expenses }, "2026-12-05").map((d) => [d.tax, d.paid, d.scheduled, d.listed]), [
+    ["CSLL", 3300, true, true], ["IRPJ", 6000, false, true],
+  ]);
+});
+
 test("the IRPJ at the full presumption, with its complement, is one DARF", () => {
   // The first 100 thousand of the year at half the presumption.
   const taxes = [period(2026, 1, 2400, 2880, { base_irpj: 16_000, base_csll: 32_000 })];
@@ -370,6 +393,8 @@ const HISTORY = (() => {
     const month = Number(due.slice(5, 7)) + 1;
     const next = `${due.slice(0, 5)}${String(month).padStart(2, "0")}-28`;
     if (i % 4 < 2) rest.push(paidTax(next, 2900 - i * 20, i % 2 ? "IRPJ COMPL" : "DARF IRPJ + TFE"));
+    // One paid the day the next DARFs are, called as the DARF itself, entered "a pagar" and paid since.
+    if (i === 5) rest.push(paidTax(due, 2811, "DARF IRPJ", { notes: "IRPJ COMPL", scheduled: true, paid: true }));
     if (i === 3) rest.push(paidTax(next, 10, "DARF IRPJ"), paidTax(next, 10, "DARF CSLL"));
     for (const m of [0, 1, 2]) rest.push(paidTax(`${due.slice(0, 5)}${String(month - 1 + m).padStart(2, "0")}-20`, 520, "DARF INSS"));
   });

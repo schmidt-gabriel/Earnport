@@ -9,6 +9,7 @@ import { MONTHS, monthYear } from "./period";
 import {
   IRRF_START_YEAR,
   expenseIsUsd,
+  expensePaid,
   irrfDueDate,
   isOverdue,
   isTaxExpense,
@@ -128,7 +129,8 @@ export interface Darf {
   next: string; // the day from which a payment is rather of the DARF after it
   state: "open" | "settled";
   paid?: number; // what was paid for it, when that is known apart from others
-  scheduled?: boolean; // an expense "a pagar" stands for it, which shows on its own
+  scheduled?: boolean; // an expense "a pagar" stands for it, not paid yet
+  listed?: boolean; // entered "a pagar", paid or not: the expense shows among the payments on its own
 }
 
 export interface TaxData {
@@ -228,7 +230,8 @@ interface TaxPayment {
   tax: Tax | "" | "other"; // "" when nothing tells which
   complement: boolean; // what was missing from a DARF, never one by itself
   mixed: boolean; // named along with another tax
-  scheduled: boolean;
+  scheduled: boolean; // still to be paid
+  listed: boolean; // entered "a pagar", even if paid since
 }
 
 const OTHER_TAX = /\b(INSS|GPS|FGTS|IRPF|ISS|IPTU|IPVA|TFE|DCTFWEB|PIS|COFINS|PREVIDENCIA|PREVIDENCIARI[OA]S?)\b/;
@@ -241,10 +244,19 @@ function taxNamed(text: string): TaxPayment["tax"] {
   return OTHER_TAX.test(text) ? "other" : "";
 }
 
-// `name` is what the payment is called; the notes may tell only which tax it is.
+const COMPLEMENT = /\bCOMPL(EM\w*)?\b/;
+// In the notes it is only one next to its tax ("IRPJ COMPL"), when they say nothing else about
+// it: "falta o compl. do IRPJ" is of the DARF itself.
+const NOTED_COMPLEMENT = /\b(IRPJ|CSLL|IRRF)\W{1,3}COMPL(EM\w*)?\b|\bCOMPL(EM\w*)?\W{1,3}((DO|DA|DE|DARF)\W+)*(IRPJ|CSLL|IRRF)\b/;
+const OF_ANOTHER =
+  /\b(FALT\w*|SEM|COM|MAIS|MENOS|INCLU\w*|JUNTO|DEPOIS|ANTES|SEPARAD\w*|FICA\w*|VEM|VAI|SAI|SERA|VENCE\w*|PENDENTE|PAGAR|NAO|JA|OUTR\w*|AGUARD\w*)\b|\b(IRPJ|CSLL|IRRF)\W+(E\W+)?(IRPJ|CSLL|IRRF)\b/;
+const isNotedComplement = (notes: string) => NOTED_COMPLEMENT.test(notes) && !OF_ANOTHER.test(notes);
+
+// `name` is what the payment is called; the notes may also tell which tax it is, or that it
+// is a complement.
 const describe = (name: string, notes = "") => ({
   tax: taxNamed(merchantKey(`${name} ${notes}`)),
-  complement: /\bCOMPL(EM\w*)?\b/.test(merchantKey(name)),
+  complement: COMPLEMENT.test(merchantKey(name)) || isNotedComplement(merchantKey(notes)),
   mixed: OTHER_TAX.test(merchantKey(name)),
 });
 
@@ -257,7 +269,7 @@ function taxPayments(expenses: Expense[], matches: CompanyMatch[]): TaxPayment[]
     .filter(({ e, named: { tax } }) => isTaxExpense(e) || (tax && tax !== "other"));
   const registered = new Set(taxes.map(({ e }) => `expenses:${e.id}`));
   return [
-    ...taxes.map(({ e, named }) => ({ ...named, date: e.date.slice(0, 10), amount: e.amount, scheduled: !!e.scheduled })),
+    ...taxes.map(({ e, named }) => ({ ...named, date: e.date.slice(0, 10), amount: e.amount, scheduled: !expensePaid(e), listed: !!e.scheduled })),
     ...matches
       .filter((m) => isTaxPayment(m.transaction) && !m.refunded && !registered.has(m.record?.key ?? ""))
       .map(({ transaction: t }) => ({
@@ -265,6 +277,7 @@ function taxPayments(expenses: Expense[], matches: CompanyMatch[]): TaxPayment[]
         date: t.date.slice(0, 10),
         amount: -t.amount,
         scheduled: false,
+        listed: false,
       })),
   ];
 }
@@ -328,7 +341,7 @@ export function settleDarfs(darfs: Darf[], payments: TaxPayment[], today: string
   const settle = (d: Darf, by: TaxPayment[], paid?: number) => {
     by.forEach((p) => free.delete(p));
     takenBy.set(d.key, by.length === 1 && paid !== undefined ? by[0] : undefined);
-    result.set(d.key, { ...d, state: "settled", paid, scheduled: by.some((p) => p.scheduled) });
+    result.set(d.key, { ...d, state: "settled", paid, scheduled: by.some((p) => p.scheduled), listed: by.some((p) => p.listed) });
   };
   const isExactly = (p: TaxPayment, amount: number) => Math.abs(cents(p.amount) - cents(amount)) <= 1;
   // To the cent the amount of a DARF not due yet, it is of that one.

@@ -507,7 +507,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   name or its amount (5%), after the ones past due, or a late payment would pass for an early one.
   - IRPJ and CSLL paid at once count for both; one DARF may be in 2 or 3 parts that add up to it (without a
     name, of R$1.000 or more, the least an instalment may be). Names swapped between the two follow the amounts.
-  - A complement ("COMPL", or named along with another tax after the due date) never settles a DARF: it
+  - A complement ("COMPL" in the name, "IRPJ COMPL" in the notes if they say no more about it, or named along with another tax after the due date) never settles a DARF: it
     adds to what the last one due had paid. INSS, DCTFWEB, TFE and the like never count.
   - Past due without a payment it is "Sem pagamento" on Impostos and in Pendências, once the statement goes past
     the due date (without a statement, the day after). One left behind is waited for 15 days, as "Falta importar"
