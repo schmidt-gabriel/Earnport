@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { loadOf } from "../lib/load";
 import { useCollection } from "../lib/useCollection";
-import { MONTH_SHORT, yearOptions } from "../lib/period";
+import { MONTH_SHORT } from "../lib/period";
 import type { Client, Expense, ImportRecord, ProfitDistribution, Remittance } from "../lib/types";
 import {
   averageRate,
   categoryChanges,
   changePct,
+  comparedYears,
   cumulativeInvoiced,
   invoicedToDate,
   receivedByClient,
@@ -42,7 +43,7 @@ export default function YearComparison() {
 
   const today = new Date();
   const thisYear = today.getFullYear();
-  const years = yearOptions(today);
+  const years = comparedYears(imports, expenses, dist, remittances, today);
   const nameOf = (y: number) => (y === thisYear ? `${y}*` : String(y));
   const sameDay = `${String(today.getDate()).padStart(2, "0")}/${String(today.getMonth() + 1).padStart(2, "0")}`;
   const [year, setYear] = useState(thisYear);

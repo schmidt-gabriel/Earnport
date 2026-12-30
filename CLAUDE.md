@@ -697,7 +697,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   It is kept dense on purpose: a number that needs a paragraph of context (the R$600k
   IRRF quota, the quarterly assessment) is a hint here and gets the full explanation on
   its own page.
-- **Comparativo (`/pj/comparativo`)** puts every year side by side: the yearly totals, the cumulative
+- **Comparativo (`/pj/comparativo`)** puts every year side by side, any other with records included (`comparedYears`): the yearly totals, the cumulative
   revenue, where the revenue went, the average rate, what each client paid and the expenses by
   category. All of it comes from `lib/yearFigures.ts`, like the CNPJ Geral's strip, so they always
   agree. "2026*" marks the year in progress, and what is measured against the year before stops at the

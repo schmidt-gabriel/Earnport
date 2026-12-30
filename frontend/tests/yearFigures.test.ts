@@ -5,6 +5,7 @@ import {
   categoryChanges,
   categoryTotals,
   changePct,
+  comparedYears,
   cumulativeInvoiced,
   invoicedToDate,
   receivedByClient,
@@ -256,4 +257,14 @@ test("the dollars still to bring carry over from one year to the next", () => {
   assert.equal(usdToBring(2025, remittances, imports, expenses), 500.1);
   assert.equal(usdToBring(2026, remittances, imports, expenses), 600);
   assert.equal(usdToBring(2027, remittances, imports, expenses), 600); // nothing in January yet
+});
+
+test("the years compared include the ones found in the data, but not what is still to pay nor a year mistyped", () => {
+  const today = on(2026, 12, 30);
+  assert.deepEqual(comparedYears([], [], [], [], today), [2023, 2024, 2025, 2026]);
+  const expenses = [expense("2021-05-02", 10), expense("2028-01-05", 10, { scheduled: true }), expense("0206-05-02", 10)];
+  assert.deepEqual(
+    comparedYears([nota("2020-12-31 12:00:00.000Z", 100)], expenses, [], [received("a", "2027-01-04", 50)], today),
+    [2020, 2021, 2023, 2024, 2025, 2026, 2027],
+  );
 });
