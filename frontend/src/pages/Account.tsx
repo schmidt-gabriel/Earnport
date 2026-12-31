@@ -3,7 +3,7 @@ import { failureText, loginError } from "../lib/errors";
 import { pb } from "../lib/pb";
 import { useSubmit } from "../lib/useSubmit";
 import { endSession, whileChangingLogin } from "../lib/useSession";
-import { Button, Card, ErrorText, Field, Input, SaveStatus } from "../components/ui";
+import { Button, Card, CardTitle, ErrorText, Field, Input, SaveStatus } from "../components/ui";
 
 // Edits the single account (the PocketBase superuser, also the app login).
 export default function Account() {
@@ -71,15 +71,10 @@ export default function Account() {
   }
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      <Card className="p-6">
+    <div className="space-y-4">
+      <Card className="p-5">
         <form onSubmit={saveEmail} className="space-y-4">
-          <div>
-            <h2 className="text-sm font-semibold text-neutral-700 dark:text-neutral-300">Email</h2>
-            <p className="text-xs text-neutral-400 dark:text-neutral-500">
-              Conta única (superusuário): vale para o app e para o admin do PocketBase.
-            </p>
-          </div>
+          <CardTitle note="Conta única (superusuário): vale para o app e para o admin do PocketBase.">Email</CardTitle>
           <Field label="Email">
             <Input
               type="email"
@@ -108,14 +103,9 @@ export default function Account() {
         </form>
       </Card>
 
-      <Card className="p-6">
+      <Card className="p-5">
         <form onSubmit={savePassword} className="space-y-4">
-          <div>
-            <h2 className="text-sm font-semibold text-neutral-700 dark:text-neutral-300">Senha</h2>
-            <p className="text-xs text-neutral-400 dark:text-neutral-500">
-              Mínimo de 10 caracteres. Você continua logado após a troca.
-            </p>
-          </div>
+          <CardTitle note="Mínimo de 10 caracteres. Você continua logado após a troca.">Senha</CardTitle>
           <Field label="Senha atual">
             <Input
               type="password"
@@ -148,13 +138,12 @@ export default function Account() {
           <ErrorText>{passwordForm.error}</ErrorText>
           <div className="flex items-center gap-3">
             <Button type="submit" disabled={passwordForm.saving}>
-              {passwordForm.saving ? "Salvando..." : "Alterar senha"}
+              {passwordForm.saving ? "Salvando..." : "Salvar senha"}
             </Button>
             <SaveStatus status={passwordSaved ? { ok: true, text: "Senha alterada." } : null} />
           </div>
         </form>
       </Card>
-
     </div>
   );
 }

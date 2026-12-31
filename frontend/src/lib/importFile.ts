@@ -50,7 +50,7 @@ export function failureReason(error: unknown, fallback: string) {
   const { status, response } = (error ?? {}) as { status?: number; response?: { message?: string } };
   if (isUnreachable(error)) return failureText(fallback, error);
   if (status === 401 || status === 403) return `${fallback} Entre de novo.`;
-  if (status === 413) return `${fallback} Arquivo grande demais.`;
+  if (status === 413) return `${fallback} Arquivo grande demais: o limite é 32 MB.`;
   if ((status === 400 || status === 422) && response?.message) return `${fallback} ${response.message}`;
   return fallback;
 }

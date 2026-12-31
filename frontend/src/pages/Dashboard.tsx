@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { useCollection } from "../lib/useCollection";
 import { loadOf } from "../lib/load";
+import { brlTick, usdTick } from "../lib/labels";
 import { MONTH_SHORT } from "../lib/period";
 import { ROUTES } from "../lib/routes";
 import { useYear } from "../lib/year";
@@ -22,7 +23,7 @@ import {
   useSelectedMonth,
   YearSummary,
 } from "../components/OverviewSections";
-import { BarChart, brlTick, clientSeries, ColumnChart, LineChart, TOP_CLIENTS, usdTick, type Datum } from "../components/charts";
+import { BarChart, clientSeries, ColumnChart, LineChart, TOP_CLIENTS, type Datum } from "../components/charts";
 import { averageRate, categoryTotals, receivedByClient } from "../lib/yearFigures";
 
 // Single landing page: the year strip on top (the only full-width block) and,
@@ -122,7 +123,7 @@ export default function Dashboard() {
     }));
   const avgRate = averageRate(year, yearImports);
 
-  const header = <CompanyHeader monthly title="Geral" subtitle={`cards de ${monthName.toLowerCase()}`} />;
+  const header = <CompanyHeader monthly title="Geral" subtitle={`mês de ${monthName.toLowerCase()}`} />;
   if (load.status !== "ready") {
     return (
       <div className="space-y-4">
@@ -182,12 +183,12 @@ export default function Dashboard() {
 
         <div className="flex h-full flex-col gap-4">
           <InvoiceMeter />
-          {/* Faturado e despesas no mesmo gráfico: a linha marca os R$50k das
+          {/* Faturado e despesas no mesmo gráfico: a linha marca os R$ 50k das
               notas fiscais e o espaço entre as colunas é o líquido do mês. */}
           <ColumnChart
             className="mt-auto"
             title="Faturamento × despesas"
-            subtitle="Por mês · linha em R$50k (mensalidade contábil)"
+            subtitle="Por mês · linha em R$ 50k (mensalidade contábil)"
             data={brutoVsDespesas}
             series={[
               { key: "bruto", label: "Faturado", color: "var(--viz-s1)" },
@@ -206,7 +207,7 @@ export default function Dashboard() {
             title="Distribuição de lucros"
             subtitle={
               year >= IRRF_START_YEAR
-                ? "Linha em R$50k: acima disso o IRRF de 10% incide sobre o mês inteiro"
+                ? "Linha em R$ 50k: acima disso o IRRF de 10% incide sobre o mês inteiro"
                 : "Por mês"
             }
             data={lucros}
@@ -241,8 +242,8 @@ export default function Dashboard() {
         <div className="flex h-full flex-col gap-4">
           <LineChart
             grow
-            title="Cotação efetiva das importações"
-            subtitle={`BRL recebido ÷ USD enviado, com taxas${
+            title="Cotação efetiva das notas"
+            subtitle={`R$ recebido ÷ USD enviado, com taxas${
               avgRate ? ` · média ${quote(avgRate)}` : ""
             }${fx.data?.rate ? ` · linha: mercado hoje ${quote(fx.data.rate)}` : ""}`}
             data={effective}

@@ -5,7 +5,7 @@ import { ImportButton } from "../components/importing";
 import { GapWarnings, ImportModal, dayMonth } from "../components/statements";
 import { LoadCard } from "../components/loading";
 import { loadOf } from "../lib/load";
-import { Card, PageHeader } from "../components/ui";
+import { Card, CardTitle, EmptyCard, PageHeader } from "../components/ui";
 import { useRates } from "../components/invest";
 import type { AccountRule, AccountTransaction, BrokerTransaction } from "../lib/account";
 import { matchAssets } from "../lib/assets";
@@ -23,11 +23,10 @@ import {
 import { ROUTES } from "../lib/routes";
 import { readSortPref } from "../lib/useSortPref";
 import { brl, fmtDate } from "../lib/pb";
+import { WARN, resultTone } from "../lib/tone";
+import { StatCards } from "../components/spending";
 import { useArrival } from "../lib/useArrival";
 import { useCollection } from "../lib/useCollection";
-
-const resultTone = (value: number) =>
-  value < 0 ? "text-red-600 dark:text-red-400" : value > 0 ? "text-emerald-600 dark:text-emerald-400" : "";
 
 // Head of Investimentos: what the portfolio is worth today, then what moved
 // through the account at the broker.
@@ -147,33 +146,33 @@ export default function InvestmentAccount() {
     );
   }
 
-  const summary = [
-    { label: "Valor atual", value: brl(current), detail: "Atual ou aplicado + saldo" },
-    { label: "Valor aplicado", value: brl(applied) },
-    { label: "Resultado", value: incomplete ? "Estimativa pendente" : brl(result) },
-    { label: "Proventos recebidos", value: brl(variable.dividends) },
-    { label: "Saldo parado", value: brl(cashBalance), detail: lastEntry && `Em ${dayMonth(lastEntry.date)}` },
-  ];
-
   return (
     <div className="space-y-6">
       <PageHeader title="Conta investimento" subtitle="Carteira e movimentação">
         <ImportButton onClick={() => setImporting(true)}>Importar extrato</ImportButton>
       </PageHeader>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-5">
-        {summary.map((item) => (
-          <Card key={item.label} className="p-3 sm:p-4">
-            <p className="text-xs text-neutral-500 dark:text-neutral-400">{item.label}</p>
-            <p className="mt-1 font-semibold tabular-nums sm:text-lg">{item.value}</p>
-            {item.detail && (
-              <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">{item.detail}</p>
-            )}
-          </Card>
-        ))}
-      </div>
+      <StatCards
+        items={[
+          { label: "Valor atual", value: current, icon: "wallet", note: ["Atual ou aplicado", " + saldo"] },
+          { label: "Valor aplicado", value: applied, icon: "arrowIn" },
+          {
+            label: "Resultado",
+            value: incomplete ? "Estimativa pendente" : result,
+            icon: "trend",
+            tone: incomplete ? WARN : resultTone(result),
+          },
+          { label: "Proventos recebidos", value: variable.dividends, icon: "cash" },
+          {
+            label: "Saldo parado",
+            value: cashBalance,
+            icon: "clock",
+            note: lastEntry && [`Em ${dayMonth(lastEntry.date)}`],
+          },
+        ]}
+      />
       {incomplete && (
-        <p className="text-sm text-amber-700 dark:text-amber-400">
+        <p className={`text-sm ${WARN}`}>
           Informe {missingLabel || "o IPCA estimado"} em {missingPages} para completar a estimativa.
         </p>
       )}
@@ -190,12 +189,12 @@ export default function InvestmentAccount() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {groups.map((group) => (
           <Card key={group.label} className="p-4">
-            <h2 className="font-semibold">
+            <CardTitle>
               <Link to={group.to} className="flex items-center justify-between gap-4 hover:underline max-lg:-my-2 max-lg:py-2">
                 {group.label}
                 <span aria-hidden="true">→</span>
               </Link>
-            </h2>
+            </CardTitle>
             <p className="mt-3 text-xl font-semibold tabular-nums">{brl(group.value)}</p>
             <p className="mt-1 text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
               {brl(group.amount)} aplicados
@@ -213,7 +212,7 @@ export default function InvestmentAccount() {
                     </span>
                     <span
                       className={`shrink-0 self-center text-right tabular-nums ${
-                        row.value === null ? "text-amber-700 dark:text-amber-400" : resultTone(row.value)
+                        row.value === null ? WARN : resultTone(row.value)
                       }`}
                     >
                       {row.value === null ? "Estimativa pendente" : brl(row.value)}
@@ -230,7 +229,7 @@ export default function InvestmentAccount() {
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Card className="p-4">
-          <h2 className="font-semibold">Disponível para resgate</h2>
+          <CardTitle>Disponível para resgate</CardTitle>
           <p className="mt-3 text-xl font-semibold tabular-nums">{brl(dailyPrincipal)}</p>
           <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
             Principal aplicado · liquidez diária
@@ -251,7 +250,7 @@ export default function InvestmentAccount() {
           )}
         </Card>
         <Card className="p-4">
-          <h2 className="font-semibold">Próximas datas de resgate</h2>
+          <CardTitle>Próximas datas de resgate</CardTitle>
           {upcoming.length > 0 ? (
             <ul className="mt-3 divide-y divide-neutral-100 dark:divide-neutral-800">
               {upcoming.map((p) => (
@@ -291,9 +290,9 @@ export default function InvestmentAccount() {
           rules={new Map(rules.list.data?.map((r) => [r.party, r.category]))}
         />
       ) : (
-        <Card className="p-10 text-center text-sm text-neutral-500 dark:text-neutral-400">
-          Nenhum extrato importado.
-        </Card>
+        <EmptyCard message="Nenhum extrato importado.">
+          <ImportButton onClick={() => setImporting(true)}>Importar extrato</ImportButton>
+        </EmptyCard>
       )}
 
       {importing && (

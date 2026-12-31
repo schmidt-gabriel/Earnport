@@ -10,7 +10,7 @@ import {
   type Position,
 } from "../lib/invest";
 import { fmtDate, pct } from "../lib/pb";
-import { Button, Card } from "./ui";
+import { Badge, Card } from "./ui";
 
 // Shared pieces of the Pessoa Física module: reference rates persisted in
 // `settings_invest` and the card each position is rendered as.
@@ -31,26 +31,6 @@ export function useRates() {
   return { list, rates, saveReference };
 }
 
-function Badge({
-  children,
-  tone = "neutral",
-}: {
-  children: React.ReactNode;
-  tone?: "neutral" | "win" | "warn";
-}) {
-  const styles = {
-    neutral:
-      "bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400",
-    win: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400",
-    warn: "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400",
-  }[tone];
-  return (
-    <span className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${styles}`}>
-      {children}
-    </span>
-  );
-}
-
 /**
  * A real position led by its invested principal, with a maturity estimate.
  * A maturity-only investment is not available for redemption today.
@@ -66,7 +46,7 @@ export function PositionCard({
   return (
     <Card className="flex flex-col p-4">
       <div>
-        <h3 className="font-semibold leading-tight">{inv.name}</h3>
+        <h2 className="font-semibold leading-tight">{inv.name}</h2>
         <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
           {inv.broker ? `${inv.broker} · ` : ""}
           {kindLabel(inv.kind)}
@@ -130,22 +110,6 @@ export function PositionCard({
         <div className="mt-4 flex justify-end gap-1 border-t border-neutral-100 pt-3 dark:border-neutral-800">
           {actions}
         </div>
-      )}
-    </Card>
-  );
-}
-
-/** Empty state of the Investimentos page. */
-export function NoInvestments({ onAdd }: { onAdd?: () => void }) {
-  return (
-    <Card className="p-10 text-center">
-      <p className="text-sm text-neutral-500 dark:text-neutral-400">
-        Nenhum investimento cadastrado.
-      </p>
-      {onAdd && (
-        <Button className="mt-4" onClick={onAdd}>
-          + Adicionar
-        </Button>
       )}
     </Card>
   );

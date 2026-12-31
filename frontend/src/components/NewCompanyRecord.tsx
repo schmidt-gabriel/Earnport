@@ -112,7 +112,7 @@ export default function NewCompanyRecord({
                     required
                     maxLength={100}
                     list="record-categories"
-                    placeholder="Selecione ou digite…"
+                    placeholder="Selecione ou digite..."
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
                   />
@@ -127,7 +127,7 @@ export default function NewCompanyRecord({
               <>
                 <Field label="Plataforma">
                   <Select required value={platform} onChange={(e) => setPlatform(e.target.value)}>
-                    <option value="">Selecione…</option>
+                    <option value="">Selecione...</option>
                     {platforms.map((p) => (
                       <option key={p.id} value={p.id}>{p.name}</option>
                     ))}
@@ -146,7 +146,7 @@ export default function NewCompanyRecord({
             )}
           </fieldset>
         )}
-        <FormActions saving={saving} error={error} submit={created ? "Relacionar" : "Adicionar"} onCancel={onClose} />
+        <FormActions saving={saving} error={error} onCancel={onClose} />
       </form>
     </Modal>
   );

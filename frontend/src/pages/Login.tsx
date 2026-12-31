@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { loginError } from "../lib/errors";
 import { pb } from "../lib/pb";
 import { clearNotice, sessionNotice } from "../lib/useSession";
@@ -9,6 +9,10 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const { saving, error, run } = useSubmit();
+  // The page left behind named the tab.
+  useEffect(() => {
+    document.title = "Earnport";
+  }, []);
 
   // Single-user app: the PocketBase superuser (created on first run at
   // :8090/_/) is also the app login. App notices the new session.
@@ -27,7 +31,7 @@ export default function Login() {
               Earnport
             </h1>
             <p className="text-sm text-neutral-500 dark:text-neutral-400">
-              Controle financeiro da empresa. <br /> Entre para continuar.
+              Finanças do CNPJ e do CPF. <br /> Entre para continuar.
             </p>
           </div>
 
@@ -35,12 +39,12 @@ export default function Login() {
             <p role="status" className="text-sm text-neutral-700 dark:text-neutral-300">{sessionNotice()}</p>
           )}
 
-          <Field label="E-mail">
+          <Field label="Email">
             <Input
               type="email"
               required
               autoComplete="username"
-              placeholder="voce@empresa.com"
+              placeholder="voce@exemplo.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />

@@ -15,17 +15,23 @@ import { PageHeader } from "../components/ui";
 
 // Each section lives at /config/<key>; the sidebar (Layout) lists them in
 // these groups. "Notificações" and "Rotinas" are shared: the notices are of both
-// sides, and the routines also post CNPJ expenses.
-export const configGroups: {
+// sides, and the routines also post CNPJ expenses. A `list` takes the whole width and
+// has its own header, for the button that adds beside the title; the rest are cards of
+// one width.
+interface Section {
+  key: string;
   label: string;
-  sections: { key: string; label: string; icon: IconName; Page: ComponentType }[];
-}[] = [
+  icon: IconName;
+  Page: ComponentType<{ title: string }>;
+  list?: true;
+}
+export const configGroups: { label: string; sections: Section[] }[] = [
   {
     label: "CNPJ",
     sections: [
-      { key: "clientes", label: "Clientes", icon: "users", Page: Clients },
-      { key: "plataformas", label: "Plataformas", icon: "layers", Page: Platforms },
-      { key: "vencimentos", label: "Vencimentos", icon: "repeat", Page: RecurringServices },
+      { key: "clientes", label: "Clientes", icon: "users", Page: Clients, list: true },
+      { key: "plataformas", label: "Plataformas", icon: "layers", Page: Platforms, list: true },
+      { key: "vencimentos", label: "Vencimentos", icon: "repeat", Page: RecurringServices, list: true },
     ],
   },
   {
@@ -52,10 +58,11 @@ export default function Config() {
   const { section } = useParams();
   const current = sections.find((s) => s.key === section);
   if (!current) return <Navigate to={`/config/${sections[0].key}`} replace />;
+  if (current.list) return <current.Page title={current.label} />;
   return (
-    <div className="space-y-6">
+    <div className="max-w-xl space-y-6">
       <PageHeader title={current.label} />
-      <current.Page />
+      <current.Page title={current.label} />
     </div>
   );
 }

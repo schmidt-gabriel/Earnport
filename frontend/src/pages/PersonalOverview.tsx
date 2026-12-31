@@ -1,10 +1,15 @@
+import { useNavigate } from "react-router-dom";
 import { ColumnChart } from "../components/charts";
-import { CategoryBreakdown, PeriodHeader, StatCards, TopSpending, monthLabel } from "../components/spending";
+import { ImportButton } from "../components/importing";
+import { CategoryBreakdown, PeriodHeader, StatCards, TopSpending } from "../components/spending";
 import StatementAlerts from "../components/StatementAlerts";
 import { GapWarnings } from "../components/statements";
 import { LoadCard } from "../components/loading";
 import { loadOf } from "../lib/load";
-import { Card } from "../components/ui";
+import { EmptyCard } from "../components/ui";
+import { brlTick, monthTicks } from "../lib/labels";
+import { ROUTES } from "../lib/routes";
+import { resultTone } from "../lib/tone";
 import {
   accountRuleMap,
   accountSummary,
@@ -16,13 +21,13 @@ import {
 import type { CardInvoice, CardRule, CardTransaction } from "../lib/card";
 import { invoiceAlerts, statementAlerts } from "../lib/coverage";
 import { cardByMonth, cardGap, monthlyAverage, paidPurchases, spentByCategory, topSpent, type MonthlyAverage, type SpentRow } from "../lib/overview";
-import { brl, num } from "../lib/pb";
+import { brl, pct } from "../lib/pb";
 import type { ProfitDistribution } from "../lib/types";
 import { useArrival } from "../lib/useArrival";
 import { useCollection } from "../lib/useCollection";
 import { usePersonalCoverage } from "../lib/usePersonalCoverage";
 import { usePicked } from "../lib/usePicked";
-import { currentOrLatestMonth, isMonth, periodOf } from "../lib/period";
+import { currentOrLatestMonth, isMonth, newestFirst, periodOf } from "../lib/period";
 
 const RECEIVED = "var(--viz-s1)";
 const SPENT = "var(--viz-s2)";
@@ -40,7 +45,7 @@ function averageNote(result: MonthlyAverage | null, wholeYear: boolean) {
   if (wholeYear) return [average, " por mês"];
   if (result.change === null) return [average];
   const percent = Math.round(Math.abs(result.change) * 100);
-  const change = ` · ${percent ? `${num(percent)}% ${result.change > 0 ? "acima" : "abaixo"}` : "na média"}`;
+  const change = ` · ${percent ? `${pct(Math.abs(result.change) * 100)}% ${result.change > 0 ? "acima" : "abaixo"}` : "na média"}`;
   if (!result.soFar) return [average, change];
   return result.change > 0 ? [average, change, " até agora"] : [average, `${change} até agora`];
 }
@@ -54,6 +59,7 @@ export default function PersonalOverview() {
   const purchases = useCollection<CardTransaction>("card_transactions_invest", { sort: "date,merchant" });
   const cardRules = useCollection<CardRule>("card_rules_invest", { sort: "merchant" });
   const profits = useCollection<ProfitDistribution>("profit_distributions", { sort: "month" });
+  const navigate = useNavigate();
   const [picked, setPicked] = usePicked();
 
   const { today, dueDay, periods, ...coverage } = usePersonalCoverage();
@@ -84,8 +90,8 @@ export default function PersonalOverview() {
     isMonth(period)
       ? months.slice(0, months.indexOf(period) + 1).slice(-CHART_MONTHS)
       : months.filter((m) => m.startsWith(period));
-  // Twelve names only fit in half of the page without the year.
-  const labelOf = (m: string) => (isMonth(period) ? monthLabel(m) : monthLabel(m).slice(0, 3));
+  const chartLabels = monthTicks(chartMonths);
+  const labelOf = (m: string) => chartLabels[chartMonths.indexOf(m)];
   const summaryOf = (m: string) => accountSummary(all.filter((t) => t.date.startsWith(m)), rules);
   const averageOf = (side: "income" | "spending") =>
     averageNote(monthlyAverage(period, periods.statement, (m) => summaryOf(m)[side]), !isMonth(period));
@@ -117,9 +123,9 @@ export default function PersonalOverview() {
       {load.status !== "ready" ? (
         <LoadCard load={load} what="os dados" />
       ) : !all.length ? (
-        <Card className="p-10 text-center text-sm text-neutral-500 dark:text-neutral-400">
-          Nenhum extrato importado.
-        </Card>
+        <EmptyCard message="Nenhum extrato importado.">
+          <ImportButton onClick={() => navigate(`${ROUTES.pf.account}?new=1`)}>Importar extrato</ImportButton>
+        </EmptyCard>
       ) : (
         <>
           <GapWarnings transactions={all} />
@@ -127,7 +133,7 @@ export default function PersonalOverview() {
             items={[
               { label: "Recebido", value: summary.income, icon: "arrowIn", note: averageOf("income") },
               { label: "Gasto", value: summary.spending, icon: "arrowOut", note: averageOf("spending") },
-              { label: "Sobrou", value: summary.income - summary.spending, icon: "wallet" },
+              { label: "Sobrou", value: summary.income - summary.spending, icon: "wallet", tone: resultTone(summary.income - summary.spending) },
               { label: "Investido", value: summary.investments.net, icon: "trend" },
             ]}
           />
@@ -137,7 +143,7 @@ export default function PersonalOverview() {
               category: g.category,
               total: g.total,
               parts: [{ value: g.total, color: RECEIVED }],
-              rows: g.transactions.map((t) => ({
+              rows: newestFirst(g.transactions, (t) => t.date).map((t) => ({
                 id: t.id,
                 date: t.date,
                 name: partyOf(t.description),
@@ -158,8 +164,7 @@ export default function PersonalOverview() {
                   { key: "out", label: "Gasto", color: SPENT },
                 ]}
                 format={brl}
-                tick={(v) => num(v)}
-                halfWidth={hasCard}
+                tick={brlTick}
                 className="only:col-span-full"
               />
               {hasCard && (
@@ -177,9 +182,8 @@ export default function PersonalOverview() {
                     ...(onlyPaid ? [{ key: "payment", label: "Só o pagamento", color: UNSPLIT }] : []),
                   ]}
                   format={brl}
-                  tick={(v) => num(v)}
+                  tick={brlTick}
                   stacked
-                  halfWidth
                 />
               )}
             </div>
@@ -197,14 +201,14 @@ export default function PersonalOverview() {
                 { value: g.account, color: SPENT },
                 { value: g.card, color: CARD },
               ],
-              rows: g.rows.map(rowOf),
+              rows: newestFirst(g.rows, (r) => r.date).map(rowOf),
             }))}
             total={summary.spending}
             columns
           />
           <TopSpending
             subtitle="Conta + Cartão"
-            items={topSpent(spent).map((s) => ({ ...s, rows: s.rows.map(rowOf) }))}
+            items={topSpent(spent).map((s) => ({ ...s, rows: newestFirst(s.rows, (r) => r.date).map(rowOf) }))}
             total={summary.spending}
           />
         </>

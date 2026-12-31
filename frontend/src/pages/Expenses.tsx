@@ -19,10 +19,24 @@ import {
   paymentDate,
   paymentLabel,
 } from "../lib/types";
+import { newDate } from "../lib/period";
 import { brl, usd, fmtDate, toDateInput, fromDateInput } from "../lib/pb";
 import CompanyHeader from "../components/CompanyHeader";
 import { LoadCard } from "../components/loading";
-import { Button, ErrorText, Field, FormActions, Input, Modal, MoneyInput, Select, TableCard } from "../components/ui";
+import {
+  AddButton,
+  Badge,
+  Button,
+  EmptyRow,
+  ErrorText,
+  Field,
+  FormActions,
+  Input,
+  Modal,
+  MoneyInput,
+  Select,
+  TableCard,
+} from "../components/ui";
 
 const empty = {
   date: "",
@@ -37,14 +51,19 @@ const empty = {
 // Amount in the expense's own currency.
 const fmtAmount = (x: Expense) => (expenseIsUsd(x) ? usd(x.amount) : brl(x.amount));
 
+const DueBadge = ({ late }: { late: boolean }) => (
+  <Badge tone={late ? "bad" : "warn"} className="ml-2">{late ? "atrasada" : "a pagar"}</Badge>
+);
+
 export default function Expenses() {
   const { list, create, update, remove } = useCollection<Expense>("expenses", {
     sort: "-date",
   });
   // Recurring services show as "a pagar" rows until their expense exists,
-  // mirroring the Overview "Próximos pagamentos" card.
+  // mirroring the "Próximos pagamentos" card of Geral.
   const services = useCollection<RecurringService>("recurring_services", { sort: "exp_day" });
   const { period, setPeriod, periodName } = useYear();
+  const today = localDay(new Date());
   // Saving the form, and deleting a row.
   const saving = useSubmit();
   const deleting = useSubmit();
@@ -52,7 +71,7 @@ export default function Expenses() {
   const [editing, setEditing] = useState<Expense | null>(null);
   const [form, setForm] = useState<Record<string, string>>(empty);
   // "Já paga" checkbox; unchecked creates a future expense (a pagar) whose
-  // date is the due date, shown in the Overview "Próximos pagamentos" card.
+  // date is the due date, shown in the "Próximos pagamentos" card of Geral.
   const [paga, setPaga] = useState(true);
   // Paid, but not from the company's account: Conta does not look for it there.
   const [elsewhere, setElsewhere] = useState(false);
@@ -75,7 +94,7 @@ export default function Expenses() {
 
   function openNew() {
     setEditing(null);
-    setForm(empty);
+    setForm({ ...empty, date: newDate(period, today) });
     setPaga(true);
     setElsewhere(false);
     setRegistering(false);
@@ -140,7 +159,7 @@ export default function Expenses() {
       notes: form.notes,
       payment_type: form.payment_type,
       // Once scheduled, stay scheduled so a paid one still shows as "pago"
-      // in the Overview card instead of vanishing from it.
+      // in the card of Geral instead of vanishing from it.
       scheduled: (editing?.scheduled ?? false) || !paga,
       paid: paga,
       // Only when it changes, so a form left open does not undo a mark made on
@@ -154,7 +173,6 @@ export default function Expenses() {
     if (done) setOpen(false);
   }
 
-  const today = localDay(new Date());
   const rows = (list.data ?? []).filter((x) => x.date.startsWith(period));
 
   // Recurring services without an expense in the selected month yet. Each gets
@@ -230,7 +248,7 @@ export default function Expenses() {
   return (
     <div className="space-y-6">
       <CompanyHeader title="Despesas">
-        <Button disabled={load.status !== "ready"} onClick={openNew}>+ Adicionar</Button>
+        <AddButton disabled={load.status !== "ready"} onClick={openNew} />
       </CompanyHeader>
 
       <ErrorText>{deleting.error}</ErrorText>
@@ -257,15 +275,7 @@ export default function Expenses() {
                 </td>
                 <td data-cell="main" className="px-4 py-3 font-medium">
                   {u.payee}
-                  <span
-                    className={`ml-2 rounded-full px-2 py-0.5 text-xs font-medium ${
-                      u.overdue
-                        ? "bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-400"
-                        : "bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400"
-                    }`}
-                  >
-                    {u.overdue ? "atrasada" : "a pagar"}
-                  </span>
+                  <DueBadge late={u.overdue} />
                 </td>
                 <td className="px-4 py-3 text-neutral-500 dark:text-neutral-400">{u.category}</td>
                 <td className={`px-4 py-3 text-neutral-500 dark:text-neutral-400 ${u.notes ? "" : "max-lg:hidden"}`}>
@@ -282,52 +292,40 @@ export default function Expenses() {
                 </td>
               </tr>
             ))}
-            {rows.map((x) => (
-              <tr key={x.id} className="border-t border-neutral-100 dark:border-neutral-800">
-                <td className="px-4 py-3">{fmtDate(x.date)}</td>
-                <td data-cell="main" className="px-4 py-3 font-medium">
-                  {expenseLabel(x)}
-                  {!expensePaid(x) && (
-                    <span
-                      className={`ml-2 rounded-full px-2 py-0.5 text-xs font-medium ${
-                        isOverdue(x.date, today)
-                          ? "bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-400"
-                          : "bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400"
-                      }`}
-                    >
-                      {isOverdue(x.date, today) ? "atrasada" : "a pagar"}
-                    </span>
-                  )}
-                  {x.paid_elsewhere && (
-                    <span className="ml-2 inline-block whitespace-nowrap rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400">
-                      Outra conta
-                    </span>
-                  )}
-                </td>
-                <td className="px-4 py-3 text-neutral-500 dark:text-neutral-400">{x.category}</td>
-                <td className={`px-4 py-3 text-neutral-500 dark:text-neutral-400 ${x.notes ? "" : "max-lg:hidden"}`}>
-                  {x.notes || "—"}
-                </td>
-                <td className="px-4 py-3 text-neutral-600 dark:text-neutral-400">
-                  {paymentLabel(x.payment_type)}
-                </td>
-                <td data-cell="value" className="px-4 py-3 text-right">{fmtAmount(x)}</td>
-                <td data-cell="actions" className="px-4 py-3 text-right whitespace-nowrap">
-                  <Button variant="ghost" onClick={() => openEdit(x)}>
-                    Editar
-                  </Button>
-                  <Button variant="danger" onClick={() => removeOne(x)}>
-                    Excluir
-                  </Button>
-                </td>
-              </tr>
-            ))}
+            {rows.map((x) => {
+              // The note that names the row is not told twice.
+              const note = expenseLabel(x) === x.notes?.trim() && !x.payee?.trim() ? "" : x.notes;
+              return (
+                <tr key={x.id} className="border-t border-neutral-100 dark:border-neutral-800">
+                  <td className="px-4 py-3">{fmtDate(x.date)}</td>
+                  <td data-cell="main" className="px-4 py-3 font-medium">
+                    {expenseLabel(x)}
+                    {!expensePaid(x) && <DueBadge late={isOverdue(x.date, today)} />}
+                    {x.paid_elsewhere && <Badge className="ml-2">Outra conta</Badge>}
+                  </td>
+                  <td className="px-4 py-3 text-neutral-500 dark:text-neutral-400">{x.category}</td>
+                  <td className={`px-4 py-3 text-neutral-500 dark:text-neutral-400 ${note ? "" : "max-lg:hidden"}`}>
+                    {note || "—"}
+                  </td>
+                  <td className="px-4 py-3 text-neutral-600 dark:text-neutral-400">
+                    {paymentLabel(x.payment_type)}
+                  </td>
+                  <td data-cell="value" className="px-4 py-3 text-right">{fmtAmount(x)}</td>
+                  <td data-cell="actions" className="px-4 py-3 text-right whitespace-nowrap">
+                    <Button variant="ghost" onClick={() => openEdit(x)}>
+                      Editar
+                    </Button>
+                    <Button variant="danger" onClick={() => removeOne(x)}>
+                      Excluir
+                    </Button>
+                  </td>
+                </tr>
+              );
+            })}
             {rows.length === 0 && upcoming.length === 0 && (
-              <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-neutral-400 dark:text-neutral-500">
-                  Nenhuma despesa registrada em {periodName}.
-                </td>
-              </tr>
+              <EmptyRow columns={7} message={`Nenhuma despesa registrada em ${periodName}.`}>
+                <AddButton onClick={openNew} />
+              </EmptyRow>
             )}
           </tbody>
           <tfoot className="bg-neutral-50 font-semibold dark:bg-neutral-800/50">
@@ -384,11 +382,11 @@ export default function Expenses() {
                 onChange={(e) => setForm({ ...form, date: e.target.value })}
               />
             </Field>
-            <Field label="Recebedor">
+            <Field label="Recebedor" optional>
               <Input
                 list="expense-payees"
                 maxLength={100}
-                placeholder="Ex.: Unimed"
+                placeholder="Ex.: Saúde Sol"
                 value={form.payee}
                 onChange={(e) => setForm({ ...form, payee: e.target.value })}
               />
@@ -403,7 +401,7 @@ export default function Expenses() {
                 required
                 list="expense-categories"
                 maxLength={100}
-                placeholder="Selecione ou digite…"
+                placeholder="Selecione ou digite..."
                 value={form.category}
                 onChange={(e) => setForm({ ...form, category: e.target.value })}
               />
@@ -418,18 +416,18 @@ export default function Expenses() {
                 value={form.currency}
                 onChange={(e) => setForm({ ...form, currency: e.target.value })}
               >
-                <option value="BRL">BRL</option>
+                <option value="BRL">R$</option>
                 <option value="USD">USD (saldo a trazer)</option>
               </Select>
             </Field>
-            <Field label={`Valor (${form.currency === "USD" ? "USD" : "BRL"})`}>
+            <Field label={`Valor (${form.currency === "USD" ? "USD" : "R$"})`}>
               <MoneyInput
                 required
                 value={form.amount}
                 onChange={(n) => setForm({ ...form, amount: n === null ? "" : String(n) })}
               />
             </Field>
-            <Field label="Observação">
+            <Field label="Observação" optional>
               <Input
                 maxLength={500}
                 value={form.notes}
@@ -452,14 +450,14 @@ export default function Expenses() {
                     type="checkbox"
                     checked={paga}
                     onChange={(e) => setPaga(e.target.checked)}
-                    className="h-4 w-4 cursor-pointer accent-neutral-900 dark:accent-neutral-100"
+                    className="cursor-pointer"
                   />
                   Já paga
                 </label>
                 {!paga && (
                   <p className="mt-1.5 text-xs text-neutral-400 dark:text-neutral-500">
-                    Despesa futura: aparece em "Próximos pagamentos" na visão geral até ser
-                    marcada como paga.
+                    Despesa futura: aparece em "Próximos pagamentos", em Geral, até ser marcada
+                    como paga.
                   </p>
                 )}
               </div>
@@ -470,7 +468,7 @@ export default function Expenses() {
                   type="checkbox"
                   checked={elsewhere}
                   onChange={(e) => setElsewhere(e.target.checked)}
-                  className="h-4 w-4 cursor-pointer accent-neutral-900 dark:accent-neutral-100"
+                  className="cursor-pointer"
                 />
                 {PAID_ELSEWHERE}
               </label>

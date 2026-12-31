@@ -48,15 +48,15 @@ export default function CardDaysForm() {
   if (load.status !== "ready") return <LoadCard load={load} what="os dias do cartão" />;
 
   return (
-    <Card className="max-w-xl p-5">
+    <Card className="p-5">
       <form onSubmit={submit} className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Fechamento da fatura (dia)">{input(closing, setClosing)}</Field>
-          <Field label="Vencimento da fatura (dia)">{input(due, setDue)}</Field>
+        <div className="grid items-end gap-4 sm:grid-cols-2">
+          <Field label="Fechamento da fatura (dia)" optional>{input(closing, setClosing)}</Field>
+          <Field label="Vencimento da fatura (dia)" optional>{input(due, setDue)}</Field>
         </div>
         <ErrorText>{error}</ErrorText>
         <div className="flex items-center gap-3">
-          <Button type="submit" disabled={busy}>{saving ? "Salvando…" : "Salvar"}</Button>
+          <Button type="submit" disabled={busy}>{saving ? "Salvando..." : "Salvar"}</Button>
           <SaveStatus status={saved ? { ok: true, text: "Salvo" } : null} />
         </div>
       </form>

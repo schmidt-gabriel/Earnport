@@ -87,6 +87,15 @@ html:has(dialog[open]) {
   overflow: hidden;
 }
 
+input[type="checkbox"] {
+  width: 1rem;
+  height: 1rem;
+  accent-color: #171717;
+}
+html.dark input[type="checkbox"] {
+  accent-color: #f5f5f5;
+}
+
 /* Below lg (64rem), where the sidebar becomes a drawer. */
 @media (width < 64rem) {
   label:has(> input[type="checkbox"]) {

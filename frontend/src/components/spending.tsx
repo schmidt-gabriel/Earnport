@@ -3,9 +3,10 @@ import { merchantKey } from "../lib/card";
 import { inColumns } from "../lib/columns";
 import { brl, fmtDate, num, pct } from "../lib/pb";
 import { MONTHS, isMonth, monthLabel, periodLabel } from "../lib/period";
+import { counted } from "../lib/numberFormat";
 import { CardIcon, categoryIcon, type IconName } from "./cardIcons";
 import { useSubmit } from "../lib/useSubmit";
-import { Button, Card, ErrorText, Field, Input, Modal, PageHeader, Select } from "./ui";
+import { Button, Card, CardTitle, ErrorText, Field, Input, Modal, PageHeader, Select } from "./ui";
 
 // Pieces shared by the Cartão and Conta pages: period picker, totals, spending
 // by category, top 10 and the category correction.
@@ -180,18 +181,32 @@ export function PeriodHeader({
 }
 
 // `note` is a small line below the value, in pieces: those at its end are left out
-// where they do not fit. One card with it makes room for it in all.
-export function StatCards({ items }: { items: { label: string; value: number; icon: IconName; note?: string[] }[] }) {
+// where they do not fit. One card with it makes room for it in all. `tone` is of a result
+// (resultTone) or of what has to be looked at, said by a text instead of a value.
+// Four cards make one row. An odd number makes two and a last row of three, and on a
+// phone, where three do not fit, the first takes a row.
+export function StatCards({
+  items,
+}: {
+  items: { label: string; value: number | string; icon: IconName; note?: string[]; tone?: string }[];
+}) {
   const noted = items.some((item) => item.note);
+  const { row } = inColumns(items);
+  const span = (item: (typeof items)[number]) => {
+    if (!row.length) return "";
+    return row.includes(item) ? "sm:col-span-2" : "max-sm:first:col-span-2 sm:col-span-3";
+  };
   return (
-    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+    <div className={`grid grid-cols-2 gap-3 ${row.length ? "sm:grid-cols-6" : "xl:grid-cols-4"}`}>
       {items.map((item) => (
-        <Card key={item.label} className="p-3 sm:p-4">
+        <Card key={item.label} className={`p-3 sm:p-4 ${span(item)}`}>
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs text-neutral-500 dark:text-neutral-400">{item.label}</p>
             <CardIcon name={item.icon} size={16} />
           </div>
-          <p className="mt-1 font-semibold tabular-nums sm:text-lg">{brl(item.value)}</p>
+          <p className={`mt-1 font-semibold tabular-nums sm:text-lg ${item.tone ?? ""}`}>
+            {typeof item.value === "string" ? item.value : brl(item.value)}
+          </p>
           {noted && (
             // Of one line: what wraps falls out of it.
             <p className="mt-0.5 flex h-4 flex-wrap overflow-hidden text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
@@ -394,8 +409,7 @@ export function TopSpending({
   if (!items.length) return null;
   return (
     <Card className="p-4">
-      <h2 className="text-sm font-semibold text-neutral-700 dark:text-neutral-300">Top 10 gastos</h2>
-      <p className="mt-0.5 text-[11px] text-neutral-400 dark:text-neutral-500">{subtitle}</p>
+      <CardTitle note={subtitle}>Top 10 gastos</CardTitle>
       {/* Two columns read top to bottom: 1 to 5, then 6 to 10. */}
       <ol className="mt-3 grid grid-cols-1 gap-x-10 lg:grid-flow-col lg:grid-cols-2 lg:grid-rows-5">
         {items.map((m, i) => (
@@ -413,7 +427,7 @@ export function TopSpending({
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm">{m.name}</span>
                 <span className="block text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
-                  {num(m.rows.length)} {m.rows.length === 1 ? "lançamento" : "lançamentos"}
+                  {counted(m.rows.length, "lançamento", "lançamentos")}
                 </span>
               </span>
               <span className="shrink-0 text-right tabular-nums">

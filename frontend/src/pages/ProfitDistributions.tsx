@@ -4,6 +4,9 @@ import { useSearchParams } from "react-router-dom";
 import { useArrival } from "../lib/useArrival";
 import { collectionQuery, reload } from "../lib/useCollection";
 import { confirmDelete } from "../lib/confirm";
+import { localDay } from "../lib/coverage";
+import { isOver, limitNote } from "../lib/limits";
+import { WARN } from "../lib/tone";
 import { batchFailure, isUnreachable } from "../lib/errors";
 import { loadOf } from "../lib/load";
 import { irrfAfter } from "../lib/distributions";
@@ -19,10 +22,24 @@ import {
   isPersonalDistribution,
   notesAfterEdit,
 } from "../lib/types";
-import { brl, fmtDate, num, pb, toDateInput, fromDateInput } from "../lib/pb";
+import { newDate } from "../lib/period";
+import { brl, fmtDate, pb, toDateInput, fromDateInput } from "../lib/pb";
 import CompanyHeader from "../components/CompanyHeader";
 import { LoadCard } from "../components/loading";
-import { Button, Card, ErrorText, Field, FormActions, Input, Modal, MoneyInput, TableCard } from "../components/ui";
+import {
+  AddButton,
+  Badge,
+  Button,
+  Card,
+  EmptyRow,
+  ErrorText,
+  Field,
+  FormActions,
+  Input,
+  Modal,
+  MoneyInput,
+  TableCard,
+} from "../components/ui";
 
 const yearOf = (d: string) => d.slice(0, 4);
 const monthOf = (d: string) => d.slice(0, 7);
@@ -79,7 +96,7 @@ export default function ProfitDistributions() {
 
   function openNew() {
     setEditing(null);
-    setForm(empty);
+    setForm({ ...empty, month: newDate(period.slice(0, 4), localDay(new Date())) });
     saving.reset();
     setOpen(true);
   }
@@ -139,20 +156,22 @@ export default function ProfitDistributions() {
   // rule so a stale or missing one is visible.
   const divergent = new Map(irrfDivergences(list.data ?? []).map((x) => [x.distribution.id, x.expected]));
 
+  const totalIrrf = rows.reduce((s, d) => s + (d.irrf ?? 0), 0);
+
   // What the rule charges for what is currently typed in the form.
   const formIrrf = irrfShare(form.month, Number(form.amount), list.data ?? [], editing?.id ?? saving.recordId);
 
   return (
     <div className="space-y-6">
       <CompanyHeader annual title="Distribuição de Lucros">
-        <Button disabled={load.status !== "ready"} onClick={openNew}>+ Adicionar</Button>
+        <AddButton disabled={load.status !== "ready"} onClick={openNew} />
       </CompanyHeader>
 
       {Object.entries(byYear)
         .filter(([yr]) => Number(yr) >= IRRF_START_YEAR)
         .sort((a, b) => b[0].localeCompare(a[0]))
         .map(([yr, total]) => {
-          const over = total > IRRF_ANNUAL_LIMIT;
+          const over = isOver(total, IRRF_ANNUAL_LIMIT);
           const pct = Math.min(100, (total / IRRF_ANNUAL_LIMIT) * 100);
           return (
             <Card key={yr} className="p-5">
@@ -160,19 +179,11 @@ export default function ProfitDistributions() {
                 <p className="text-sm text-neutral-500 dark:text-neutral-400">
                   Cota anual · {yr}
                 </p>
-                <span
-                  className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                    over
-                      ? "bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-400"
-                      : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400"
-                  }`}
-                >
-                  {over ? "Acima de R$600k" : "Dentro da cota"}
-                </span>
+                <Badge tone={over ? "warn" : "good"}>{over ? "Acima da cota" : "Dentro da cota"}</Badge>
               </div>
               <p
                 className={`mt-1 text-2xl font-semibold ${
-                  over ? "text-red-600 dark:text-red-400" : "text-neutral-900 dark:text-neutral-100"
+                  over ? WARN : "text-neutral-900 dark:text-neutral-100"
                 }`}
               >
                 {brl(total)}
@@ -183,10 +194,13 @@ export default function ProfitDistributions() {
               </p>
               <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800">
                 <div
-                  className={`h-full ${over ? "bg-red-500" : "bg-emerald-500"}`}
+                  className={`h-full ${over ? "bg-amber-500" : "bg-emerald-500"}`}
                   style={{ width: `${pct}%` }}
                 />
               </div>
+              <p className="mt-2 text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
+                {limitNote(total, IRRF_ANNUAL_LIMIT)}
+              </p>
             </Card>
           );
         })}
@@ -198,9 +212,9 @@ export default function ProfitDistributions() {
         <TableCard>
           <thead className="bg-neutral-50 text-neutral-500 dark:bg-neutral-800/50 dark:text-neutral-400">
             <tr>
-              <th className="px-4 py-3 text-left">Mês</th>
+              <th className="px-4 py-3 text-left">Data</th>
               <th className="px-4 py-3 text-right">Valor</th>
-              <th className="px-4 py-3 text-right">Cota restante no mês</th>
+              <th className="px-4 py-3 text-right">Cota do mês</th>
               <th className="px-4 py-3 text-right">IRRF retido</th>
               <th className="px-4 py-3" />
             </tr>
@@ -209,8 +223,7 @@ export default function ProfitDistributions() {
             {rows.map((d) => {
               const applies = Number(yearOf(d.month)) >= IRRF_START_YEAR;
               const monthTotal = byMonth[monthOf(d.month)] ?? 0;
-              const cota = IRRF_MONTHLY_LIMIT - monthTotal;
-              const negative = applies && cota < 0;
+              const over = applies && isOver(monthTotal, IRRF_MONTHLY_LIMIT);
               const irrf = d.irrf ?? 0;
               const expected = divergent.get(d.id);
               return (
@@ -220,14 +233,11 @@ export default function ProfitDistributions() {
                   </td>
                   <td data-cell="value" className="px-4 py-3 text-right">{brl(d.amount)}</td>
                   <td
-                    data-label="Cota restante"
-                    className={`px-4 py-3 text-right ${
-                      negative
-                        ? "font-medium text-red-600 dark:text-red-400"
-                        : "text-neutral-600 dark:text-neutral-400"
+                    className={`px-4 py-3 text-right ${applies ? "" : "max-lg:hidden"} ${
+                      over ? `font-medium ${WARN}` : "text-neutral-600 dark:text-neutral-400"
                     }`}
                   >
-                    {applies ? brl(cota) : "—"}
+                    {applies ? limitNote(monthTotal, IRRF_MONTHLY_LIMIT) : "—"}
                   </td>
                   <td data-label="IRRF" className="px-4 py-3 text-right">
                     {applies ? (
@@ -263,20 +273,26 @@ export default function ProfitDistributions() {
               );
             })}
             {rows.length === 0 && (
-              <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-neutral-400 dark:text-neutral-500">
-                  Nenhuma distribuição registrada em {year}.
-                </td>
-              </tr>
+              <EmptyRow columns={5} message={`Nenhuma distribuição registrada em ${year}.`}>
+                <AddButton onClick={openNew} />
+              </EmptyRow>
             )}
           </tbody>
+          <tfoot className="bg-neutral-50 font-semibold dark:bg-neutral-800/50">
+            <tr className="border-t border-neutral-200 dark:border-neutral-700">
+              <td data-cell="main" className="px-4 py-3">Total</td>
+              <td data-cell="value" className="px-4 py-3 text-right">{brl(rows.reduce((s, d) => s + d.amount, 0))}</td>
+              <td />
+              <td data-label="IRRF" className="px-4 py-3 text-right">{year >= IRRF_START_YEAR ? brl(totalIrrf) : null}</td>
+              <td />
+            </tr>
+          </tfoot>
         </TableCard>
       )}
 
       <p className="text-xs text-neutral-400 dark:text-neutral-500">
-        A cota restante é derivada (R$ {num(IRRF_MONTHLY_LIMIT)} − total do mês).
-        Quando fica negativa, o mês excede R$50k e há retenção de 10% sobre o mês inteiro
-        (restituível no IRPF se o ano ficar abaixo de R$600k). O <strong>IRRF retido</strong> é
+        A cota é de R$ 50k por mês, somados todos os registros. Acima dela há retenção de
+        10% sobre o mês inteiro (restituível no IRPF se o ano ficar abaixo de R$ 600k). O <strong>IRRF retido</strong> é
         calculado pela regra, nunca digitado: cada registro carrega a sua parte do mês, e
         salvar ou excluir um deles reescreve a parte dos outros do mesmo mês. Se algum registro
         antigo ficou com valor diferente, a linha mostra o esperado ao lado.
@@ -289,7 +305,7 @@ export default function ProfitDistributions() {
           onClose={() => setOpen(false)}
         >
           <form onSubmit={submit} className="space-y-4">
-            <Field label="Mês">
+            <Field label="Data">
               <Input
                 type="date"
                 required
@@ -297,7 +313,7 @@ export default function ProfitDistributions() {
                 onChange={(e) => setForm({ ...form, month: e.target.value })}
               />
             </Field>
-            <Field label="Valor (BRL)">
+            <Field label="Valor (R$)">
               <MoneyInput
                 required
                 value={form.amount}
@@ -325,12 +341,12 @@ export default function ProfitDistributions() {
               <p className="mt-0.5 text-xs text-neutral-400 dark:text-neutral-500">
                 {formIrrf > 0
                   ? "10% sobre o mês inteiro (DARF cód. 1841)."
-                  : "Mês isento: abaixo de R$50k ou anterior a 2026."}
+                  : "Mês isento: até R$ 50k ou anterior a 2026."}
               </p>
             </div>
             {/* The note of a personal distribution ties it to the Conta: never shown, and kept while the date is before 2026. */}
             {!(editing && isPersonalDistribution(editing)) && (
-              <Field label="Observação">
+              <Field label="Observação" optional>
                 <Input
                   maxLength={500}
                   value={form.notes}

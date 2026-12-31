@@ -64,7 +64,7 @@ frontend/
                                 # assessment of a year and the DARFs, the only place that asks for them),
                                 # pending (what every page flags, one list), pendingLists (what it reads),
                                 # pendingBundle (the same rules for the backend),
-                                # labels (names at the end of the lines of a chart), confirm (before deleting),
+                                # labels (the axes of a chart and the names at the end of its lines), tone (what each colour says), limits (a total against a limit), confirm (before deleting),
                                 # distributions (IRRF of a month when one of its records changes),
                                 # useSubmit (saving and deleting; its rules in submit, pure), errors (what went wrong, in words),
                                 # load (loading, failed or ready), useDialog, session, useSession
@@ -778,14 +778,17 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   `--viz-*` custom properties in `index.css`; the current USD/BRL quote rides the
   effective-rate line as a reference rule instead of a card of its own. Hues are stepped per theme (not flipped)
   and were validated for colorblind separation and contrast against the card surfaces,
-  so add a series by taking the next slot, never by inventing a hue.
+  so add a series by taking the next slot, never by inventing a hue. A chart is drawn in the pixels it has (`useBox`
+  measures its box): the text is 11px on the axes and 12px on the marks at any width, and never scales. Values on an
+  axis go through `brlTick`/`usdTick` ("R$ 20k", or "R$ 1.450" when the step asks for it: two ticks never read the same) and months through `monthTicks` ("Jan", or "Jan/26" across two
+  years), in `lib/labels.ts`. The legend has the order of the stack, from the bottom.
 - **Small screens:** below Tailwind's `lg` the sidebar is a drawer (a native `<dialog>` in `Layout`)
   opened from a top bar; from `lg` up nothing of this applies, so write phone styles as `max-lg:` or
   `max-sm:`. The page never scrolls sideways. Tables of records use `TableCard` (`components/ui.tsx`):
   the same markup becomes stacked items, with `data-cell="main|value|actions"` and `data-label` on
   the cells (`.stack` in `index.css`). Controls are 40px tall and inputs 16px (iOS zooms into smaller
   ones); nothing may depend on hover. Truncate with `lg:truncate` when the full text shows nowhere
-  else. Charts halve their viewBox on a phone so the text stays readable.
+  else.
 - **Number format** is one app-wide preference (Config → Preferências → "Formato
   numérico"): "1.099,55" (default) or "1,099.55". It lives in `lib/numberFormat.ts`
   (localStorage `number_format`) and only changes separators; symbols stay per currency
@@ -822,11 +825,36 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   phone and the page. Nothing shows at zero or while loading, and a list that fails shows "!" and
   "Não foi possível conferir", never a number; the counts by page stay for the side that did load. A reload that
   fails keeps the list it had. Its
-  queries use the sorts of the pages, to share their cache, and never include `/api/tax/compute`.
+  queries use the sorts of the pages, to share their cache, and never include `/api/tax/compute`. Only the page itself asks
+  for its preview, which locks nothing, to show "valor previsto" beside a tax without an amount (`forecastOf`).
   A line opens its page with `?p=` (period) and `?t=` (record or `data-item` of a row), read once by
   `useArrival` (`lib/useArrival.ts`): the page sets the period and opens the record's form, else its row is
   scrolled to and focused; an id that is gone leaves just the period.
-- Every delete asks first, naming the item: `confirmDelete` in `lib/confirm.ts`.
+- Every delete asks first, naming the item (what it is and its date or amount, never "este registro"): `confirmDelete` in `lib/confirm.ts`.
+- **One standard for every page.** A new page takes these pieces; a rule that does not fit changes here first, not on one page.
+  - *Header:* `PageHeader` (`PeriodHeader` with a period). What adds stands beside the title, at the top right, on the
+    phone too: `AddButton` ("+ Adicionar"; only FIIs, with two kinds, names them) or `ImportButton` for a file. What only
+    changes the view (`SortSelect`) is `tools`. The tab says "Conta · CPF · Earnport" (`Shell` in `Layout.tsx`, from `PAGE_NAME`).
+  - *Titles by role:* page `text-2xl`, group of cards `text-lg`, card `CardTitle` (`as="h3"` inside a group that has an h2), a record on its own card `text-base`. Figures
+    on top of a page are `StatCards`, with an icon each: four in a row, five as two and a last row of three (`inColumns`). Config sections
+    have one width (`max-w-xl`), except the lists.
+  - *Colour* (`lib/tone.ts`): red is late, an error or a loss; amber is to check, still to pay or over a limit (both R$ 50k
+    marks and the R$ 600k); green is paid or a gain. A result is green above zero, red below, neutral at zero (`resultTone`).
+    A state is a `Badge` with those tones. `late` on a line of Pendências makes it red.
+  - *Limits* are told by `limitNote`: "faltam R$ 8.000,00 para R$ 50k", "R$ 8.000,00 acima de R$ 50k".
+  - *Empty:* the message and the button that solves it (`EmptyCard`, `EmptyRow` in a table). Never a card with only a title.
+  - *Order:* newest first wherever there are dates (`sort: "-date"`, or `newestFirst` on display; the rules in `lib/` keep
+    their own order). Not where the page's logic asks for another: Pendências (oldest first), what is still to pay or to
+    redeem (nearest first; in Despesas above the rest), quarters and charts (along the year), candidates to relate (closest
+    first), and the carteira, which has its own "Ordenar".
+  - *Forms:* `Field optional` adds "(opcional)", and nothing else says so; a placeholder is only an example ("Ex.: ..."). The button says "Salvar" for a
+    record, "Registrar" for a payment, "Importar" for a file (a backup has two ways, so two buttons). The required date of a new record starts at today, except a
+    maturity, and empty when the period on screen does not hold today (`newDate`), as the record would be saved out of sight; an optional one starts empty. Free text of a record is "Observação".
+  - *An expense* goes by its payee, else its note, else its category (`expenseLabel`); what compares it with others uses `expenseName`,
+    which leaves the note out. A paid service shows what was paid (`settled` in `duePayments`), never its usual amount.
+  - *Words:* a Nota Fiscal is "nota", and "importar" is only for files. Money in labels is "(R$)" and "(USD)". "R$ 50k", with a space. Months are
+    capitalised alone and lower case inside a sentence (`monthInText`). "..." with three dots, except what is cut short. Plurals through `counted`, never "(s)".
+    "Email". Percentages through `pct()`, one decimal.
 - **Saving and deleting go through `useSubmit`** (`lib/useSubmit.ts`): one at a time, whatever the clicks, and a failure
   is said in words ("Não foi possível salvar a remessa."), under the form (`FormActions`) or above the list
   (`ErrorText`). A form creates its record with an id picked when it opened (`recordId`, and `reset` on opening), so saving

@@ -9,6 +9,7 @@ import {
   duePayments,
   expenseCountsInBrl,
   expenseIsUsd,
+  expenseLabel,
   INVOICE_MONTHLY_LIMIT,
   IRRF_ANNUAL_LIMIT,
   IRRF_MONTHLY_LIMIT,
@@ -18,8 +19,11 @@ import {
   suggestedIrrf,
 } from "../lib/types";
 import { useDarfs, useTaxYear } from "../lib/useTaxYear";
-import { brl, usd, usdQuote, fmtDate, num, pct, quote } from "../lib/pb";
-import { Card } from "./ui";
+import { brl, usd, usdQuote, fmtDate, pct, quote } from "../lib/pb";
+import { isOver, limitNote } from "../lib/limits";
+import { forecastOf } from "../lib/taxes";
+import { TONE } from "../lib/tone";
+import { Badge, Card, CardTitle } from "./ui";
 
 // The non-chart half of the Dashboard: one KPI strip for the year, then the
 // month cards (three meters + what is due and what is coming in). No section
@@ -54,7 +58,7 @@ export function useSelectedMonth() {
 // the card instead of as a gap between the card and its chart.
 const CARD_H = "lg:min-h-[168px] grow";
 // Half-height floor for the meters that are a single number with no bar
-// (Despesas, Última importação): they had nothing to fill the tall box with.
+// (Despesas, Última nota): they had nothing to fill the tall box with.
 // They still `grow`, so a taller neighbour in the same row is matched by the
 // card and never by a gap above the chart.
 const CARD_H_SM = "lg:min-h-[84px] grow";
@@ -90,19 +94,10 @@ function Meter({
 }) {
   return (
     <Card className={`flex ${compact ? CARD_H_SM : CARD_H} flex-col p-4`}>
-      <div className="flex items-center justify-between gap-2">
+      {/* As high without a badge, so the values of two side by side line up. */}
+      <div className="flex min-h-5 items-center justify-between gap-2">
         <p className="text-xs text-neutral-500 dark:text-neutral-400">{label}</p>
-        {badge && (
-          <span
-            className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
-              over
-                ? "bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400"
-                : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400"
-            }`}
-          >
-            {badge}
-          </span>
-        )}
+        {badge && <Badge tone={over ? "warn" : "good"}>{badge}</Badge>}
       </div>
       <p className="mt-0.5 text-xl font-semibold text-neutral-900 dark:text-neutral-100">{value}</p>
       {pct !== undefined && (
@@ -162,7 +157,7 @@ export function YearSummary() {
       <Kpi
         label="Faturamento"
         value={brl(bruto)}
-        hint={receivedUsd > 0 ? `${num((importedUsd / receivedUsd) * 100)}% do recebido convertido` : undefined}
+        hint={receivedUsd > 0 ? `${pct((importedUsd / receivedUsd) * 100)}% do recebido convertido` : undefined}
       />
       <Kpi label="Despesas" value={brl(despesas)} hint="pagas no ano" />
       <Kpi
@@ -188,7 +183,7 @@ export function YearSummary() {
         value={brl(distributed)}
         hint={
           annualDist.taxable
-            ? `IRRF ${brl(annualDist.irrf)} · ${num((distributed / IRRF_ANNUAL_LIMIT) * 100)}% da cota de R$600k${
+            ? `IRRF ${brl(annualDist.irrf)} · ${pct((distributed / IRRF_ANNUAL_LIMIT) * 100)}% da cota de R$ 600k${
                 irrfDiverges(annualDist.irrf, annualDist.expected, year)
                   ? ` · pela regra ${brl(annualDist.expected)}`
                   : ""
@@ -241,18 +236,14 @@ export function InvoiceMeter() {
   const monthName = useMonthLabel();
   const imports = useCollection<ImportRecord>("imports", { sort: "-convert_day" });
   const invoiced = sumMonth(imports.list.data, (r) => r.amount_brl, ym, (r) => r.convert_day);
-  const over = invoiced > INVOICE_MONTHLY_LIMIT;
+  const over = isOver(invoiced, INVOICE_MONTHLY_LIMIT);
   return (
     <Meter
       label={`Notas fiscais · ${monthName}`}
       value={brl(invoiced)}
       pct={(invoiced / INVOICE_MONTHLY_LIMIT) * 100}
       over={over}
-      hint={`${
-        over
-          ? `${brl(invoiced - INVOICE_MONTHLY_LIMIT)} acima de R$50k`
-          : `faltam ${brl(INVOICE_MONTHLY_LIMIT - invoiced)} para R$50k`
-      } · contábil ${brl(accountingFee(invoiced))}`}
+      hint={`${limitNote(invoiced, INVOICE_MONTHLY_LIMIT)} · contábil ${brl(accountingFee(invoiced))}`}
     />
   );
 }
@@ -279,8 +270,8 @@ export function DistributionMeter() {
         !limited
           ? undefined
           : taxed
-            ? `IRRF retido ${brl(irrf)}${diverges ? ` · pela regra ${brl(expected)}` : ""}`
-            : `faltam ${brl(Math.max(0, IRRF_MONTHLY_LIMIT - distributed))} para R$50k`
+            ? `${limitNote(distributed, IRRF_MONTHLY_LIMIT)} · IRRF retido ${brl(irrf)}${diverges ? ` · pela regra ${brl(expected)}` : ""}`
+            : limitNote(distributed, IRRF_MONTHLY_LIMIT)
       }
     />
   );
@@ -310,9 +301,9 @@ export function LastImport() {
     return (
       <Meter
         compact
-        label="Última importação"
+        label="Última nota"
         value="—"
-        hint={`nenhuma conversão registrada em ${year}`}
+        hint={`nenhuma nota registrada em ${year}`}
       />
     );
   }
@@ -321,7 +312,7 @@ export function LastImport() {
   return (
     <Meter
       compact
-      label={`Última importação · ${fmtDate(last.convert_day)}`}
+      label={`Última nota · ${fmtDate(last.convert_day)}`}
       value={brl(last.amount_brl)}
       hint={`${usd(last.amount_usd)}${effective ? ` a ${quote(effective)}` : ""}${
         platformName ? ` · ${platformName}` : ""
@@ -344,12 +335,13 @@ export function UpcomingPayments() {
   // The recurring services and the one-off future expenses (despesas a pagar) of
   // the selected month; they keep showing here as "pago" once paid.
   const payments = duePayments(services.list.data ?? [], expenses.list.data ?? [], ym, today).map(
-    ({ date, paid, overdue, service, expense: e }) => ({
+    ({ date, paid, overdue, service, expense: e, settled }) => ({
       key: service?.id ?? e?.id ?? "",
-      name: service?.name ?? (e?.payee?.trim() || e?.notes || e?.category),
+      name: e ? expenseLabel(e) : service!.name,
       day: Number(date.slice(8)),
-      amount: e?.amount ?? 0,
-      usd: !!e && expenseIsUsd(e),
+      // Once paid, what was paid and not the usual amount.
+      amount: e?.amount ?? settled?.amount ?? service?.default_amount ?? 0,
+      usd: e ? expenseIsUsd(e) : !!settled?.usd,
       paid,
       overdue,
       auto: service?.payment_type === "auto",
@@ -359,10 +351,6 @@ export function UpcomingPayments() {
   const { darfs = [], problems = [] } = useDarfs(today).data ?? {};
   const taxYear = Number(ym.slice(0, 4)) - (ym.endsWith("-01") ? 1 : 0);
   const assessed = useTaxYear(taxYear, { preview: taxYear !== year }).data;
-  const forecastOf = (tax: string, quarter?: number) => {
-    const q = assessed?.quarters.find((x) => x.quarter === quarter);
-    return q && (tax === "IRPJ" ? q.irpj + q.irpj_adicional : q.csll);
-  };
   const taxes = darfs
     .filter((d) => d.due.startsWith(ym) && !d.listed)
     .map((d) => {
@@ -372,7 +360,7 @@ export function UpcomingPayments() {
         name: d.label,
         day: Number(d.due.slice(8)),
         // Once paid, what was paid and never the forecast.
-        amount: (paid ? d.paid : (d.amount ?? forecastOf(d.tax, d.quarter))) ?? 0,
+        amount: (paid ? d.paid : (d.amount ?? forecastOf(`darf:${d.key}`, assessed))) ?? 0,
         usd: false,
         paid,
         overdue: problems.some((p) => p.item === `darf:${d.key}`),
@@ -392,13 +380,13 @@ export function UpcomingPayments() {
   items.sort((a, b) => sortKey(a) - sortKey(b));
 
   const status = (it: Item) => {
-    if (it.paid) return { text: "pago", cls: "text-emerald-600 dark:text-emerald-400" };
+    if (it.paid) return { text: "pago", cls: TONE.good };
     if (ym > today.slice(0, 7))
       return { text: `dia ${it.day}`, cls: "text-neutral-500 dark:text-neutral-400" };
     if (it.overdue)
       return {
         text: `atrasado · venceu dia ${it.day}`,
-        cls: "font-medium text-red-600 dark:text-red-400",
+        cls: `font-medium ${TONE.bad}`,
       };
     // A DARF whose payment is not known here: an old one, or not on the statement yet.
     if (ym < today.slice(0, 7) || it.day < day)
@@ -410,7 +398,7 @@ export function UpcomingPayments() {
       text,
       cls:
         left < 5
-          ? "font-medium text-amber-600 dark:text-amber-400"
+          ? `font-medium ${TONE.warn}`
           : "text-neutral-500 dark:text-neutral-400",
     };
   };
@@ -418,10 +406,11 @@ export function UpcomingPayments() {
   return (
     <Card className={`flex ${CARD_H} flex-col overflow-hidden`}>
       <div className="border-b border-neutral-100 px-4 py-2 dark:border-neutral-800">
-        <h2 className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">
-          Próximos pagamentos · {monthName}
-        </h2>
+        <CardTitle>Próximos pagamentos · {monthName}</CardTitle>
       </div>
+      {!items.length && (
+        <p className="px-4 py-3 text-sm text-neutral-500 dark:text-neutral-400">Nada a pagar neste mês.</p>
+      )}
       <div className="grid auto-rows-min grid-cols-1 gap-px bg-neutral-100 dark:bg-neutral-800">
         {items.map((it) => {
           const st = status(it);
@@ -496,12 +485,10 @@ export function Receivables() {
   return (
     <Card className={`flex ${CARD_H} flex-col overflow-hidden`}>
       <div className="border-b border-neutral-100 px-4 py-2 dark:border-neutral-800">
-        <h2 className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">
-          A receber · {monthName}
-        </h2>
+        <CardTitle>A receber · {monthName}</CardTitle>
       </div>
       {!rows.length && (
-        <p className="px-4 py-3 text-sm text-neutral-400 dark:text-neutral-500">
+        <p className="px-4 py-3 text-sm text-neutral-500 dark:text-neutral-400">
           Nenhum cliente com valor mensal neste mês.
         </p>
       )}
@@ -530,7 +517,7 @@ export function Receivables() {
                       ? "text-emerald-600 dark:text-emerald-400"
                       : past
                         ? "text-neutral-500 dark:text-neutral-400"
-                        : "font-medium text-amber-600 dark:text-amber-400"
+                        : `font-medium ${TONE.warn}`
                   }`}
                 >
                   {done ? "completo" : past ? `−${usd(remaining)}` : `falta ${usd(remaining)}`}

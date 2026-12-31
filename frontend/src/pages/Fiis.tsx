@@ -17,8 +17,27 @@ import {
   type FiiDividend,
   type FiiHolding,
 } from "../lib/fiis";
+import { localDay } from "../lib/coverage";
+import { resultTone } from "../lib/tone";
+import { StatCards } from "../components/spending";
 import { LoadCard } from "../components/loading";
-import { Button, Card, ErrorText, Field, FormActions, Input, Modal, MoneyInput, PageHeader, Select, SortSelect, TableCard } from "../components/ui";
+import {
+  AddButton,
+  Button,
+  Card,
+  EmptyCard,
+  EmptyRow,
+  ErrorText,
+  Field,
+  FormActions,
+  Input,
+  Modal,
+  MoneyInput,
+  PageHeader,
+  Select,
+  SortSelect,
+  TableCard,
+} from "../components/ui";
 import { useSortPref } from "../lib/useSortPref";
 
 const emptyFii = {
@@ -38,9 +57,6 @@ const emptyDividend = {
   amount: "",
   notes: "",
 };
-
-const tone = (value: number) =>
-  value < 0 ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400";
 
 export default function Fiis() {
   const holdings = useCollection<FiiHolding>("fiis_invest", { sort: "ticker" });
@@ -131,7 +147,7 @@ export default function Fiis() {
 
   function openNewDividend(fiiId = fiis[0]?.id ?? "") {
     setEditingDividend(null);
-    setDividendForm({ ...emptyDividend, fii: fiiId });
+    setDividendForm({ ...emptyDividend, fii: fiiId, payment_date: localDay(new Date()) });
     saving.reset();
     setDividendOpen(true);
   }
@@ -173,7 +189,7 @@ export default function Fiis() {
   }
 
   function deleteDividend(dividend: FiiDividend) {
-    if (!confirmDelete("este provento")) return;
+    if (!confirmDelete(`provento de ${tickerById.get(dividend.fii) ?? "FII excluído"}, ${fmtDate(dividend.payment_date)}`)) return;
     deleting.run(() => payments.remove.mutateAsync(dividend.id), "Não foi possível excluir o provento.");
   }
 
@@ -181,13 +197,15 @@ export default function Fiis() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Fundos Imobiliários" subtitle="Renda variável · cotações e proventos manuais">
-        <div className="flex items-center gap-2 max-sm:flex-wrap max-sm:[&>label]:w-full">
-          <SortSelect value={sort} onChange={setSort} dateLabel="Data de cadastro" />
-          <Button variant="ghost" disabled={fiis.length === 0} onClick={() => openNewDividend()}>
-            + Provento
-          </Button>
-          <Button disabled={load.status !== "ready"} onClick={openNewFii}>+ FII</Button>
+      <PageHeader
+        title="Fundos Imobiliários"
+        subtitle="Cotações e proventos manuais"
+        tools={fiis.length > 1 && <SortSelect value={sort} onChange={setSort} dateLabel="Data de cadastro" />}
+      >
+        {/* Two kinds of record, so each button says its own. */}
+        <div className="flex gap-2 max-sm:flex-col-reverse">
+          <Button variant="ghost" disabled={fiis.length === 0} onClick={() => openNewDividend()}>+ Provento</Button>
+          <AddButton disabled={load.status !== "ready"} onClick={openNewFii}>+ FII</AddButton>
         </div>
       </PageHeader>
 
@@ -196,24 +214,24 @@ export default function Fiis() {
         <LoadCard load={load} what="os FIIs" />
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-            {[
-              { label: "Valor atual", value: brl(totals.value) },
-              { label: "Valor aplicado", value: brl(totals.cost) },
-              { label: "Variação", value: `${brl(totals.change)} (${pct(totals.changePct)}%)`, color: tone(totals.change) },
-              { label: "Proventos recebidos", value: brl(totals.dividends) },
-            ].map((item) => (
-              <Card key={item.label} className="p-3 sm:p-4">
-                <p className="text-xs text-neutral-500 dark:text-neutral-400">{item.label}</p>
-                <p className={`mt-1 font-semibold tabular-nums sm:text-lg ${item.color ?? ""}`}>{item.value}</p>
-              </Card>
-            ))}
-          </div>
+          <StatCards
+            items={[
+              { label: "Valor atual", value: totals.value, icon: "wallet" },
+              { label: "Valor aplicado", value: totals.cost, icon: "arrowIn" },
+              {
+                label: `Variação (${pct(totals.changePct)}%)`,
+                value: totals.change,
+                icon: "trend",
+                tone: resultTone(totals.change),
+              },
+              { label: "Proventos recebidos", value: totals.dividends, icon: "cash" },
+            ]}
+          />
 
           {fiis.length === 0 ? (
-            <Card className="p-10 text-center text-sm text-neutral-500 dark:text-neutral-400">
-              Nenhum FII cadastrado.
-            </Card>
+            <EmptyCard message="Nenhum FII cadastrado.">
+              <AddButton onClick={openNewFii}>+ FII</AddButton>
+            </EmptyCard>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {fiis.map((fii) => (
@@ -233,7 +251,7 @@ export default function Fiis() {
                   </p>
                   <div className="mt-3 space-y-1 text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
                     <p>{brl(holdingCost(fii))} aplicados · PM {brl(fii.average_price)}</p>
-                    <p className={tone(holdingChange(fii))}>
+                    <p className={resultTone(holdingChange(fii))}>
                       Variação {brl(holdingChange(fii))} ({pct(holdingChangePct(fii))}%)
                     </p>
                     <p>Proventos recebidos {brl(paidByFii.get(fii.id) ?? 0)}</p>
@@ -272,11 +290,9 @@ export default function Fiis() {
                   </tr>
                 ))}
                 {dividends.length === 0 && (
-                  <tr>
-                    <td colSpan={4} className="px-4 py-8 text-center text-neutral-400 dark:text-neutral-500">
-                      Nenhum provento registrado.
-                    </td>
-                  </tr>
+                  <EmptyRow columns={4} message="Nenhum provento registrado.">
+                    {fiis.length > 0 && <AddButton onClick={() => openNewDividend()}>+ Provento</AddButton>}
+                  </EmptyRow>
                 )}
               </tbody>
             </TableCard>
@@ -288,14 +304,14 @@ export default function Fiis() {
         <Modal title={editingFii ? "Editar FII" : "Novo FII"} busy={saving.saving} onClose={() => setFiiOpen(false)}>
           <form onSubmit={saveFii} className="space-y-4">
             <Field label="Ticker">
-              <Input required maxLength={12} placeholder="HGLG11" value={fiiForm.ticker}
+              <Input required maxLength={12} placeholder="Ex.: ABCD11" value={fiiForm.ticker}
                 onChange={(e) => setFiiForm({ ...fiiForm, ticker: e.target.value.toUpperCase() })} />
             </Field>
-            <Field label="Nome">
+            <Field label="Nome" optional>
               <Input maxLength={100} value={fiiForm.name}
                 onChange={(e) => setFiiForm({ ...fiiForm, name: e.target.value })} />
             </Field>
-            <Field label="Corretora">
+            <Field label="Corretora" optional>
               <Input list="fii-brokers" maxLength={100} value={fiiForm.broker}
                 onChange={(e) => setFiiForm({ ...fiiForm, broker: e.target.value })} />
             </Field>
@@ -314,11 +330,11 @@ export default function Fiis() {
               <MoneyInput required value={fiiForm.current_price}
                 onChange={(n) => setFiiForm({ ...fiiForm, current_price: n === null ? "" : String(n) })} />
             </Field>
-            <Field label="Data da cotação">
+            <Field label="Data da cotação" optional>
               <Input type="date" value={fiiForm.quoted_at}
                 onChange={(e) => setFiiForm({ ...fiiForm, quoted_at: e.target.value })} />
             </Field>
-            <Field label="Notas">
+            <Field label="Observação" optional>
               <Input maxLength={500} value={fiiForm.notes}
                 onChange={(e) => setFiiForm({ ...fiiForm, notes: e.target.value })} />
             </Field>
@@ -344,7 +360,7 @@ export default function Fiis() {
               <MoneyInput required value={dividendForm.amount}
                 onChange={(n) => setDividendForm({ ...dividendForm, amount: n === null ? "" : String(n) })} />
             </Field>
-            <Field label="Notas">
+            <Field label="Observação" optional>
               <Input maxLength={500} value={dividendForm.notes}
                 onChange={(e) => setDividendForm({ ...dividendForm, notes: e.target.value })} />
             </Field>

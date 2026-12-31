@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { useArrival } from "../lib/useArrival";
 import { reload, useCollection } from "../lib/useCollection";
-import { brl, fromDateInput, num, pb } from "../lib/pb";
+import { brl, fromDateInput, num, pb, pct } from "../lib/pb";
 import { BILLS, POWER, WATER } from "../lib/account";
 import {
   CARD_EXAMPLE,
@@ -29,7 +29,7 @@ import {
 import { isUnreachable } from "../lib/errors";
 import { decodeText, unsureReason } from "../lib/importFile";
 import { loadOf } from "../lib/load";
-import { invoicesLabel, latestMonth, periodOf } from "../lib/period";
+import { invoicesLabel, latestMonth, monthInText, newestFirst, periodOf } from "../lib/period";
 import { usePicked } from "../lib/usePicked";
 import { useSubmit } from "../lib/useSubmit";
 import { ColumnChart } from "../components/charts";
@@ -43,7 +43,9 @@ import {
   TopSpending,
   monthLabel,
 } from "../components/spending";
-import { Button, Card, Field, FormActions, Input, Modal } from "../components/ui";
+import { counted } from "../lib/numberFormat";
+import { WARN } from "../lib/tone";
+import { Button, Card, CardTitle, EmptyCard, Field, FormActions, Input, Modal } from "../components/ui";
 
 const CASH = "var(--viz-s1)";
 const INSTALLMENTS = "var(--viz-s2)";
@@ -57,15 +59,14 @@ function OpenInstallments({ items }: { items: ReturnType<typeof openInstallments
   const shown = all ? items : items.slice(0, OPEN_ROWS);
   return (
     <Card className="p-4">
-      <h2 className="text-sm font-semibold text-neutral-700 dark:text-neutral-300">Parcelas em aberto</h2>
-      <p className="mt-0.5 text-[11px] text-neutral-400 dark:text-neutral-500">Quanto falta por compra</p>
+      <CardTitle note="Quanto falta por compra">Parcelas em aberto</CardTitle>
       <ul className="mt-3 divide-y divide-neutral-100 dark:divide-neutral-800">
         {shown.map((item) => (
           <li key={item.id} className="flex items-center justify-between gap-4 py-1.5">
             <div className="min-w-0">
               <p className="text-sm lg:truncate">{item.merchant}</p>
               <p className="text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
-                {item.left === 1 ? "Falta 1" : `Faltam ${num(item.left)}`} · até {monthLabel(item.lastMonth)}
+                {item.left === 1 ? "Falta 1" : `Faltam ${num(item.left)}`} · até {monthInText(item.lastMonth)}
               </p>
             </div>
             <p className="shrink-0 text-sm font-medium tabular-nums">{brl(item.amount)}</p>
@@ -155,17 +156,17 @@ function ImportModal({
               />
             </Field>
             <p className="text-sm tabular-nums text-neutral-500 dark:text-neutral-400">
-              {num(parsed.length)} compras · {brl(parsed.reduce((s, t) => s + t.amount, 0))}
+              {counted(parsed.length, "compra", "compras")} · {brl(parsed.reduce((s, t) => s + t.amount, 0))}
             </p>
             {replaces && (
-              <p className="text-sm text-amber-600 dark:text-amber-400">Substitui a fatura já importada.</p>
+              <p className={`text-sm ${WARN}`}>Substitui a fatura já importada.</p>
             )}
           </>
         )}
         <FormActions
           saving={saving}
           error={error}
-          submit={replaces ? "Substituir" : "Importar"}
+          submit="Importar"
           submitting="Importando..."
           disabled={!parsed}
           onCancel={onClose}
@@ -199,8 +200,8 @@ function Spending({
       <CategoryBreakdown
         title="Gastos por categoria"
         legend={[
-          { label: "À vista", color: CASH },
           { label: "Parcelado", color: INSTALLMENTS },
+          { label: "À vista", color: CASH },
         ]}
         groups={summary.categories.map((group) => {
           const bar = barParts(group);
@@ -208,10 +209,10 @@ function Spending({
             category: group.category,
             total: group.total,
             parts: [
-              { value: bar.cash, color: CASH },
               { value: bar.installments, color: INSTALLMENTS },
+              { value: bar.cash, color: CASH },
             ],
-            rows: group.transactions.map(rowOf),
+            rows: newestFirst(group.transactions, (t) => t.date).map(rowOf),
           };
         })}
         total={summary.total}
@@ -219,14 +220,14 @@ function Spending({
       />
       <TopSpending
         subtitle="Por loja"
-        items={topMerchants(transactions, rules).map((m) => ({ ...m, rows: m.transactions.map(rowOf) }))}
+        items={topMerchants(transactions, rules).map((m) => ({ ...m, rows: newestFirst(m.transactions, (t) => t.date).map(rowOf) }))}
         total={summary.total}
       />
     </>
   );
 }
 
-const shareOf = (v: number, total: number) => num(total ? (v / total) * 100 : 0);
+const shareOf = (v: number, total: number) => pct(total ? (v / total) * 100 : 0);
 
 // The invoices due in one year, and what the next ones should look like.
 function YearView({
@@ -275,7 +276,7 @@ function YearView({
         />
         <ColumnChart
           title="Projeção das próximas faturas"
-          subtitle={`Parcelas em aberto + média à vista (${num(next.invoices)} ${next.invoices === 1 ? "fatura" : "faturas"})`}
+          subtitle={`Parcelas em aberto + média à vista (${counted(next.invoices, "fatura", "faturas")})`}
           data={next.months.map((m) => ({ label: monthLabel(m.month), values: [m.installments, m.cash] }))}
           series={[
             { key: "installments", label: "Parcelas em aberto", color: INSTALLMENTS },
@@ -379,7 +380,9 @@ export default function CreditCard() {
       {!ready ? (
         <LoadCard load={load} what="as faturas" />
       ) : !months.length ? (
-        <Card className="p-10 text-center text-sm text-neutral-500 dark:text-neutral-400">Nenhuma fatura importada.</Card>
+        <EmptyCard message="Nenhuma fatura importada.">
+          <ImportButton onClick={() => setImporting(true)}>Importar fatura</ImportButton>
+        </EmptyCard>
       ) : !invoice ? (
         <YearView year={period} invoices={monthInvoices} rules={rules} onEdit={edit} />
       ) : (
@@ -398,7 +401,7 @@ export default function CreditCard() {
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               <ColumnChart
                 title="Parcelas já contratadas"
-                subtitle="R$ por fatura"
+                subtitle="Por mês de vencimento"
                 data={forecast.map((f) => ({ label: monthLabel(f.month), values: [f.amount] }))}
                 series={[{ key: "installments", label: "Parcelas", color: INSTALLMENTS }]}
                 format={brl}

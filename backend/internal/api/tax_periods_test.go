@@ -161,7 +161,10 @@ func TestBackupWithARepeatedQuarter(t *testing.T) {
 	keepOnePeriod(app)
 	restore := func(mode string, periods ...string) {
 		t.Helper()
-		mustImport(t, app, mode, `{"tax_periods": [`+strings.Join(periods, ",")+`]}`)
+		r := mustImport(t, app, mode, `{"tax_periods": [`+strings.Join(periods, ",")+`]}`)
+		if n := r.Imported["tax_periods"]; mode == "overwrite" && n != 1 {
+			t.Errorf("told %d quarters, stored 1", n)
+		}
 	}
 	period := func(id string, total int, updated string) string {
 		return fmt.Sprintf(`{"id": "%015s", "year": 2025, "quarter": 1, "total": %d, "locked": true, "updated": "%s 12:00:00.000Z"}`, id, total, updated)

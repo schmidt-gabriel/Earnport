@@ -15,11 +15,10 @@ import { isUnreachable } from "../lib/errors";
 import { loadOf } from "../lib/load";
 import { fetchFile, fmtDate, num, pb } from "../lib/pb";
 import { useSubmit } from "../lib/useSubmit";
+import { counted } from "../lib/numberFormat";
+import { TONE, WARN } from "../lib/tone";
 import { LoadNotice } from "../components/loading";
-import { Button, Card, ErrorText, Modal } from "../components/ui";
-
-const DANGER = "text-red-600 dark:text-red-400";
-const WARN = "text-amber-600 dark:text-amber-400";
+import { Button, Card, CardTitle, ErrorText, Modal } from "../components/ui";
 
 async function download(path: string, filename: string) {
   const url = URL.createObjectURL(await fetchFile(path));
@@ -50,7 +49,7 @@ function Preview({ preview }: { preview: BackupPreview }) {
   return (
     <div className="space-y-3 text-sm">
       {loss.muchLess && (
-        <p role="alert" className={`rounded-lg bg-red-50 px-3 py-2 font-medium dark:bg-red-950/40 ${DANGER}`}>
+        <p role="alert" className={`rounded-lg bg-red-50 px-3 py-2 font-medium dark:bg-red-950/40 ${TONE.bad}`}>
           O arquivo tem bem menos do que o app. Sobrescrever apaga o que falta nele.
         </p>
       )}
@@ -59,23 +58,30 @@ function Preview({ preview }: { preview: BackupPreview }) {
           Adicionar quase dobra: {gain.doubled.join(", ")}. Podem ser os mesmos registros.
         </p>
       )}
-      <table className="w-full tabular-nums">
+      {/* The numbers in columns of one width, whatever the names take. */}
+      <table className="w-full table-fixed tabular-nums">
+        <colgroup>
+          <col />
+          {(preview.append_error ? [0, 1] : [0, 1, 2]).map((i) => (
+            <col key={i} className="w-17 sm:w-20" />
+          ))}
+        </colgroup>
         <thead className="text-xs text-neutral-500 dark:text-neutral-400">
           <tr>
             <th className="py-1 text-left font-normal">Registros</th>
-            <th className="py-1 pl-3 text-right font-normal">Arquivo</th>
-            <th className="py-1 pl-3 text-right font-normal">App</th>
-            {!preview.append_error && <th className="py-1 pl-3 text-right font-normal">Adicionar</th>}
+            <th className="py-1 pl-2 text-right font-normal">Arquivo</th>
+            <th className="py-1 pl-2 text-right font-normal">App</th>
+            {!preview.append_error && <th className="py-1 pl-2 text-right font-normal">Adicionar</th>}
           </tr>
         </thead>
         <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
           {rows.map((r) => (
             <tr key={r.name}>
               <td className="py-1">{r.label}</td>
-              <td className={`py-1 pl-3 text-right ${r.file < r.stored ? WARN : ""}`}>{num(r.file)}</td>
-              <td className="py-1 pl-3 text-right">{num(r.stored)}</td>
+              <td className={`py-1 pl-2 text-right ${r.file < r.stored ? WARN : ""}`}>{num(r.file)}</td>
+              <td className="py-1 pl-2 text-right">{num(r.stored)}</td>
               {!preview.append_error && (
-                <td className={`py-1 pl-3 text-right ${gain.doubled.includes(r.label) ? WARN : ""}`}>
+                <td className={`py-1 pl-2 text-right ${gain.doubled.includes(r.label) ? WARN : ""}`}>
                   {r.adds ? `+${num(r.adds)}` : "0"}
                 </td>
               )}
@@ -83,17 +89,17 @@ function Preview({ preview }: { preview: BackupPreview }) {
           ))}
           <tr className="font-medium">
             <td className="py-1">Total</td>
-            <td className="py-1 pl-3 text-right">{num(loss.file)}</td>
-            <td className="py-1 pl-3 text-right">{num(loss.stored)}</td>
+            <td className="py-1 pl-2 text-right">{num(loss.file)}</td>
+            <td className="py-1 pl-2 text-right">{num(loss.stored)}</td>
             {!preview.append_error && (
-              <td className="py-1 pl-3 text-right">{gain.adds ? `+${num(gain.adds)}` : "0"}</td>
+              <td className="py-1 pl-2 text-right">{gain.adds ? `+${num(gain.adds)}` : "0"}</td>
             )}
           </tr>
           {(preview.file_date || preview.stored_date) && (
             <tr>
               <td className="py-1">Última alteração</td>
-              <td className="py-1 pl-3 text-right">{preview.file_date ? moment(preview.file_date).slice(0, 10) : "?"}</td>
-              <td className="py-1 pl-3 text-right">{preview.stored_date ? moment(preview.stored_date).slice(0, 10) : "?"}</td>
+              <td className="whitespace-nowrap py-1 text-right text-xs">{preview.file_date ? moment(preview.file_date).slice(0, 10) : "?"}</td>
+              <td className="whitespace-nowrap py-1 text-right text-xs">{preview.stored_date ? moment(preview.stored_date).slice(0, 10) : "?"}</td>
               {!preview.append_error && <td />}
             </tr>
           )}
@@ -162,8 +168,8 @@ function ImportModal({ onClose }: { onClose: () => void }) {
       const result = await send<{ imported: Record<string, number>; kept: Record<string, number>; copy: string }>(mode, text);
       const kept = total(result.kept);
       setDone([
-        `${num(total(result.imported))} registros importados.`,
-        ...(kept ? [`${num(kept)} já estavam no app e não mudaram.`] : []),
+        `${counted(total(result.imported), "registro importado", "registros importados")}.`,
+        ...(kept ? [`${counted(kept, "já estava no app e não mudou", "já estavam no app e não mudaram")}.`] : []),
         ...(result.copy ? [`O que havia antes está na cópia ${result.copy}.`] : []),
       ]);
       // Every collection was just replaced under the app's feet; drop the
@@ -186,7 +192,7 @@ function ImportModal({ onClose }: { onClose: () => void }) {
       <Modal key="done" title="Importar backup" onClose={onClose}>
         <div role="status" className="space-y-2 text-sm">
           {done.map((line, i) => (
-            <p key={line} className={i ? "break-words" : "font-medium text-emerald-700 dark:text-emerald-400"}>
+            <p key={line} className={i ? "break-words" : "font-medium text-emerald-600 dark:text-emerald-400"}>
               {line}
             </p>
           ))}
@@ -212,7 +218,7 @@ function ImportModal({ onClose }: { onClose: () => void }) {
         />
         {!preview && !error && (
           <p className="text-sm text-neutral-500 dark:text-neutral-400">
-            {busy ? "Lendo…" : "O JSON baixado aqui. Nada muda antes de você confirmar."}
+            {busy ? "Lendo..." : "O JSON baixado aqui. Nada muda antes de você confirmar."}
           </p>
         )}
         {preview && (
@@ -235,7 +241,7 @@ function ImportModal({ onClose }: { onClose: () => void }) {
             Adicionar
           </Button>
           <Button variant="danger" onClick={() => runImport("overwrite")} disabled={!preview || busy}>
-            {saving ? "Importando…" : "Sobrescrever tudo"}
+            {saving ? "Importando..." : "Sobrescrever tudo"}
           </Button>
         </div>
       </div>
@@ -263,8 +269,8 @@ function Copies() {
     );
   const { last, failures = [], count = 0, size = 0 } = status.data ?? {};
   return (
-    <Card className="p-6 space-y-3">
-      <h2 className="font-semibold">Cópia automática</h2>
+    <Card className="space-y-3 p-5">
+      <CardTitle>Cópia automática</CardTitle>
       <p className="text-sm text-neutral-500 dark:text-neutral-400">
         Do banco inteiro, todo dia às 05:00 e antes de atualizar ou importar um backup. Por padrão fica no mesmo disco do app: baixe
         também o JSON e guarde em outro lugar. Restaurar uma cópia volta também a senha daquele dia.
@@ -272,7 +278,7 @@ function Copies() {
       {status.data && (
         <div className="space-y-1 text-sm tabular-nums">
           {failures.map((f) => (
-            <p key={f.kind} role="alert" className={`font-medium ${DANGER}`}>
+            <p key={f.kind} role="alert" className={`font-medium ${TONE.bad}`}>
               A cópia de {moment(f.at)} ({COPY_KIND[f.kind]}) falhou: {f.reason}.
             </p>
           ))}
@@ -285,7 +291,7 @@ function Copies() {
           )}
           {count > 0 && (
             <p className="text-neutral-500 dark:text-neutral-400">
-              {num(count)} {count === 1 ? "guardada" : "guardadas"} · {num(megabytes(size), 1)} MB
+              {counted(count, "guardada", "guardadas")} · {num(megabytes(size), 1)} MB
             </p>
           )}
         </div>
@@ -294,7 +300,7 @@ function Copies() {
       <ErrorText>{copying.error}</ErrorText>
       <div className="flex flex-wrap gap-2">
         <Button onClick={copy} disabled={copying.saving}>
-          {copying.saving ? "Copiando…" : "Copiar agora"}
+          {copying.saving ? "Copiando..." : "Copiar agora"}
         </Button>
         <a
           href="/_/#/settings/backups"
@@ -325,19 +331,19 @@ export default function Export() {
   }
 
   return (
-    <div className="space-y-6">
-      <Card className="p-6 space-y-3">
-        <h2 className="font-semibold">Backup completo</h2>
+    <div className="space-y-4">
+      <Card className="space-y-3 p-5">
+        <CardTitle>Backup completo</CardTitle>
         <p className="text-sm text-neutral-500 dark:text-neutral-400">
-          Dump JSON de todas as coleções. Formato portátil, ideal para migrar para outro banco de
-          dados ou guardar como backup.
+          Todos os registros em um arquivo JSON, para guardar em outro lugar ou levar para outro
+          banco de dados.
         </p>
         <div className="flex flex-wrap gap-2">
           <Button
             onClick={() => save("backup", "/api/export/backup", "earnport-backup.json")}
             disabled={saving}
           >
-            {saving && key === "backup" ? "Exportando…" : "Baixar backup (JSON)"}
+            {saving && key === "backup" ? "Baixando..." : "Baixar backup (JSON)"}
           </Button>
           <Button variant="ghost" onClick={() => setImportOpen(true)}>
             Importar backup
@@ -348,11 +354,11 @@ export default function Export() {
 
       <Copies />
 
-      <Card className="p-6 space-y-4">
+      <Card className="space-y-4 p-5">
         <div>
-          <h2 className="font-semibold">CSV por coleção</h2>
+          <CardTitle>CSV por tabela</CardTitle>
           <p className="text-sm text-neutral-500 dark:text-neutral-400">
-            Uma planilha por tabela. Abre no Excel/Numbers e importa em qualquer banco.
+            Abre no Excel ou no Numbers.
           </p>
         </div>
         <LoadNotice load={loadOf(collections)} what="as tabelas" />
@@ -364,26 +370,26 @@ export default function Export() {
             >
               <span className="min-w-0 text-sm">
                 {c.label}
-                {key === c.name && error && <span role="alert" className={`block text-xs ${DANGER}`}>{error}</span>}
+                {key === c.name && error && <span role="alert" className={`block text-xs ${TONE.bad}`}>{error}</span>}
               </span>
               <Button
                 variant="ghost"
                 onClick={() => save(c.name, `/api/export/csv/${c.name}`, `${c.name}.csv`)}
                 disabled={saving}
               >
-                {saving && key === c.name ? "…" : "CSV"}
+                {saving && key === c.name ? "..." : "CSV"}
               </Button>
             </div>
           ))}
         </div>
       </Card>
 
-      <Card className="p-6">
+      <Card className="p-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 className="font-semibold">Banco de dados</h2>
+            <CardTitle>Banco de dados</CardTitle>
             <p className="text-sm text-neutral-500 dark:text-neutral-400">
-              PocketBase Admin: coleções, registros e configurações do servidor. Mesmo email e
+              PocketBase Admin: tabelas, registros e configurações do servidor. Mesmo email e
               senha desta conta.
             </p>
           </div>

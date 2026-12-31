@@ -26,7 +26,7 @@ export function useYear() {
     setPeriod,
     year: Number(year),
     month: monthOf(period),
-    // "2026" or "Janeiro de 2026"
-    periodName: isMonth(period) ? periodLabel(period) : year,
+    // "2026" or "janeiro de 2026", inside a sentence
+    periodName: isMonth(period) ? periodLabel(period).toLowerCase() : year,
   };
 }

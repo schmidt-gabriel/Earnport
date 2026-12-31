@@ -483,3 +483,16 @@ export function taxProblems({ taxes, imports, transactions }: TaxData, darfs: Da
     ...quarters,
   ];
 }
+
+// Beside an amount that is not what was assessed.
+export const FORECAST = "valor previsto";
+
+// The amount to show on a line of `taxProblems` that has none, of a quarter that is not
+// locked: what `assessed`, the year it is of, makes of the invoices now.
+export function forecastOf(item: string, assessed?: TaxYear): number | undefined {
+  const [, year, quarter, tax] = item.match(/^(?:darf|quarter):(\d{4})-([1-4])(?::(IRPJ|CSLL))?$/) ?? [];
+  const q = assessed?.year === Number(year) ? assessed.quarters.find((x) => x.quarter === Number(quarter)) : undefined;
+  if (!q) return undefined;
+  if (!tax) return q.total;
+  return tax === "IRPJ" ? cents(q.irpj + q.irpj_adicional) / 100 : q.csll;
+}

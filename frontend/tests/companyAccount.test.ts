@@ -157,6 +157,14 @@ const darf = (id: string, date: string, amount: number, link?: string) =>
 const taxPaid = (id: string, date: string, amount: number, payee = "DARF IRPJ") =>
   expense(id, date, payee, amount, { category: "Imposto" });
 
+test("a note names an expense on the page and never ties a payment", () => {
+  const noted = { payee: "", category: PRO_LABORE, notes: "Mercado Girassol" };
+  assert.equal(records({ expenses: [expense("e", "2026-10-05", "", 300, noted)] })[0].label, "Mercado Girassol");
+  assert.equal(records({ expenses: [expense("e", "2026-10-05", "", 300, noted)] })[0].name, PRO_LABORE);
+  const bill = [paid("1", "2026-10-06", "Boleto pago - Mercado Girassol", -290)];
+  assert.equal(match(bill, { expenses: [expense("e", "2026-10-05", "", 300, noted)] }).ties[0][0], undefined);
+});
+
 test("a paid tax with no expense is unregistered, an old link to its assessment included", () => {
   const linked = darf("2", "2026-10-29", 330, "tax_periods:q:csll");
   const { matches } = match([darf("1", "2026-10-29", 550), linked], {});

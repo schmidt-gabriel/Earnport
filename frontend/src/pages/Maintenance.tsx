@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { pb } from "../lib/pb";
+import { counted } from "../lib/numberFormat";
 import { isUnreachable } from "../lib/errors";
 import { unsureReason } from "../lib/importFile";
 import { useSubmit } from "../lib/useSubmit";
-import { Button, Card, ErrorText } from "../components/ui";
+import { Button, Card, CardTitle, ErrorText } from "../components/ui";
 
 interface RoutineResult {
   created: number;
@@ -42,9 +43,9 @@ export default function Maintenance() {
       // Refresh expenses so any newly posted/paid ones show up immediately.
       qc.invalidateQueries({ queryKey: ["expenses"] });
       const parts: string[] = [];
-      if (data.created > 0) parts.push(`${data.created} despesa(s) lançada(s)`);
-      if (data.paid > 0) parts.push(`${data.paid} pagamento(s) automático(s) quitado(s)`);
-      if (data.notified > 0) parts.push(`${data.notified} aviso(s) de vencimento enviado(s)`);
+      if (data.created > 0) parts.push(counted(data.created, "despesa lançada", "despesas lançadas"));
+      if (data.paid > 0) parts.push(counted(data.paid, "pagamento automático quitado", "pagamentos automáticos quitados"));
+      if (data.notified > 0) parts.push(counted(data.notified, "aviso de vencimento enviado", "avisos de vencimento enviados"));
       // It takes a while, so it goes on after the answer.
       if (data.checking) parts.push("conferência das pendências iniciada");
       const problems = [
@@ -63,23 +64,21 @@ export default function Maintenance() {
   return (
     <div className="space-y-4">
       <p className="text-sm text-neutral-500 dark:text-neutral-400">
-        Rotinas automáticas rodam na inicialização e diariamente às 06:00. Use os
-        botões abaixo para disparar manualmente quando quiser.
+        Rotinas automáticas rodam na inicialização e diariamente às 06:00. O botão
+        roda na hora.
       </p>
 
       <Card className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="font-medium text-neutral-900 dark:text-neutral-100">
-            Pagamentos automáticos
-          </p>
+          <CardTitle>Pagamentos automáticos</CardTitle>
           <p className="mt-0.5 text-sm text-neutral-500 dark:text-neutral-400">
             Lança as despesas dos serviços marcados como automáticos, quita as despesas a
             pagar automáticas cujo vencimento já chegou e envia os avisos ao webhook:
             vencimentos dos investimentos e, uma vez por semana, o total de pendências.
           </p>
         </div>
-        <Button onClick={runAutoRegister} disabled={running}>
-          {running ? "Rodando…" : "Rodar agora"}
+        <Button className="shrink-0" onClick={runAutoRegister} disabled={running}>
+          {running ? "Rodando..." : "Rodar agora"}
         </Button>
       </Card>
 

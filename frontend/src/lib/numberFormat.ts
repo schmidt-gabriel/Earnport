@@ -56,3 +56,6 @@ export function currency(v: number, symbol: string, space: boolean): string {
   const sign = v < 0 ? "-" : "";
   return `${sign}${symbol}${space ? "\u00a0" : ""}${num(Math.abs(v), 2)}`;
 }
+
+// "1 despesa", "12 despesas"
+export const counted = (n: number, one: string, many: string) => `${num(n)} ${n === 1 ? one : many}`;
