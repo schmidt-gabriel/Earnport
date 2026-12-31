@@ -678,7 +678,8 @@
      "ticker": "ABCD11",
      "quantity": 1,
      "average_price": 10,
-     "current_price": 11
+     "current_price": 11,
+     "quoted_at": "2026-09-14 12:00:00.000Z"
     }
    ]
   }
@@ -1228,6 +1229,15 @@
      "key": "/pf/tesouro:Estimativa pendente::tesundated00000",
      "side": "pf",
      "to": "/pf/tesouro?t=tesundated00000"
+    },
+    {
+     "page": "/pf/fiis",
+     "kind": "Cotação antiga",
+     "label": "ABCD11",
+     "detail": "De 14/09/2026",
+     "key": "/pf/fiis:Cotação antiga::prices",
+     "side": "pf",
+     "to": "/pf/fiis?t=prices"
     }
    ],
    "count": {
@@ -1257,6 +1267,10 @@
      {
       "page": "Tesouro Direto",
       "count": 3
+     },
+     {
+      "page": "Fundos Imobiliários",
+      "count": 1
      }
     ]
    }
@@ -1835,6 +1849,15 @@
      "key": "/pf/tesouro:Estimativa pendente::tesundated00000",
      "side": "pf",
      "to": "/pf/tesouro?t=tesundated00000"
+    },
+    {
+     "page": "/pf/fiis",
+     "kind": "Cotação antiga",
+     "label": "ABCD11",
+     "detail": "De 14/09/2026",
+     "key": "/pf/fiis:Cotação antiga::prices",
+     "side": "pf",
+     "to": "/pf/fiis?t=prices"
     }
    ],
    "count": {
@@ -1864,6 +1887,10 @@
      {
       "page": "Tesouro Direto",
       "count": 3
+     },
+     {
+      "page": "Fundos Imobiliários",
+      "count": 1
      }
     ]
    }
@@ -2424,6 +2451,15 @@
      "key": "/pf/tesouro:Estimativa pendente::tesundated00000",
      "side": "pf",
      "to": "/pf/tesouro?t=tesundated00000"
+    },
+    {
+     "page": "/pf/fiis",
+     "kind": "Cotação antiga",
+     "label": "ABCD11",
+     "detail": "De 14/09/2026",
+     "key": "/pf/fiis:Cotação antiga::prices",
+     "side": "pf",
+     "to": "/pf/fiis?t=prices"
     }
    ],
    "count": {
@@ -2453,6 +2489,10 @@
      {
       "page": "Tesouro Direto",
       "count": 3
+     },
+     {
+      "page": "Fundos Imobiliários",
+      "count": 1
      }
     ]
    }
@@ -3043,6 +3083,15 @@
      "key": "/pf/tesouro:Estimativa pendente::tesundated00000",
      "side": "pf",
      "to": "/pf/tesouro?t=tesundated00000"
+    },
+    {
+     "page": "/pf/fiis",
+     "kind": "Cotação antiga",
+     "label": "ABCD11",
+     "detail": "De 14/09/2026",
+     "key": "/pf/fiis:Cotação antiga::prices",
+     "side": "pf",
+     "to": "/pf/fiis?t=prices"
     }
    ],
    "count": {
@@ -3072,6 +3121,10 @@
      {
       "page": "Tesouro Direto",
       "count": 3
+     },
+     {
+      "page": "Fundos Imobiliários",
+      "count": 1
      }
     ]
    }

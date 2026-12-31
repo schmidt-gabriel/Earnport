@@ -496,7 +496,9 @@ a gross/net/IR breakdown out. Rules:
 its ticker, number of cotas, average purchase price and manually entered quote.
 The FII broker field suggests brokers already used in either CPF portfolio. The page
 shows market value, unrealized price change and received dividends without
-combining dividends into the price change. Positions, average price and quote are typed, as the statement's purchase
+combining dividends into the price change. "Atualizar cotações" (`components/FundPrices.tsx`) saves the price and its date of the
+funds filled in, each on its own: one that fails is named and the others stay saved. `oldPrices` (`lib/fiis.ts`) says which are old: over
+30 days, or without a date. Each gets "Cotação antiga" on its card, and all of them one line in Pendências. Positions, average price and quote are typed, as the statement's purchase
 lines say none of them. **Dividends come from the broker's statement**, read from its lines on display and never stored:
 - `receivedDividends` (`lib/fiis.ts`, pure) is the only list of them, for the page and for "Proventos recebidos" on Conta
   investimento. For the days the statements cover the lines are the only source. A record of `fii_dividends_invest`, typed
@@ -881,7 +883,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   days stay native `type="number"` inputs.
 - **What a page flags as needing attention is decided in `src/lib/`**, never in the component, so any
   list of what is pending agrees with the pages: `pendingMatches`/`absentRecords`
-  (`companyAccount.ts`), `assetDifferences` (`assets.ts`), `askedLines` (`origin.ts`), `missingCredits` (`titles.ts`), `duePayments` and `irrfDivergences`
+  (`companyAccount.ts`), `assetDifferences` (`assets.ts`), `askedLines` (`origin.ts`), `oldPrices` (`fiis.ts`), `missingCredits` (`titles.ts`), `duePayments` and `irrfDivergences`
   (`types.ts`), `billUnpaid` and `accountUnidentified` (`account.ts`), `purchaseUnidentified`
   (`card.ts`). They take the whole data, and `today` when it matters.
 - **Pendências** (`/pj/pendencias`, `/pf/pendencias`: the same list, the side of the route first) gathers what
@@ -906,7 +908,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
 - **One standard for every page.** A new page takes these pieces; a rule that does not fit changes here first, not on one page.
   - *Header:* `PageHeader` (`PeriodHeader` with a period). What adds stands beside the title, at the top right, on the
     phone too: `AddButton` ("+ Adicionar") or `ImportButton` for a file. What only
-    changes the view (`SortSelect`) is `tools`. The tab says "Conta · CPF · Earnport" (`Shell` in `Layout.tsx`, from `PAGE_NAME`).
+    changes the view (`SortSelect`), or changes every record at once ("Atualizar cotações"), is `tools`. The tab says "Conta · CPF · Earnport" (`Shell` in `Layout.tsx`, from `PAGE_NAME`).
   - *Titles by role:* page `text-2xl`, group of cards `text-lg`, card `CardTitle` (`as="h3"` inside a group that has an h2), a record on its own card `text-base`. Figures
     on top of a page are `StatCards`, with an icon each: four in a row, five as two and a last row of three (`inColumns`). Config sections
     have one width (`max-w-xl`), except the lists.

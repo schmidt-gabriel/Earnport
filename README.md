@@ -151,7 +151,8 @@ The old `FABE_MASTER_*` variables remain accepted during migration.
 - **Fundos Imobiliários** (`/pf/fiis`): informe manualmente ticker, cotas, preço médio
   e cotação. Os proventos vêm do extrato da corretora, importado em Conta
   investimento. A tela mostra o valor atual, a variação de preço e o histórico de
-  proventos. Os digitados em versões anteriores só valem nos dias sem extrato.
+  proventos. "Atualizar cotações" muda todas de uma vez, com uma data só; cotação sem data
+  ou de mais de 30 dias aparece como "Cotação antiga", na tela e em Pendências. Os proventos digitados em versões anteriores só valem nos dias sem extrato.
 
 Uma possível evolução futura é atualizar as cotações automaticamente.
 

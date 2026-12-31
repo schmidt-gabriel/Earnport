@@ -114,6 +114,19 @@ export const holdingChange = (fii: FiiHolding) => holdingValue(fii) - holdingCos
 export const holdingChangePct = (fii: FiiHolding) =>
   holdingCost(fii) > 0 ? (holdingChange(fii) / holdingCost(fii)) * 100 : 0;
 
+const PRICE_DAYS = 30;
+
+/**
+ * Held funds whose price is to be updated (`today` is "YYYY-MM-DD"): older than 30 days, or
+ * of a day nobody told. One without a price counts whatever its date, as `holdingValue`
+ * shows its cost in silence.
+ */
+export const oldPrices = (fiis: FiiHolding[], today: string) =>
+  fiis.filter(
+    ({ quantity, current_price, quoted_at }) =>
+      quantity > 0 && (!(current_price > 0) || !quoted_at || dayOf(today) - dayOf(quoted_at) > PRICE_DAYS),
+  );
+
 export type FiiSort = "date" | "name";
 
 /** "date": order of registration (`created`), oldest first, missing last; "name": ticker A-Z. */

@@ -15,6 +15,7 @@ import {
   holdingChangePct,
   holdingCost,
   holdingValue,
+  oldPrices,
   receivedDividends,
   sortFiis,
   tickerKey,
@@ -22,13 +23,17 @@ import {
   type FiiHolding,
 } from "../lib/fiis";
 import { localDay } from "../lib/coverage";
+import { anchor } from "../lib/pending";
 import { ROUTES } from "../lib/routes";
 import { WARN, resultTone } from "../lib/tone";
+import { useArrival } from "../lib/useArrival";
+import { FundPrices } from "../components/FundPrices";
 import { StatCards } from "../components/spending";
 import { ImportButton } from "../components/importing";
 import { LoadCard } from "../components/loading";
 import {
   AddButton,
+  Badge,
   Button,
   Card,
   EmptyCard,
@@ -65,6 +70,7 @@ export default function Fiis() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [fiiOpen, setFiiOpen] = useState(false);
+  const [pricesOpen, setPricesOpen] = useState(false);
   const [editingFii, setEditingFii] = useState<FiiHolding | null>(null);
   const [editingDividend, setEditingDividend] = useState<FiiDividend | null>(null);
   const [fiiForm, setFiiForm] = useState<Record<string, string>>(emptyFii);
@@ -92,7 +98,9 @@ export default function Fiis() {
   const typed = payments.list.data ?? [];
   const statement = broker.list.data ?? [];
   const dividends = receivedDividends(statement, fiis, typed);
-  const notice = dividendNotice(statement, localDay(new Date()));
+  const today = localDay(new Date());
+  const notice = dividendNotice(statement, today);
+  const old = new Set(oldPrices(fiis, today).map((fii) => fii.id));
   // Only a typed record can be changed, and most lists have none.
   const editable = dividends.some((d) => d.typed);
   const columns = editable ? 4 : 3;
@@ -193,6 +201,7 @@ export default function Fiis() {
   }
 
   const load = loadOf(holdings.list, payments.list, broker.list);
+  useArrival(load.status === "ready", () => false);
   const importButton = (
     <ImportButton onClick={() => navigate(`${ROUTES.pf.investmentAccount}?new=1`)}>Importar extrato</ImportButton>
   );
@@ -202,7 +211,14 @@ export default function Fiis() {
       <PageHeader
         title="Fundos Imobiliários"
         subtitle="Cotações manuais, proventos do extrato"
-        tools={fiis.length > 1 && <SortSelect value={sort} onChange={setSort} dateLabel="Data de cadastro" />}
+        tools={load.status === "ready" && fiis.length > 0 && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3 sm:max-lg:-mt-1">
+            {fiis.length > 1 && <SortSelect value={sort} onChange={setSort} dateLabel="Data de cadastro" />}
+            <div data-item={anchor.prices()} className="rounded-lg">
+              <AddButton onClick={() => setPricesOpen(true)}>Atualizar cotações</AddButton>
+            </div>
+          </div>
+        )}
       >
         <AddButton disabled={load.status !== "ready"} onClick={openNewFii} />
       </PageHeader>
@@ -235,7 +251,10 @@ export default function Fiis() {
               {fiis.map((fii) => (
                 <Card key={fii.id} className="flex flex-col p-4">
                   <div>
-                    <h2 className="font-semibold">{fii.ticker}</h2>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h2 className="font-semibold">{fii.ticker}</h2>
+                      {old.has(fii.id) && <Badge tone="warn">Cotação antiga</Badge>}
+                    </div>
                     {(fii.name || fii.broker) && (
                       <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
                         {[fii.name, fii.broker].filter(Boolean).join(" · ")}
@@ -245,7 +264,7 @@ export default function Fiis() {
                   <p className="mt-4 text-2xl font-semibold tabular-nums">{brl(holdingValue(fii))}</p>
                   <p className="mt-1 text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
                     {num(fii.quantity)} cotas · {brl(fii.current_price)} por cota
-                    {fii.quoted_at && ` · ${fmtDate(fii.quoted_at)}`}
+                    {` · ${fmtDate(fii.quoted_at) || "sem data"}`}
                   </p>
                   <div className="mt-3 space-y-1 text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
                     <p>{brl(holdingCost(fii))} aplicados · PM {brl(fii.average_price)}</p>
@@ -311,6 +330,8 @@ export default function Fiis() {
           </div>
         </>
       )}
+
+      {pricesOpen && <FundPrices fiis={fiis} onClose={() => setPricesOpen(false)} />}
 
       {fiiOpen && (
         <Modal title={editingFii ? "Editar FII" : "Novo FII"} busy={saving.saving} onClose={() => setFiiOpen(false)}>
