@@ -401,6 +401,20 @@ var pending = (() => {
       };
     });
   }
+  function statementCover(rows) {
+    const day = (date) => date.slice(0, 10);
+    const first = day(rows[0]?.date ?? "");
+    const last = day(rows.at(-1)?.date ?? "");
+    const gaps = statementGaps(rows).map((g) => ({ from: day(g.from), to: day(g.to) }));
+    const edges = /* @__PURE__ */ new Set([first, last, ...gaps.flatMap((g) => [g.from, g.to])]);
+    const months = new Set(rows.map((r) => r.date.slice(0, 7)));
+    return (date) => {
+      const d = day(date);
+      if (edges.has(d)) return "part";
+      const stored = d > first && d < last && months.has(d.slice(0, 7));
+      return stored && !gaps.some((g) => d > g.from && d < g.to) ? "full" : "none";
+    };
+  }
   function closingDate(month, { card_closing_day: closing, card_due_day: due }) {
     if (!closing || !due) return "";
     const at = closing >= due ? addMonths(month, -1) : month;
@@ -460,11 +474,18 @@ var pending = (() => {
 
   // src/lib/fiis.ts
   var tickerKey = (ticker) => ticker.trim().toUpperCase();
-  function statementDividends(broker, fiis) {
+  function readDividends(broker, fiis) {
     const registered = new Set(fiis.map((f) => tickerKey(f.ticker)));
+    const tickers = new Map(fiis.map((f) => [f.id, tickerKey(f.ticker)]));
     let paid = [];
     const reversed = [];
-    for (const { id, date, amount, description } of broker) {
+    const undone = [];
+    for (const { id, date, amount, description, link } of broker) {
+      if (link) {
+        const ticker = tickers.get(link);
+        if (ticker !== void 0 && cents(amount)) paid.push({ id, ticker, date, amount });
+        continue;
+      }
       const income = fundIncome(description);
       if (!income || !(income.sure || registered.has(income.ticker))) continue;
       const line = { id, ticker: income.ticker, date, amount };
@@ -472,10 +493,12 @@ var pending = (() => {
       else if (amount > 0 && !income.reversal) paid.push(line);
     }
     for (const r of reversed) {
-      const undone = paid.filter((d) => d.ticker === r.ticker && cents(d.amount) === -cents(r.amount) && dayOf(d.date) <= dayOf(r.date)).at(-1);
-      paid = paid.filter((d) => d !== undone);
+      const payment = paid.filter((d) => d.ticker === r.ticker && cents(d.amount) === -cents(r.amount) && dayOf(d.date) <= dayOf(r.date)).at(-1);
+      if (!payment) continue;
+      paid = paid.filter((d) => d !== payment);
+      undone.push(payment.id, r.id);
     }
-    return paid;
+    return { paid, undone };
   }
   var holdingCost = (fii) => fii.quantity * fii.average_price;
 
@@ -588,67 +611,9 @@ var pending = (() => {
     };
   }
 
-  // src/lib/titles.ts
-  var NO_TITLE = "none";
-  var TICKER = /\b[A-Z]{4}\d{1,2}\b/;
-  var TITLE_KINDS = [FIXED_INCOME, TESOURO];
-  function mayBeOfTitle(t) {
-    const kind = brokerKind(t);
-    if (!cents(t.amount) || kind === TRANSFER || kind === FUND_NOTES) return false;
-    return kind !== EARNINGS || !TICKER.test(t.description);
-  }
-  var linkOf = (t, titles) => t.link === NO_TITLE || titles.some((i) => i.id === t.link) ? t.link ?? "" : "";
-  var askedLines = (broker, titles) => broker.filter(
-    (t) => mayBeOfTitle(t) && !linkOf(t, titles) && (t.amount > 0 || !TITLE_KINDS.includes(brokerKind(t)))
-  );
-  var FULL = 0.7;
-  function payday(maturity) {
-    const day = dayOf(maturity);
-    const weekday = ((day + 4) % 7 + 7) % 7;
-    return day + (weekday === 6 ? 2 : weekday === 0 ? 1 : 0);
-  }
-  function coverage(broker) {
-    if (!broker.length) return () => false;
-    const first = dayOf(broker[0].date);
-    const last = dayOf(broker[broker.length - 1].date);
-    const gaps = statementGaps(broker).map((g) => [dayOf(g.from), dayOf(g.to)]);
-    return (day) => first <= day && day < last && !gaps.some(([from, to]) => from <= day && day <= to);
-  }
-  function titleStates(titles, broker, today) {
-    const covers = coverage(broker);
-    return titles.map((investment) => {
-      const lines = broker.filter((t) => t.link === investment.id);
-      const total = lines.reduce((sum2, t) => sum2 + cents(t.amount), 0);
-      const maturity = investment.maturity?.slice(0, 10) ?? "";
-      const matured = !!maturity && maturity < today;
-      const over = matured && covers(payday(maturity));
-      const full = total > 0 && total >= cents(investment.amount ?? 0) * FULL;
-      const redeemed = over || full;
-      const largest = lines.reduce((a, b) => a && a.amount >= b.amount ? a : b, null);
-      return {
-        investment,
-        state: redeemed ? "redeemed" : matured ? "waiting" : "held",
-        lines,
-        received: total > 0 ? total / 100 : null,
-        date: !redeemed ? "" : total > 0 ? largest.date.slice(0, 10) : maturity,
-        problem: redeemed ? total > 0 ? null : "missing" : lines.length ? "below" : null
-      };
-    });
-  }
-  var heldTitles = (states) => states.filter((s) => s.state !== "redeemed").map((s) => s.investment);
-  var PROBLEM_NOTE = { missing: "Crédito não encontrado", below: "Abaixo do aplicado" };
-  var titleProblems = (states) => states.flatMap(
-    (s) => s.problem ? [{
-      investment: s.investment,
-      note: PROBLEM_NOTE[s.problem],
-      date: s.date || s.lines[s.lines.length - 1].date,
-      amount: s.problem === "missing" ? s.investment.amount ?? 0 : s.lines.reduce((sum2, t) => sum2 + cents(t.amount), 0) / 100
-    }] : []
-  );
-  var YEAR = 365;
-  var mostWorth = (amount, days) => amount * Math.pow(1.25, Math.max(days, 0) / YEAR);
-
   // src/lib/assets.ts
+  var NO_ASSET = "none";
+  var linkOf = (t, assets) => t.link === NO_ASSET || assets.some((a) => a.id === t.link) ? t.link ?? "" : "";
   var assetDifferences = (matches) => matches.filter((m) => m.status !== "ok" && m.status !== "unknown");
   var assetNote = (m) => {
     if (m.status === "not-in-statement") return "Não está no extrato";
@@ -726,7 +691,7 @@ var pending = (() => {
         date: p.date,
         statement: p.amount,
         registered: 0,
-        status: options.sold || options.redeemed(p) ? "unknown" : "not-registered",
+        status: options.sold ? "unknown" : "not-registered",
         lines: ids([p])
       });
     }
@@ -741,32 +706,23 @@ var pending = (() => {
     const last = broker[broker.length - 1];
     if (!last) return [];
     const from = broker[0].date;
-    const rows = (kind) => broker.filter(
-      (t) => brokerKind(t) === kind && !linkOf(t, assets.titles) && !(kind === EARNINGS && mayBeOfTitle(t))
-    );
-    const credits = broker.filter((t) => t.amount > 0 && mayBeOfTitle(t) && !assets.titles.some((i) => i.id === t.link));
-    const redeemed = (group) => (p) => {
-      const i = credits.findIndex((c) => {
-        const days = dayOf(c.date) - dayOf(p.date);
-        return [group, OTHER, EARNINGS].includes(brokerKind(c)) && days >= 0 && c.amount >= p.amount && c.amount <= mostWorth(p.amount, days);
-      });
-      return i >= 0 && credits.splice(i, 1).length > 0;
-    };
+    const income = readDividends(broker, assets.fiis);
+    const dividends = /* @__PURE__ */ new Set([...income.paid.map((d) => d.id), ...income.undone]);
+    const rows = (kind) => broker.filter((t) => brokerKind(t) === kind && !dividends.has(t.id) && !linkOf(t, [...assets.titles, ...assets.fiis]));
     const compare = (group, records, tolerance = 0) => {
       const all = rows(group);
-      const funds = group === "Bolsa";
       return pair(
         group,
         all.filter((t) => t.amount < 0).map((t) => ({ id: t.id, name: titleOf(t), date: t.date, amount: -t.amount })),
         [...records].sort((a, b) => a.date.localeCompare(b.date)),
-        { tolerance, from, sold: funds && all.some((t) => t.amount > 0), redeemed: funds ? () => false : redeemed(group) }
+        { tolerance, from, sold: group === "Bolsa" && broker.some((t) => brokerKind(t) === group && t.amount > 0) }
       );
     };
     const covered = (s) => !s.date || dayOf(s.date) <= dayOf(last.date);
     const titles = (tesouro) => assets.titles.filter((i) => isTesouro(i) === tesouro && (i.amount ?? 0) > 0).map((i) => ({ name: i.name, date: i.applied_at ?? "", amount: i.amount ?? 0 })).filter(covered);
     const registered = new Set(assets.fiis.map((f) => tickerKey(f.ticker)));
     const unknown = /* @__PURE__ */ new Map();
-    for (const { id, ticker, date, amount } of statementDividends(broker, assets.fiis)) {
+    for (const { id, ticker, date, amount } of income.paid) {
       if (registered.has(ticker)) continue;
       const known = unknown.get(ticker);
       const statement = (cents(known?.statement ?? 0) + cents(amount)) / 100;
@@ -1001,6 +957,69 @@ var pending = (() => {
   var pendingMatches = (matches, period = "") => matches.filter((m) => m.transaction.date.startsWith(period) && problemOf(m));
   var absentRecords = (missing, period = "") => missing.filter((r) => r.date.startsWith(period));
   var paidExpenses = (expenses) => expenses.filter(expensePaid);
+
+  // src/lib/origin.ts
+  var QUESTION = "De qual ativo?";
+  function lineOrigins(broker, { titles, fiis }, matches = matchAssets(broker, { titles, fiis })) {
+    const assets = [...titles, ...fiis];
+    const { paid, undone } = readDividends(broker, fiis);
+    const dividends = /* @__PURE__ */ new Set([...paid.map((d) => d.id), ...undone]);
+    const inMatch = new Map(matches.flatMap((m) => m.lines.map((id) => [id, m.status])));
+    const originOf = (t) => {
+      const match = inMatch.get(t.id);
+      if (linkOf(t, assets)) return "answered";
+      if (!cents(t.amount)) return "empty";
+      if (match === "ok") return "purchase";
+      if (match) return match === "unknown" ? "asked" : "listed";
+      if (dividends.has(t.id)) return "dividend";
+      return brokerKind(t) === TRANSFER ? "transfer" : "asked";
+    };
+    return new Map(broker.map((t) => [t.id, originOf(t)]));
+  }
+  function askedLines(broker, assets, matches) {
+    const origins = lineOrigins(broker, assets, matches);
+    return broker.filter((t) => origins.get(t.id) === "asked");
+  }
+
+  // src/lib/titles.ts
+  var FULL = 0.7;
+  function payday(maturity) {
+    const day = dayOf(maturity);
+    const weekday = ((day + 4) % 7 + 7) % 7;
+    const paid = day + (weekday === 6 ? 2 : weekday === 0 ? 1 : 0);
+    return new Date(paid * 864e5).toISOString().slice(0, 10);
+  }
+  function titleStates(titles, broker, today) {
+    const cover = statementCover(broker);
+    return titles.map((investment) => {
+      const lines = broker.filter((t) => t.link === investment.id);
+      const total = lines.reduce((sum2, t) => sum2 + cents(t.amount), 0);
+      const maturity = investment.maturity?.slice(0, 10) ?? "";
+      const matured = !!maturity && maturity < today;
+      const over = matured && cover(payday(maturity)) === "full";
+      const full = total > 0 && total >= cents(investment.amount ?? 0) * FULL;
+      const redeemed = over || full;
+      const largest = lines.reduce((a, b) => a && a.amount >= b.amount ? a : b, null);
+      return {
+        investment,
+        state: redeemed ? "redeemed" : matured ? "waiting" : "held",
+        lines,
+        received: total > 0 ? total / 100 : null,
+        date: !redeemed ? "" : total > 0 ? largest.date.slice(0, 10) : maturity,
+        problem: redeemed ? total > 0 ? null : "missing" : lines.length ? "below" : null
+      };
+    });
+  }
+  var heldTitles = (states) => states.filter((s) => s.state !== "redeemed").map((s) => s.investment);
+  var PROBLEM_NOTE = { missing: "Crédito não encontrado", below: "Abaixo do aplicado" };
+  var titleProblems = (states) => states.flatMap(
+    (s) => s.problem ? [{
+      investment: s.investment,
+      note: PROBLEM_NOTE[s.problem],
+      date: s.date || s.lines[s.lines.length - 1].date,
+      amount: s.problem === "missing" ? s.investment.amount ?? 0 : s.lines.reduce((sum2, t) => sum2 + cents(t.amount), 0) / 100
+    }] : []
+  );
 
   // src/lib/routes.ts
   var ROUTES = {
@@ -1453,9 +1472,10 @@ var pending = (() => {
   }
   function brokerLines({ broker, investments: titles, fiis }, states) {
     const page = ROUTES.pf.investmentAccount;
+    const matches = matchAssets(broker, { titles, fiis });
     return [
       ...gapLines(broker, page),
-      ...assetDifferences(matchAssets(broker, { titles, fiis })).map((m) => ({
+      ...assetDifferences(matches).map((m) => ({
         page,
         kind: assetNote(m),
         label: m.name,
@@ -1463,9 +1483,9 @@ var pending = (() => {
         amount: m.status === "different" ? (cents(m.statement) - cents(m.registered)) / 100 : m.statement || m.registered,
         item: anchor.asset(m)
       })),
-      ...askedLines(broker, titles).map((t) => ({
+      ...askedLines(broker, { titles, fiis }, matches).map((t) => ({
         page,
-        kind: "De qual título?",
+        kind: QUESTION,
         label: t.description,
         detail: fmtDate(t.date),
         amount: t.amount,

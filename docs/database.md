@@ -315,7 +315,7 @@ erDiagram
     fiis_invest ||--o{ fii_dividends_invest : "fii"
 
     fii_dividends_invest }o..o| broker_transactions_invest : "gives way to"
-    fiis_invest |o..o{ broker_transactions_invest : "purchase, dividends by ticker"
+    fiis_invest |o..o{ broker_transactions_invest : "purchase, dividends by ticker, or link"
     account_transactions_invest |o..o| broker_transactions_invest : "transfer"
     investments_invest |o..o{ broker_transactions_invest : "purchase, or link"
     investments_invest ||..o{ notifications_invest : "id inside key"
@@ -412,10 +412,11 @@ Links made only in code:
   (`applied_at` within 5 days) and with the cost of each fund (within 0.1%), one to one or one asset
   bought in parts. Worked out on display, never
   stored.
-- **Broker to redeemed title:** `broker_transactions_invest.link` is empty, `none` or the id of the
-  `investments_invest` a redemption or tax line belongs to, picked by hand and carried over a reimport.
-  `titleStates` (`frontend/src/lib/titles.ts`) works out from it and from the maturity which titles were
-  redeemed, when and for how much: none of that is stored. Deleting the title leaves its id in the line,
+- **Broker line to its asset:** `broker_transactions_invest.link` is empty, `none` or the id of the
+  `investments_invest` or `fiis_invest` the line is of, picked by hand for what nothing else explains
+  (`frontend/src/lib/origin.ts`) and carried over a reimport. Tied to a fund it is a dividend; tied to a title,
+  `titleStates` (`titles.ts`) works out from it and from the maturity which were
+  redeemed, when and for how much: none of that is stored. Deleting the asset leaves its id in the line,
   which is then asked again.
 - **Broker to funds:** the dividends are the lines of `broker_transactions_invest` whose text carries the ticker of a fund
   (`fundIncome` in `account.ts`), read by `receivedDividends` (`fiis.ts`) and never stored. A record of `fii_dividends_invest` counts

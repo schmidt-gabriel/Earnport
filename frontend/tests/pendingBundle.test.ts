@@ -20,7 +20,7 @@ test("the data the backend is checked with has every kind of line", () => {
     "/pf/conta Sem pagamento no extrato",
     "/pf/conta Sem registro no CNPJ",
     "/pf/conta-investimento Crédito não encontrado",
-    "/pf/conta-investimento De qual título?",
+    "/pf/conta-investimento De qual ativo?",
     "/pf/conta-investimento Diferença",
     "/pf/conta-investimento Faltam lançamentos",
     "/pf/conta-investimento Não está em Fundos Imobiliários",

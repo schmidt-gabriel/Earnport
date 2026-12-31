@@ -241,7 +241,7 @@ relation, date, merchant, holder, amount, installment, installments, category),
 amount, balance, category), `account_rules_invest` (party "in:NAME" | "out:NAME", unique,
 category), `recurring_rules_invest` (key "category:NAME" | "name:KEY", unique, mark repeat|once),
 `broker_transactions_invest` (date = settlement day, position, description,
-amount, balance, link = id of the title the line redeems or taxes, chosen by hand | "none" | empty).
+amount, balance, link = id of the title or fund the line is of, chosen by hand | "none" | empty).
 The legacy `cdi_pct` field remains for old backup imports; new positions use
 `indexer` and `rate_pct`.
 The settings singleton used to carry the simulation's `amount` and `months` as well;
@@ -364,18 +364,24 @@ partial total.
 bundle as the pendências). `titleStates` gives each title of Renda Fixa and Tesouro a state, worked out on read:
 - **held**, through its maturity day;
 - **waiting**, past the maturity while the statement does not cover that day: it stays in the cards and totals, marked "Vencido"
-  with "Importe o extrato". A day is covered when the statement goes on after it (the file may be cut halfway through its last
-  day) with no missing stretch around it (`statementGaps`); a weekend maturity counts as the Monday after it, holidays do not;
+  with "Importe o extrato". Covered is "full" in `statementCover`, so not on the last day of a file, which may be cut halfway;
+  a weekend maturity counts as the Monday after it, holidays do not;
 - **redeemed**, when that day is covered or the lines tied to it reach 70% of what was applied, at any date (early
   redemption). It leaves the carteira, estimates, Pendências and maturity notices for the "Resgatados" table, with what was
   received (all its lines, taxes included) and the result. With no credit tied both show "—", the total too, and "Crédito não encontrado" is told.
   Less than 70% before the maturity keeps the title held with "Abaixo do aplicado": partial redemptions are not handled.
 
-No redemption or tax line was ever seen in a real statement, so none is recognised by its words: `askedLines` asks "De qual título?"
-of any line but transfers, funds and purchases of titles, in "Não bate com o extrato", with the likeliest titles first (`candidatesFor`)
-and "Não é de um título". Never tie one automatically. The answer (`link`) can be undone there or changed in the lists of
-"Movimentação", and survives reimports; a link to a deleted title counts as no answer. **Whatever shows the current titles
-starts from `heldTitles`**; only the comparison with purchases takes them all.
+**Whatever shows the current titles starts from `heldTitles`**; only the comparison with purchases takes them all.
+
+**No line of the broker's statement may vanish** (`lib/origin.ts`, pure). `lineOrigins` gives each one an origin: a transfer, a
+dividend of a registered fund (or a payment and its reversal), a purchase paired to a title or fund, one already listed as a difference, no money moved, or
+answered. Anything else is asked "De qual ativo?" in "Não bate com o extrato" and Pendências: no redemption, tax or odd dividend was ever
+seen in a real statement, so none is recognised by guessed words. The answer (`link`) is a title, a registered fund (the line then
+is a dividend of it, negative ones included) or "De nenhum" (it stays only in the totals of the statement). The likeliest come first
+(`candidatesFor`), but nothing is ever tied without a tap. It wins over the text, can be undone there or changed in the lists
+of "Movimentação" (which stay grouped by the text) and survives reimports; a link to something deleted counts as no answer.
+After a sale of funds no cost explains the purchases before it, so they are asked too. A new reader of the statement gets its
+origin there; `tests/origin.test.ts` runs random statements against it.
 
 **Renda Fixa** (`/pf/renda-fixa`) is the real carteira of fixed-income titles actually
 bought. Each record carries `amount` (valor aplicado), `applied_at` and
@@ -472,7 +478,7 @@ lines say none of them. **Dividends come from the broker's statement**, read fro
 - `fundIncome` (`lib/account.ts`) tells a line by its text: "Rendimento" and one ticker ending in 11 to 15. JCP, Tesouro coupons, taxes,
   amortizations and corrections never are, and a "dividendo", or one naming a debenture or CRI, only if its fund is registered,
   since stock units end in 11 too. A reversal (negative, same fund and amount) takes out the payment it undoes; any other
-  negative line is ignored. The quantity at the end of the line is not checked: it is of the record date, and only today's is known.
+  negative line, and any income it does not tell, is asked on Conta investimento, never dropped. The quantity at the end of the line is not checked: it is of the record date, and only today's is known.
 - A fund that pays and is not registered counts in the total and is told, one line per fund, in "Não bate com o extrato", in Pendências and in the list.
 
 **Cartão** (`/pf/cartao`) shows credit card invoices imported from the bank's CSV
@@ -525,12 +531,11 @@ broker's statement (XLSX, read by `lib/xlsx.ts` with browser APIs, no library)
 goes through the same endpoint with `account: "broker"` and feeds
 **Conta investimento** (`components/BrokerMovements.tsx`): idle balance, what was applied by kind and what
 was earned. Its period picker affects only "Movimentação" and opens on the latest year. Each page imports only its own file (shared pieces in `components/statements.tsx`); both show the
-transfers paired between the two statements. "Não bate com o extrato" (`lib/assets.ts` and `lib/titles.ts`, pure; hidden when all matches)
+transfers paired between the two statements. "Não bate com o extrato" (`lib/assets.ts`, `lib/titles.ts` and `lib/origin.ts`, pure; hidden when all matches)
 closes the chain Distribuição de lucros -> Conta -> Conta investimento -> assets: purchases
 against Renda Fixa and Tesouro (exact amount, days apart, or one title bought in parts) and FIIs (cost
-within 0,1%, since the notes carry fees), and the funds that pay dividends against the registered ones. A redeemed title still explains its purchase. A purchase of
-a title no longer registered is only silent when a credit of no title accounts for it (`redeemed` in `matchAssets`: between what
-was applied and 25% a year more, one purchase each); a sale of funds silences the cost of the funds. The page adds the
+within 0,1%, since the notes carry fees), and the funds that pay dividends against the registered ones. A redeemed title still explains its purchase, and
+the purchase of one that was deleted is told until answered "De nenhum". The page adds the
 statement's last balance to "Valor atual". "Distribuição de lucros" pairs `profit_distributions` (net of IRRF) with what
 arrived, read only: whoever sent exactly a registered amount on its day is taken as the
 company, so any other transfer from them shows as "Sem registro no CNPJ". A registered distribution
@@ -839,7 +844,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   days stay native `type="number"` inputs.
 - **What a page flags as needing attention is decided in `src/lib/`**, never in the component, so any
   list of what is pending agrees with the pages: `pendingMatches`/`absentRecords`
-  (`companyAccount.ts`), `assetDifferences` (`assets.ts`), `askedLines` and `titleProblems` (`titles.ts`), `duePayments` and `irrfDivergences`
+  (`companyAccount.ts`), `assetDifferences` (`assets.ts`), `askedLines` (`origin.ts`), `titleProblems` (`titles.ts`), `duePayments` and `irrfDivergences`
   (`types.ts`), `billUnpaid` and `accountUnidentified` (`account.ts`), `purchaseUnidentified`
   (`card.ts`). They take the whole data, and `today` when it matters.
 - **Pendências** (`/pj/pendencias`, `/pf/pendencias`: the same list, the side of the route first) gathers what

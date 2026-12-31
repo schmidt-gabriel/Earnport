@@ -1,8 +1,6 @@
-import { OTHER } from "./card";
-import { EARNINGS, brokerKind, cents, dayOf, type BrokerTransaction } from "./account";
-import { holdingCost, statementDividends, tickerKey, type FiiHolding } from "./fiis";
+import { brokerKind, cents, dayOf, type BrokerTransaction } from "./account";
+import { holdingCost, readDividends, tickerKey, type FiiHolding } from "./fiis";
 import { isTesouro, type Investment } from "./invest";
-import { linkOf, mayBeOfTitle, mostWorth } from "./titles";
 
 // The last link of Distribuição de lucros -> Conta -> Conta investimento ->
 // Ativos: what the broker's statement shows as bought or received against what is
@@ -12,14 +10,20 @@ import { linkOf, mayBeOfTitle, mostWorth } from "./titles";
 
 export type AssetGroup = "Tesouro Direto" | "Renda Fixa" | "Bolsa" | "Rendimentos";
 
+/** `link` of a line that is of no asset. */
+export const NO_ASSET = "none";
+
+/** The answer given for a line, "" when nobody did or when the asset it names is gone. */
+export const linkOf = (t: BrokerTransaction, assets: { id: string }[]) =>
+  t.link === NO_ASSET || assets.some((a) => a.id === t.link) ? (t.link ?? "") : "";
+
 export interface AssetMatch {
   group: AssetGroup;
   name: string;
   date: string; // empty: the record has no date of its own
   statement: number;
   registered: number;
-  // "unknown": the statement cannot tell (bought before it, or of a title no longer
-  // registered whose redemption is there too).
+  // "unknown": the statement cannot tell (bought before it, or a cost after a sale).
   status: "ok" | "not-registered" | "not-in-statement" | "different" | "unknown";
   lines: string[]; // ids of the purchases it is about
 }
@@ -59,8 +63,7 @@ function pair(
   bought: Side[],
   records: Side[],
   // `sold`: funds were sold, so what is held says nothing of all that was bought.
-  // `redeemed` tells whether a credit accounts for a purchase of a title that is gone.
-  options: { tolerance: number; from: string; sold: boolean; redeemed: (p: Side) => boolean },
+  options: { tolerance: number; from: string; sold: boolean },
 ): AssetMatch[] {
   const same = (a: number, b: number) => Math.abs(cents(a) - cents(b)) <= Math.round(cents(b) * options.tolerance);
   const matches: AssetMatch[] = [];
@@ -133,7 +136,7 @@ function pair(
       date: p.date,
       statement: p.amount,
       registered: 0,
-      status: options.sold || options.redeemed(p) ? "unknown" : "not-registered",
+      status: options.sold ? "unknown" : "not-registered",
       lines: ids([p]),
     });
   }
@@ -154,29 +157,18 @@ export function matchAssets(
   const last = broker[broker.length - 1];
   if (!last) return [];
   const from = broker[0].date;
-  // What was said to be of a title, or of none, is no purchase to look for.
+  // What somebody answered for is no purchase to look for, nor is a dividend.
+  const income = readDividends(broker, assets.fiis);
+  const dividends = new Set([...income.paid.map((d) => d.id), ...income.undone]);
   const rows = (kind: string) =>
-    broker.filter(
-      (t) => brokerKind(t) === kind && !linkOf(t, assets.titles) && !(kind === EARNINGS && mayBeOfTitle(t)),
-    );
-  // Credits of no title registered. Each accounts for one purchase of its kind before it, if
-  // it is what that would have become: the title was redeemed and deleted.
-  const credits = broker.filter((t) => t.amount > 0 && mayBeOfTitle(t) && !assets.titles.some((i) => i.id === t.link));
-  const redeemed = (group: AssetGroup) => (p: Side) => {
-    const i = credits.findIndex((c) => {
-      const days = dayOf(c.date) - dayOf(p.date);
-      return [group, OTHER, EARNINGS].includes(brokerKind(c)) && days >= 0 && c.amount >= p.amount && c.amount <= mostWorth(p.amount, days);
-    });
-    return i >= 0 && credits.splice(i, 1).length > 0;
-  };
+    broker.filter((t) => brokerKind(t) === kind && !dividends.has(t.id) && !linkOf(t, [...assets.titles, ...assets.fiis]));
   const compare = (group: AssetGroup, records: Side[], tolerance = 0) => {
     const all = rows(group);
-    const funds = group === "Bolsa";
     return pair(
       group,
       all.filter((t) => t.amount < 0).map((t) => ({ id: t.id, name: titleOf(t), date: t.date, amount: -t.amount })),
       [...records].sort((a, b) => a.date.localeCompare(b.date)),
-      { tolerance, from, sold: funds && all.some((t) => t.amount > 0), redeemed: funds ? () => false : redeemed(group) },
+      { tolerance, from, sold: group === "Bolsa" && broker.some((t) => brokerKind(t) === group && t.amount > 0) },
     );
   };
   // A purchase after the last imported statement is simply not there yet.
@@ -191,7 +183,7 @@ export function matchAssets(
   // Registering it settles them all, so they are one line.
   const registered = new Set(assets.fiis.map((f) => tickerKey(f.ticker)));
   const unknown = new Map<string, AssetMatch>();
-  for (const { id, ticker, date, amount } of statementDividends(broker, assets.fiis)) {
+  for (const { id, ticker, date, amount } of income.paid) {
     if (registered.has(ticker)) continue;
     const known = unknown.get(ticker);
     const statement = (cents(known?.statement ?? 0) + cents(amount)) / 100;

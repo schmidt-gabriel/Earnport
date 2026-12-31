@@ -417,7 +417,7 @@ export function matchProfits(
 
 export interface BrokerTransaction extends StatementRow {
   id: string;
-  /** Chosen by hand: the id of the title it redeems or taxes, or "none" (lib/titles.ts). */
+  /** Chosen by hand: the id of the title or fund it is of, or "none" (lib/origin.ts). */
   link?: string;
 }
 

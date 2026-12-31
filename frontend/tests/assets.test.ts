@@ -47,19 +47,11 @@ test("a redeemed title still explains its purchase, and only its own", () => {
   assert.deepEqual(compare([bought, credit], [title("CDB A", "cdb", "2026-10-05", 490)]), [["CDB A", 500, 490, "different"]]);
 });
 
-test("a purchase of a title no longer registered is told by its redemption", () => {
+test("no credit hides a purchase that is not registered, until somebody answers for it", () => {
   const bought = bank("2026-10-05", "COMPRA | CDB A", -500);
-  const twice = bank("2026-10-05", "COMPRA | CDB C", -500);
-  for (const link of ["", "none", "gone"]) {
-    const credit = { ...bank("2026-10-20", "CREDITO", 503), link };
-    assert.deepEqual(compare([bought, credit], []), [["CDB A", 500, 0, "unknown"]]);
-    assert.deepEqual(compare([bought, twice, credit], []).map((m) => m[3]), ["unknown", "not-registered"]);
-  }
-  // Too little, too much for the time or before it: another thing.
-  for (const [day, amount] of [["2026-10-20", 400], ["2026-10-20", 600], ["2026-10-03", 503]] as const) {
-    const [match] = compare([bank(day, "CREDITO", amount), bought].sort((a, b) => a.date.localeCompare(b.date)), []);
-    assert.equal(match[3], "not-registered");
-  }
+  const credit = bank("2026-10-20", "RESGATE CDB", 503);
+  assert.deepEqual(compare([bought, credit], []), [["CDB A", 500, 0, "not-registered"]]);
+  assert.deepEqual(compare([{ ...bought, link: "none" }, credit], []), []);
 });
 
 test("a line said to be of a title, or of none, is no purchase", () => {

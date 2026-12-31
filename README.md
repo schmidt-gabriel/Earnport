@@ -133,8 +133,8 @@ The old `FABE_MASTER_*` variables remain accepted during migration.
   resultado da carteira por modalidade e por ativo, o que pode ser resgatado e a
   movimentação da corretora. Importe o XLSX do extrato para ver o saldo parado,
   para onde foi o dinheiro e o que não bate com a conta ou com os ativos
-  cadastrados. Quando entra um resgate ou sai um imposto, a tela pergunta "De qual
-  título?": basta um toque, e a resposta pode ser desfeita.
+  cadastrados. O que o app não reconhece, como um resgate ou um imposto, vira a
+  pergunta "De qual ativo?": basta um toque no título, no FII ou em "De nenhum", e dá para mudar depois.
 - **Renda Fixa** (`/pf/renda-fixa`): CDB e LCI/LCA com taxa CDI, IPCA + taxa ou prefixada.
   O valor aplicado aparece em destaque. CDI,
   IPCA e Selic ficam em Config → Taxas; as estimativas de IPCA e Selic também podem ser

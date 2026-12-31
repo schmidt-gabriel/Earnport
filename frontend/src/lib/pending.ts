@@ -50,7 +50,8 @@ import {
   type CardDays,
   type CoverageAlert,
 } from "./coverage";
-import { askedLines, heldTitles, titleProblems, titleStates, type TitleStatus } from "./titles";
+import { QUESTION, askedLines } from "./origin";
+import { heldTitles, titleProblems, titleStates, type TitleStatus } from "./titles";
 import type { FiiHolding } from "./fiis";
 import { indexerOf, isTesouro, positionOf, ratesOf, type Investment, type StoredRates } from "./invest";
 import type { Mode } from "./mode";
@@ -287,9 +288,10 @@ export function personalPending(data: PersonalData, today: string): PendingItem[
 
 function brokerLines({ broker, investments: titles, fiis }: PersonalData, states: TitleStatus[]): Line[] {
   const page = ROUTES.pf.investmentAccount;
+  const matches = matchAssets(broker, { titles, fiis });
   return [
     ...gapLines(broker, page),
-    ...assetDifferences(matchAssets(broker, { titles, fiis })).map((m): Line => ({
+    ...assetDifferences(matches).map((m): Line => ({
       page,
       kind: assetNote(m),
       label: m.name,
@@ -297,9 +299,9 @@ function brokerLines({ broker, investments: titles, fiis }: PersonalData, states
       amount: m.status === "different" ? (cents(m.statement) - cents(m.registered)) / 100 : m.statement || m.registered,
       item: anchor.asset(m),
     })),
-    ...askedLines(broker, titles).map((t): Line => ({
+    ...askedLines(broker, { titles, fiis }, matches).map((t): Line => ({
       page,
-      kind: "De qual título?",
+      kind: QUESTION,
       label: t.description,
       detail: fmtDate(t.date),
       amount: t.amount,

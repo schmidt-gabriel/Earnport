@@ -3,18 +3,13 @@ import { test } from "node:test";
 import type { BrokerTransaction } from "../src/lib/account";
 import type { Investment } from "../src/lib/invest";
 import {
-  askedLines,
-  candidatesFor,
   heldTitles,
-  linkOf,
-  mayBeOfTitle,
   redemptionTotals,
   redemptions,
   titleProblems,
   titleStates,
 } from "../src/lib/titles";
 
-const RATES = { cdi: 14, ipca: null, selic: null };
 const noon = (day: string) => `${day} 12:00:00.000Z`;
 const title = (id: string, more: Partial<Investment> = {}): Investment => ({
   id,
@@ -73,6 +68,9 @@ test("weeks without an import around the maturity leave it waiting until they co
   const before: Row = ["2026-10-02", "X", 1];
   assert.deepEqual(one(title("a"), [START, before, ["2026-10-16", "X", 1, "", 900]]), WAITING);
   assert.deepEqual(one(title("a"), [START, before, ["2026-10-08", "CREDITO", 900], ["2026-10-16", "X", 1]]), MISSING);
+  // The balance may be the same on both sides: a month with nothing stored is not covered.
+  const september = title("a", { maturity: noon("2026-09-16") });
+  assert.deepEqual(one(september, [["2026-08-20", "X", 1], ["2026-10-05", "X", 1]]), WAITING);
   // Missing days elsewhere say nothing of this one.
   assert.deepEqual(one(title("a"), [START, ["2026-09-15", "X", 1, "", 50], before, ["2026-10-16", "X", 1]]), MISSING);
 });
@@ -105,60 +103,12 @@ test("much less than what was applied keeps the title held and is told", () => {
   assert.deepEqual(one(title("a"), [...part, ["2026-10-08", "X", 1]]), ["redeemed", 390, "2026-09-10", null]);
 });
 
-test("nothing is tied by itself, and a link to a title that is gone asks again", () => {
-  const rows = statement(START, ["2026-10-07", "CREDITO", 1100], ["2026-10-08", "CREDITO", 9, "none"], ["2026-10-09", "CREDITO", 8, "gone"], ["2026-10-10", "CREDITO", 7, "a"]);
-  assert.deepEqual(askedLines(rows, [title("a")]).map((t) => t.id), ["l1", "l3"]);
-  assert.deepEqual(rows.map((t) => linkOf(t, [title("a")])), ["", "", "none", "", "a"]);
-  assert.equal(titleStates([title("a", { maturity: "" })], rows.slice(0, 4), TODAY)[0].state, "held");
-});
-
-test("what may be of a title: not a transfer, a fund, nor a purchase", () => {
-  const rows = statement(
-    ["2026-09-01", "TED RECEBIDA", 1],
-    ["2026-09-02", "NOTA BOLSA", 1],
-    ["2026-09-02", "NOTA BOLSA", -1],
-    ["2026-09-03", "RENDIMENTO ABCD11", 1],
-    ["2026-09-04", "JUROS", 1],
-    ["2026-09-05", "QUALQUER COISA", -1],
-    ["2026-09-06", "COMPRA | CDB X", -1],
-    ["2026-09-07", "TESOURO", -1],
-    ["2026-09-08", "TESOURO", 1],
-    ["2026-09-09", "NADA", 0],
-  );
-  assert.deepEqual(askedLines(rows, []).map((t) => t.date.slice(8, 10)), ["04", "05", "08"]);
-  // The purchases are not asked, but may be tied: a tax could go by the same name.
-  assert.deepEqual(rows.filter(mayBeOfTitle).map((t) => t.date.slice(8, 10)), ["04", "05", "06", "07", "08"]);
-});
-
-test("the likeliest title comes first", () => {
-  const titles = [
-    title("far", { maturity: noon("2027-10-07") }),
-    title("small", { amount: 300 }),
-    title("tesouro", { kind: "tesouro", indexer: "fixed", rate_pct: 12 }),
-    title("right"),
-    title("later", { applied_at: noon("2026-10-08"), maturity: noon("2028-10-07") }),
-  ];
-  const order = (line: Row, ...more: Row[]) => {
-    const rows = statement(line, ...more);
-    return candidatesFor(rows[0], titleStates(titles, rows, TODAY), RATES).map((i) => i.id);
-  };
-  assert.equal(order(["2026-10-07", "CREDITO CDB", 1130])[0], "right");
-  assert.equal(order(["2026-10-07", "CREDITO TESOURO", 1100])[0], "tesouro");
-  assert.equal(order(["2026-10-07", "CREDITO", 330])[0], "small");
-  assert.ok(!order(["2026-10-07", "CREDITO", 330]).includes("later"));
-  // The one already credited gives way to its twin.
-  assert.notEqual(order(["2026-10-07", "CREDITO CDB", 330], ["2026-10-07", "CREDITO CDB", 330, "small"])[0], "small");
-  // A tax goes with the title credited around that day.
-  assert.equal(order(["2026-10-08", "IMPOSTO", -20], ["2026-10-07", "CREDITO", 330, "small"])[0], "small");
-});
-
 test("several titles of a kind on one day are told apart by what is tied to each", () => {
   const titles = [title("a"), title("b"), title("c", { amount: 2000 })];
   const rows = statement(START, ["2026-10-07", "CREDITO CDB", 1100, "b"], ["2026-10-07", "CREDITO CDB", 1100], ["2026-10-07", "CREDITO CDB", 2200, "c"]);
   const states = titleStates(titles, rows, TODAY);
   assert.deepEqual(states.map((s) => [s.state, s.received]), [["waiting", null], ["redeemed", 1100], ["redeemed", 2200]]);
   assert.deepEqual(heldTitles(states).map((i) => i.id), ["a"]);
-  assert.deepEqual(askedLines(rows, titles).map((t) => t.id), ["l2"]);
 });
 
 test("the redeemed ones come newest first, and a missing credit leaves the total open", () => {

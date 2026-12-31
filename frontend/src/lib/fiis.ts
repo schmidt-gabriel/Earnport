@@ -35,13 +35,21 @@ export const tickerKey = (ticker: string) => ticker.trim().toUpperCase();
 
 /**
  * The dividends the broker's statement shows, oldest first. One taken back later is left
- * out with its reversal, a negative line of the same fund and amount.
+ * out with its reversal, a negative line of the same fund and amount: both are `undone`.
+ * A line somebody answered for counts as told, whatever its text or sign, and not by its text.
  */
-export function statementDividends(broker: BrokerTransaction[], fiis: Pick<FiiHolding, "ticker">[]): Dividend[] {
+export function readDividends(broker: BrokerTransaction[], fiis: Pick<FiiHolding, "id" | "ticker">[]) {
   const registered = new Set(fiis.map((f) => tickerKey(f.ticker)));
+  const tickers = new Map(fiis.map((f) => [f.id, tickerKey(f.ticker)]));
   let paid: Dividend[] = [];
   const reversed: Dividend[] = [];
-  for (const { id, date, amount, description } of broker) {
+  const undone: string[] = [];
+  for (const { id, date, amount, description, link } of broker) {
+    if (link) {
+      const ticker = tickers.get(link);
+      if (ticker !== undefined && cents(amount)) paid.push({ id, ticker, date, amount });
+      continue;
+    }
     const income = fundIncome(description);
     if (!income || !(income.sure || registered.has(income.ticker))) continue;
     const line = { id, ticker: income.ticker, date, amount };
@@ -49,13 +57,18 @@ export function statementDividends(broker: BrokerTransaction[], fiis: Pick<FiiHo
     else if (amount > 0 && !income.reversal) paid.push(line);
   }
   for (const r of reversed) {
-    const undone = paid
+    const payment = paid
       .filter((d) => d.ticker === r.ticker && cents(d.amount) === -cents(r.amount) && dayOf(d.date) <= dayOf(r.date))
       .at(-1);
-    paid = paid.filter((d) => d !== undone);
+    if (!payment) continue;
+    paid = paid.filter((d) => d !== payment);
+    undone.push(payment.id, r.id);
   }
-  return paid;
+  return { paid, undone };
 }
+
+export const statementDividends = (broker: BrokerTransaction[], fiis: Pick<FiiHolding, "id" | "ticker">[]) =>
+  readDividends(broker, fiis).paid;
 
 // The payment day typed may be off by a weekend or a holiday.
 const SAME_PAYMENT_DAYS = 5;
@@ -74,7 +87,7 @@ export function receivedDividends(broker: BrokerTransaction[], fiis: FiiHolding[
     const ticker = tickers.get(record.fii) ?? "";
     const told = lines.some((l) => {
       const apart = Math.abs(dayOf(l.date) - dayOf(date));
-      return l.ticker === ticker && (apart === 0 || (apart <= SAME_PAYMENT_DAYS && cents(l.amount) === cents(amount)));
+      return l.amount > 0 && l.ticker === ticker && (apart === 0 || (apart <= SAME_PAYMENT_DAYS && cents(l.amount) === cents(amount)));
     });
     return told || cover(date) === "full" ? [] : [{ id, ticker, date, amount, typed: record }];
   });

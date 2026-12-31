@@ -543,12 +543,21 @@
      "link": ""
     },
     {
+     "id": "taxfund00000000",
+     "date": "2026-10-05 12:00:00.000Z",
+     "position": 0,
+     "description": "IMPOSTO DOIS",
+     "amount": -0.5,
+     "balance": 58,
+     "link": "fund00000000000"
+    },
+    {
      "id": "equity000000000",
      "date": "2026-10-06 12:00:00.000Z",
      "position": 0,
      "description": "JUROS SOBRE CAPITAL PRÓPRIO EFGH3 10",
      "amount": 1,
-     "balance": 59.5,
+     "balance": 59,
      "link": ""
     },
     {
@@ -557,7 +566,7 @@
      "position": 0,
      "description": "OUTRO",
      "amount": 0,
-     "balance": 59.5,
+     "balance": 59,
      "link": ""
     }
    ],
@@ -1122,13 +1131,23 @@
     },
     {
      "page": "/pf/conta-investimento",
-     "kind": "De qual título?",
+     "kind": "De qual ativo?",
      "label": "CREDITO DOIS",
      "detail": "28/09/2026",
      "amount": 77,
-     "key": "/pf/conta-investimento:De qual título?::asked0000000000",
+     "key": "/pf/conta-investimento:De qual ativo?::asked0000000000",
      "side": "pf",
      "to": "/pf/conta-investimento?t=asked0000000000"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "De qual ativo?",
+     "label": "JUROS SOBRE CAPITAL PRÓPRIO EFGH3 10",
+     "detail": "06/10/2026",
+     "amount": 1,
+     "key": "/pf/conta-investimento:De qual ativo?::equity000000000",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=equity000000000"
     },
     {
      "page": "/pf/conta-investimento",
@@ -1216,7 +1235,7 @@
      },
      {
       "page": "Conta investimento",
-      "count": 8
+      "count": 9
      },
      {
       "page": "Renda Fixa",
@@ -1710,13 +1729,23 @@
     },
     {
      "page": "/pf/conta-investimento",
-     "kind": "De qual título?",
+     "kind": "De qual ativo?",
      "label": "CREDITO DOIS",
      "detail": "28/09/2026",
      "amount": 77,
-     "key": "/pf/conta-investimento:De qual título?::asked0000000000",
+     "key": "/pf/conta-investimento:De qual ativo?::asked0000000000",
      "side": "pf",
      "to": "/pf/conta-investimento?t=asked0000000000"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "De qual ativo?",
+     "label": "JUROS SOBRE CAPITAL PRÓPRIO EFGH3 10",
+     "detail": "06/10/2026",
+     "amount": 1,
+     "key": "/pf/conta-investimento:De qual ativo?::equity000000000",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=equity000000000"
     },
     {
      "page": "/pf/conta-investimento",
@@ -1804,7 +1833,7 @@
      },
      {
       "page": "Conta investimento",
-      "count": 8
+      "count": 9
      },
      {
       "page": "Renda Fixa",
@@ -2280,13 +2309,23 @@
     },
     {
      "page": "/pf/conta-investimento",
-     "kind": "De qual título?",
+     "kind": "De qual ativo?",
      "label": "CREDITO DOIS",
      "detail": "28/09/2026",
      "amount": 77,
-     "key": "/pf/conta-investimento:De qual título?::asked0000000000",
+     "key": "/pf/conta-investimento:De qual ativo?::asked0000000000",
      "side": "pf",
      "to": "/pf/conta-investimento?t=asked0000000000"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "De qual ativo?",
+     "label": "JUROS SOBRE CAPITAL PRÓPRIO EFGH3 10",
+     "detail": "06/10/2026",
+     "amount": 1,
+     "key": "/pf/conta-investimento:De qual ativo?::equity000000000",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=equity000000000"
     },
     {
      "page": "/pf/conta-investimento",
@@ -2374,7 +2413,7 @@
      },
      {
       "page": "Conta investimento",
-      "count": 8
+      "count": 9
      },
      {
       "page": "Renda Fixa",
@@ -2880,13 +2919,23 @@
     },
     {
      "page": "/pf/conta-investimento",
-     "kind": "De qual título?",
+     "kind": "De qual ativo?",
      "label": "CREDITO DOIS",
      "detail": "28/09/2026",
      "amount": 77,
-     "key": "/pf/conta-investimento:De qual título?::asked0000000000",
+     "key": "/pf/conta-investimento:De qual ativo?::asked0000000000",
      "side": "pf",
      "to": "/pf/conta-investimento?t=asked0000000000"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "De qual ativo?",
+     "label": "JUROS SOBRE CAPITAL PRÓPRIO EFGH3 10",
+     "detail": "06/10/2026",
+     "amount": 1,
+     "key": "/pf/conta-investimento:De qual ativo?::equity000000000",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=equity000000000"
     },
     {
      "page": "/pf/conta-investimento",
@@ -2974,7 +3023,7 @@
      },
      {
       "page": "Conta investimento",
-      "count": 8
+      "count": 9
      },
      {
       "page": "Renda Fixa",

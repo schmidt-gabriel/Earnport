@@ -10,10 +10,10 @@ import {
   type BrokerTransaction,
 } from "../lib/account";
 import { assetDifferences, assetNote, type AssetMatch } from "../lib/assets";
-import type { Investment, Rates } from "../lib/invest";
 import { anchor } from "../lib/pending";
-import { askedLines, linkOf, mayBeOfTitle, titleProblems, type TitleStatus } from "../lib/titles";
-import { TieButton, TitleChips, linkLabel, useTie, type Tie } from "./titles";
+import { QUESTION, answerable, type Candidate, type Origin } from "../lib/origin";
+import { titleProblems, type TitleStatus } from "../lib/titles";
+import { OriginChips, TieButton, useTie, type Tie } from "./origin";
 import { isMonth, latestYear, newestFirst, periodOf } from "../lib/period";
 import { usePicked } from "../lib/usePicked";
 import { ColumnChart, LineChart } from "./charts";
@@ -39,8 +39,15 @@ interface Row {
   detail: string;
   amount: number;
   note: string;
-  asked?: BrokerTransaction; // "De qual título?"
-  line?: BrokerTransaction; // may be of a title all the same
+  asked?: BrokerTransaction;
+  line?: BrokerTransaction; // told as a purchase, may be something else all the same
+}
+
+/** What the answers need: the origin of each line, how an answer reads and where to pick one. */
+export interface Answers {
+  origins: Map<string, Origin>;
+  labelOf: (link: string) => string;
+  onPick: (line: BrokerTransaction) => void;
 }
 
 // Statement against what is registered: only what does not match or nobody answered yet,
@@ -49,22 +56,22 @@ export function AssetDifferences({
   matches,
   broker,
   states,
-  rates,
+  candidates,
   onTie,
+  origins,
+  labelOf,
   onPick,
 }: {
   matches: AssetMatch[];
   broker: BrokerTransaction[];
   states: TitleStatus[];
-  rates: Rates;
+  candidates: (line: BrokerTransaction) => Candidate[];
   onTie: Tie;
-  onPick: (line: BrokerTransaction) => void;
-}) {
-  const titles = states.map((s) => s.investment);
+} & Answers) {
   const { tie, saving, error, last } = useTie(onTie);
   const wrong: Row[] = [
     ...assetDifferences(matches).map((m): Row => {
-      const line = m.status === "not-registered" ? broker.find((t) => t.id === m.lines[0]) : undefined;
+      const line = m.status === "not-registered" && m.group !== "Rendimentos" ? broker.find((t) => t.id === m.lines[0]) : undefined;
       return {
         key: anchor.asset(m),
         date: m.date,
@@ -72,16 +79,16 @@ export function AssetDifferences({
         detail: [m.group, m.date && fmtDate(m.date)].filter(Boolean).join(" · "),
         amount: m.statement || m.registered,
         note: noteOf(m),
-        line: line && mayBeOfTitle(line) ? line : undefined,
+        line,
       };
     }),
-    ...askedLines(broker, titles).map((t): Row => ({
+    ...broker.filter((t) => origins.get(t.id) === "asked").map((t): Row => ({
       key: t.id,
       date: t.date,
       name: t.description,
       detail: fmtDate(t.date),
       amount: t.amount,
-      note: "De qual título?",
+      note: QUESTION,
       asked: t,
     })),
     ...titleProblems(states).map((p): Row => ({
@@ -100,7 +107,7 @@ export function AssetDifferences({
       {last && (
         <p role="status" className="mt-2 flex flex-wrap items-center gap-x-1 text-sm text-neutral-600 dark:text-neutral-400">
           <span className="min-w-0 break-words">
-            {last.line.description}: {linkLabel(last.link, titles)}
+            {last.line.description}: {labelOf(last.link)}
           </span>
           <TieButton disabled={saving} onClick={() => tie(last.line, last.line.link ?? "")}>Desfazer</TieButton>
         </p>
@@ -120,16 +127,15 @@ export function AssetDifferences({
               </div>
             </div>
             {m.asked && (
-              <TitleChips
+              <OriginChips
                 line={m.asked}
-                states={states}
-                rates={rates}
+                candidates={candidates(m.asked)}
                 disabled={saving}
                 onTie={(link) => tie(m.asked!, link)}
                 onMore={() => onPick(m.asked!)}
               />
             )}
-            {m.line && <TieButton onClick={() => onPick(m.line!)}>É de um título?</TieButton>}
+            {m.line && <TieButton onClick={() => onPick(m.line!)}>{QUESTION}</TieButton>}
           </li>
         ))}
       </ul>
@@ -137,19 +143,13 @@ export function AssetDifferences({
   );
 }
 
-// Here a line of a title, or that may be of one, can have its answer changed.
+// Here any answer can be changed.
 function Purchases({
   kinds,
-  matches,
-  titles,
+  origins,
+  labelOf,
   onPick,
-}: {
-  kinds: ReturnType<typeof brokerSummary>["kinds"];
-  matches: AssetMatch[];
-  titles: Investment[];
-  onPick: (line: BrokerTransaction) => void;
-}) {
-  const bought = new Set(matches.filter((m) => m.status === "ok").flatMap((m) => m.lines));
+}: { kinds: ReturnType<typeof brokerSummary>["kinds"] } & Answers) {
   return (
     <Card className="p-4">
       <CardTitle note="Por tipo">Aplicações e rendimentos</CardTitle>
@@ -170,10 +170,10 @@ function Purchases({
                   <span className="shrink-0">{fmtDate(t.date)}</span>
                   <span className="min-w-0 flex-1 break-words">
                     {t.description}
-                    {mayBeOfTitle(t) && !bought.has(t.id) && (
+                    {answerable(origins.get(t.id)) && (
                       <span className="block">
                         <TieButton onClick={() => onPick(t)}>
-                          {linkOf(t, titles) ? linkLabel(linkOf(t, titles), titles) : "É de um título?"}
+                          {labelOf(t.link ?? "")}
                         </TieButton>
                       </span>
                     )}
@@ -193,17 +193,12 @@ export function BrokerMovements({
   broker,
   bank,
   rules,
-  matches,
-  titles,
-  onPick,
+  ...answers
 }: {
   broker: BrokerTransaction[];
   bank: AccountTransaction[];
   rules: Map<string, string>;
-  matches: AssetMatch[];
-  titles: Investment[];
-  onPick: (line: BrokerTransaction) => void;
-}) {
+} & Answers) {
   const [picked, setPicked] = usePicked();
 
   const months = [...new Set(broker.map((t) => t.date.slice(0, 7)))];
@@ -272,7 +267,7 @@ export function BrokerMovements({
           totals={accountSummary(sentNow, rules).investments}
           transfers={matchTransfers(sent, bank, broker).filter((t) => t.date.startsWith(period))}
         />
-        <Purchases kinds={brokerSummary(current).kinds} matches={matches} titles={titles} onPick={onPick} />
+        <Purchases kinds={brokerSummary(current).kinds} {...answers} />
       </div>
     </section>
   );

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { AssetDifferences, BrokerMovements } from "../components/BrokerMovements";
-import { TitleModal } from "../components/titles";
+import { OriginModal } from "../components/origin";
 import { ImportButton } from "../components/importing";
 import { GapWarnings, ImportModal, dayMonth } from "../components/statements";
 import { LoadCard } from "../components/loading";
@@ -9,7 +9,8 @@ import { loadOf } from "../lib/load";
 import { Card, CardTitle, EmptyCard, PageHeader } from "../components/ui";
 import { useRates } from "../components/invest";
 import type { AccountRule, AccountTransaction, BrokerTransaction } from "../lib/account";
-import { matchAssets } from "../lib/assets";
+import { linkOf, matchAssets } from "../lib/assets";
+import { answerLabel, candidatesFor, lineOrigins } from "../lib/origin";
 import { localDay } from "../lib/coverage";
 import { fiiTotals, holdingChange, receivedDividends, sortFiis, type FiiDividend, type FiiHolding } from "../lib/fiis";
 import {
@@ -42,7 +43,7 @@ export default function InvestmentAccount() {
   const dividends = useCollection<FiiDividend>("fii_dividends_invest", { sort: "-payment_date" });
   const { list: settings, rates } = useRates();
   const [importing, setImporting] = useState(false);
-  // The line whose title is being picked.
+  // The line whose asset is being picked.
   const [tying, setTying] = useState<BrokerTransaction | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -150,6 +151,12 @@ export default function InvestmentAccount() {
     titles, // the redeemed ones too: they were bought all the same
     fiis: funds,
   });
+  const answers = {
+    origins: lineOrigins(statement, { titles, fiis: funds }, matches),
+    labelOf: (link: string) => answerLabel(link, { titles, fiis: funds }),
+    onPick: setTying,
+  };
+  const candidates = (t: BrokerTransaction) => candidatesFor(t, states, funds, rates);
   const tie = (t: BrokerTransaction, link: string) => broker.update.mutateAsync({ id: t.id, data: { link } });
 
   if (!ready) {
@@ -197,9 +204,9 @@ export default function InvestmentAccount() {
         matches={matches}
         broker={statement}
         states={states}
-        rates={rates}
+        candidates={candidates}
         onTie={tie}
-        onPick={setTying}
+        {...answers}
       />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
@@ -304,9 +311,7 @@ export default function InvestmentAccount() {
           broker={statement}
           bank={bank.list.data ?? []}
           rules={new Map(rules.list.data?.map((r) => [r.party, r.category]))}
-          matches={matches}
-          titles={titles}
-          onPick={setTying}
+          {...answers}
         />
       ) : (
         <EmptyCard message="Nenhum extrato importado.">
@@ -315,7 +320,13 @@ export default function InvestmentAccount() {
       )}
 
       {tying && (
-        <TitleModal line={tying} states={states} rates={rates} onTie={tie} onClose={() => setTying(null)} />
+        <OriginModal
+          line={tying}
+          candidates={candidates(tying)}
+          current={linkOf(tying, [...titles, ...funds])}
+          onTie={tie}
+          onClose={() => setTying(null)}
+        />
       )}
       {importing && (
         <ImportModal

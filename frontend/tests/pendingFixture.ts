@@ -117,6 +117,7 @@ const pf: PersonalData = {
     broker("tax", "2026-09-25", "IMPOSTO UM", -2, 0, "cdbearly"),
     broker("asked", "2026-09-28", "CREDITO DOIS", 77),
     broker("nofund2", "2026-10-05", "RENDIMENTO WXYZ11 10", 2.5),
+    broker("taxfund", "2026-10-05", "IMPOSTO DOIS", -0.5, 0, "fund"),
     broker("equity", "2026-10-06", "JUROS SOBRE CAPITAL PRÓPRIO EFGH3 10", 1),
     broker("lastbroker", "2026-10-10", "OUTRO", 0),
   ],
