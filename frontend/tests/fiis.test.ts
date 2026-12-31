@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { brokerKind, brokerSummary, fundIncome, type BrokerTransaction } from "../src/lib/account";
 import { statementCover } from "../src/lib/coverage";
-import { dividendNotice, fiiTotals, receivedDividends, statementDividends, type FiiHolding } from "../src/lib/fiis";
+import { dividendNotice, fiiTotals, oldPrices, priceDay, receivedDividends, statementDividends, type FiiHolding } from "../src/lib/fiis";
 
 const fund = (ticker: string): FiiHolding => ({ id: `id-${ticker}`, ticker, quantity: 10, average_price: 10, current_price: 11 });
 const ABCD = fund("ABCD11");
@@ -122,4 +122,45 @@ test("the notice stays until the month has its first import", () => {
   assert.equal(dividendNotice([], "2026-10-01"), "Os proventos chegam com o extrato da corretora.");
   assert.equal(dividendNotice(broker, "2026-10-31"), "");
   assert.equal(dividendNotice(broker, "2026-11-01"), "Proventos depois de 20/10/2026 chegam com o extrato.");
+});
+
+test("a price is old after 30 days, or when nobody told its day", () => {
+  const isOld = (quoted_at: string | undefined, today: string, more: Partial<FiiHolding> = {}) =>
+    oldPrices([{ ...ABCD, quoted_at, ...more }], today).length === 1;
+  const noon = (day: string) => `${day} 12:00:00.000Z`;
+  assert.equal(isOld(noon("2026-09-15"), "2026-10-15"), false); // 30 days
+  assert.equal(isOld(noon("2026-09-14"), "2026-10-15"), true); // 31
+  assert.equal(isOld(noon("2026-01-30"), "2026-03-01"), false); // across a short month
+  assert.equal(isOld(noon("2026-01-29"), "2026-03-01"), true);
+  for (const missing of ["", undefined]) assert.equal(isOld(missing, "2026-10-15"), true);
+  assert.equal(isOld(noon("2026-10-15"), "2026-10-15"), false);
+  assert.equal(isOld(noon("2027-10-15"), "2026-10-15"), false); // ahead of today
+  // Not held, whatever its price; and one with no price is shown at its cost.
+  assert.equal(isOld("", "2026-10-15", { quantity: 0 }), false);
+  assert.equal(isOld(noon("2026-10-15"), "2026-10-15", { current_price: 0 }), true);
+});
+
+test("the day of a price is the one typed, in any time zone", () => {
+  const zone = process.env.TZ;
+  try {
+    for (const tz of ["UTC", "America/Sao_Paulo", "Pacific/Kiritimati", "Pacific/Pago_Pago", "America/New_York"]) {
+      process.env.TZ = tz;
+      // Any time stored on a day is that day, and a change of the clock in between is not a day.
+      for (const time of ["00:00:00.000Z", "12:00:00.000Z", "23:59:59.000Z"]) {
+        const old = (day: string, today: string) => oldPrices([{ ...ABCD, quoted_at: `${day} ${time}` }], today).length;
+        assert.deepEqual([old("2026-02-20", "2026-03-22"), old("2026-02-20", "2026-03-23")], [0, 1], `${tz} ${time}`);
+      }
+    }
+  } finally {
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+  }
+});
+
+test("a price that changes is of today, and one put back keeps its day", () => {
+  const stored = { current_price: 11, quoted_at: "2026-03-12 12:00:00.000Z" };
+  assert.equal(priceDay(stored, 11.5, "2026-10-15"), "2026-10-15");
+  assert.equal(priceDay(stored, null, "2026-10-15"), "2026-10-15"); // emptied, on the way to another
+  assert.equal(priceDay(stored, 11, "2026-10-15"), "2026-03-12");
+  assert.equal(priceDay({ current_price: 11 }, 11, "2026-10-15"), "");
 });

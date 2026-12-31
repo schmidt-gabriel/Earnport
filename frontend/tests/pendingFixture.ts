@@ -135,7 +135,7 @@ const pf: PersonalData = {
     title("tesundated", "Tesouro IPCA", { kind: "tesouro", indexer: "ipca", amount: 0, applied_at: "" }),
     title("tespast", "Tesouro Selic", { kind: "tesouro", indexer: "selic", applied_at: noon("2026-07-01"), maturity: noon("2026-10-14") }),
   ],
-  fiis: [{ id: id("fund"), ticker: "ABCD11", quantity: 1, average_price: 10, current_price: 11 }],
+  fiis: [{ id: id("fund"), ticker: "ABCD11", quantity: 1, average_price: 10, current_price: 11, quoted_at: noon("2026-09-14") }],
 };
 
 export const DATA = { pj, pf };

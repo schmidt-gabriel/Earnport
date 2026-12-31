@@ -52,7 +52,7 @@ import {
 } from "./coverage";
 import { QUESTION, askedLines } from "./origin";
 import { heldTitles, NO_CREDIT, missingCredits, titleStates, type TitleStatus } from "./titles";
-import type { FiiHolding } from "./fiis";
+import { oldPrices, type FiiHolding } from "./fiis";
 import {
   RATE_KEYS,
   automaticRates,
@@ -106,6 +106,7 @@ export const anchor = {
   profit: (p: ProfitMatch) => `profit:${p.date}:${cents(p.received)}`,
   transfer: (t: TransferMatch) => `transfer:${t.date}:${cents(t.amount)}`,
   title: (inv: Pick<Investment, "id">) => `title:${inv.id}`,
+  prices: () => "prices",
   asset: (m: Pick<AssetMatch, "group" | "name" | "date" | "statement" | "registered">) => `asset:${m.group}:${m.name}:${m.date}:${cents(m.statement || m.registered)}`,
 };
 
@@ -300,6 +301,7 @@ export function personalPending(data: PersonalData, today: string): PendingItem[
     ...cardLines(data),
     ...brokerLines(data, states),
     ...titleLines(heldTitles(states), settings, today),
+    ...priceLines(data.fiis, today),
   ]);
 }
 
@@ -444,6 +446,21 @@ function rateLines(positions: Position[], settings: StoredRates, today: string):
       to: RATES_PAGE,
     }];
   });
+}
+
+// One line for all of them, as one form updates them together.
+function priceLines(fiis: FiiHolding[], today: string): Line[] {
+  const old = oldPrices(fiis, today);
+  if (!old.length) return [];
+  const [oldest] = old.flatMap((f) => f.quoted_at || []).sort();
+  const one = old.length === 1;
+  return [{
+    page: ROUTES.pf.fiis,
+    kind: "Cotação antiga",
+    label: one ? old[0].ticker : `${old.length} FIIs`,
+    detail: !oldest ? "Sem data" : `${one ? "De" : "A mais antiga de"} ${fmtDate(oldest)}`,
+    item: anchor.prices(),
+  }];
 }
 
 // `investments` are the titles held: what is past its maturity waits for the statement.

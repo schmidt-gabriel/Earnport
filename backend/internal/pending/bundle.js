@@ -1023,6 +1023,10 @@ var pending = (() => {
     return { paid, undone };
   }
   var holdingCost = (fii) => fii.quantity * fii.average_price;
+  var PRICE_DAYS = 30;
+  var oldPrices = (fiis, today) => fiis.filter(
+    ({ quantity, current_price, quoted_at }) => quantity > 0 && (!(current_price > 0) || !quoted_at || dayOf(today) - dayOf(quoted_at) > PRICE_DAYS)
+  );
 
   // src/lib/numberFormat.ts
   var KEY = "number_format";
@@ -1400,6 +1404,7 @@ var pending = (() => {
     profit: (p) => `profit:${p.date}:${cents(p.received)}`,
     transfer: (t) => `transfer:${t.date}:${cents(t.amount)}`,
     title: (inv) => `title:${inv.id}`,
+    prices: () => "prices",
     asset: (m) => `asset:${m.group}:${m.name}:${m.date}:${cents(m.statement || m.registered)}`
   };
   var formEncode = (text) => encodeURIComponent(text.replace(/[\ud800-\udfff]/gu, "�")).replace(/[!'()~]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`).replace(/%20/g, "+");
@@ -1524,7 +1529,8 @@ var pending = (() => {
       ...accountLines(data, settings),
       ...cardLines(data),
       ...brokerLines(data, states),
-      ...titleLines(heldTitles(states), settings, today)
+      ...titleLines(heldTitles(states), settings, today),
+      ...priceLines(data.fiis, today)
     ]);
   }
   function brokerLines({ broker, investments: titles, fiis }, states) {
@@ -1648,6 +1654,19 @@ var pending = (() => {
         to: RATES_PAGE
       }];
     });
+  }
+  function priceLines(fiis, today) {
+    const old = oldPrices(fiis, today);
+    if (!old.length) return [];
+    const [oldest] = old.flatMap((f) => f.quoted_at || []).sort();
+    const one = old.length === 1;
+    return [{
+      page: ROUTES.pf.fiis,
+      kind: "Cotação antiga",
+      label: one ? old[0].ticker : `${old.length} FIIs`,
+      detail: !oldest ? "Sem data" : `${one ? "De" : "A mais antiga de"} ${fmtDate(oldest)}`,
+      item: anchor.prices()
+    }];
   }
   function titleLines(investments, settings, today) {
     const rates = ratesOf(settings);

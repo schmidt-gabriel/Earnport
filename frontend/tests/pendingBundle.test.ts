@@ -27,6 +27,7 @@ test("the data the backend is checked with has every kind of line", () => {
     "/pf/conta-investimento Não está em Renda Fixa",
     "/pf/conta-investimento Não está em Tesouro Direto",
     "/pf/conta-investimento Não está no extrato",
+    "/pf/fiis Cotação antiga",
     "/pf/geral Falta importar",
     "/pf/renda-fixa Estimativa pendente",
     "/pf/renda-fixa Sem data de aplicação",

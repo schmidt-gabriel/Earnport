@@ -371,6 +371,20 @@ test("a rate gone old is told once, and only while a title is estimated with it"
   assert.deepEqual(missing.map((i) => i.kind), ["Estimativa pendente"]);
 });
 
+test("old prices of funds are one line, which leads to the button that updates them", () => {
+  const fund = (ticker: string, day: string, quantity = 1) =>
+    ({ id: ticker, ticker, quantity, average_price: 10, current_price: 11, quoted_at: day && `${day} 12:00:00.000Z` });
+  const of = (...fiis: PersonalData["fiis"]) => personal({ fiis });
+  assert.deepEqual(of(fund("ABCD11", "2026-09-15"), fund("EFGH11", "2026-01-02", 0)), []); // 30 days, and none held
+  const one = of(fund("ABCD11", "2026-09-14"), fund("EFGH11", "2026-10-01"));
+  assert.deepEqual(lines(one), [["/pf/fiis", "Cotação antiga", "ABCD11", "De 14/09/2026", undefined]]);
+  assert.equal(one[0].to, "/pf/fiis?t=prices");
+  assert.deepEqual(lines(of(fund("ABCD11", "2026-09-14"), fund("EFGH11", ""), fund("IJKL11", "2026-08-02"))), [
+    ["/pf/fiis", "Cotação antiga", "3 FIIs", "A mais antiga de 02/08/2026", undefined],
+  ]);
+  assert.deepEqual(of(fund("ABCD11", "")).map((i) => i.detail), ["Sem data"]);
+});
+
 test("the pages come in the order of the menu", () => {
   const transactions = statement(["2026-10-01", "Pix enviado para Fulano", -5]);
   const invoices = [{ id: "oct", month: "2026-10" }];
