@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { brokerKind, brokerSummary, fundIncome, type BrokerTransaction } from "../src/lib/account";
 import { statementCover } from "../src/lib/coverage";
-import { dividendNotice, fiiTotals, oldPrices, receivedDividends, statementDividends, type FiiHolding } from "../src/lib/fiis";
+import { dividendNotice, fiiTotals, oldPrices, priceDay, receivedDividends, statementDividends, type FiiHolding } from "../src/lib/fiis";
 
 const fund = (ticker: string): FiiHolding => ({ id: `id-${ticker}`, ticker, quantity: 10, average_price: 10, current_price: 11 });
 const ABCD = fund("ABCD11");
@@ -155,4 +155,12 @@ test("the day of a price is the one typed, in any time zone", () => {
     if (zone === undefined) delete process.env.TZ;
     else process.env.TZ = zone;
   }
+});
+
+test("a price that changes is of today, and one put back keeps its day", () => {
+  const stored = { current_price: 11, quoted_at: "2026-03-12 12:00:00.000Z" };
+  assert.equal(priceDay(stored, 11.5, "2026-10-15"), "2026-10-15");
+  assert.equal(priceDay(stored, null, "2026-10-15"), "2026-10-15"); // emptied, on the way to another
+  assert.equal(priceDay(stored, 11, "2026-10-15"), "2026-03-12");
+  assert.equal(priceDay({ current_price: 11 }, 11, "2026-10-15"), "");
 });

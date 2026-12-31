@@ -16,6 +16,7 @@ import {
   holdingCost,
   holdingValue,
   oldPrices,
+  priceDay,
   receivedDividends,
   sortFiis,
   tickerKey,
@@ -74,6 +75,7 @@ export default function Fiis() {
   const [editingFii, setEditingFii] = useState<FiiHolding | null>(null);
   const [editingDividend, setEditingDividend] = useState<FiiDividend | null>(null);
   const [fiiForm, setFiiForm] = useState<Record<string, string>>(emptyFii);
+  const [dayPicked, setDayPicked] = useState(false); // the date of the price, by the user
   const [dividendForm, setDividendForm] = useState<Record<string, string>>({});
   // Saving either form, and deleting a row.
   const saving = useSubmit();
@@ -111,7 +113,8 @@ export default function Fiis() {
 
   function openNewFii() {
     setEditingFii(null);
-    setFiiForm(emptyFii);
+    setFiiForm({ ...emptyFii, quoted_at: today });
+    setDayPicked(false);
     saving.reset();
     setFiiOpen(true);
   }
@@ -128,6 +131,7 @@ export default function Fiis() {
       quoted_at: toDateInput(fii.quoted_at),
       notes: fii.notes ?? "",
     });
+    setDayPicked(false);
     saving.reset();
     setFiiOpen(true);
   }
@@ -214,8 +218,8 @@ export default function Fiis() {
         tools={load.status === "ready" && fiis.length > 0 && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3 sm:max-lg:-mt-1">
             {fiis.length > 1 && <SortSelect value={sort} onChange={setSort} dateLabel="Data de cadastro" />}
-            <div data-item={anchor.prices()} className="rounded-lg">
-              <AddButton onClick={() => setPricesOpen(true)}>Atualizar cotações</AddButton>
+            <div data-item={anchor.prices()} className="rounded-lg max-sm:-ml-3">
+              <Button type="button" variant="ghost" onClick={() => setPricesOpen(true)}>Atualizar cotações</Button>
             </div>
           </div>
         )}
@@ -361,11 +365,18 @@ export default function Fiis() {
             </Field>
             <Field label="Cotação atual (R$)">
               <MoneyInput required value={fiiForm.current_price}
-                onChange={(n) => setFiiForm({ ...fiiForm, current_price: n === null ? "" : String(n) })} />
+                onChange={(n) => setFiiForm({
+                  ...fiiForm,
+                  current_price: n === null ? "" : String(n),
+                  ...(editingFii && !dayPicked && { quoted_at: priceDay(editingFii, n, today) }),
+                })} />
             </Field>
             <Field label="Data da cotação" optional>
               <Input type="date" value={fiiForm.quoted_at}
-                onChange={(e) => setFiiForm({ ...fiiForm, quoted_at: e.target.value })} />
+                onChange={(e) => {
+                  setDayPicked(true);
+                  setFiiForm({ ...fiiForm, quoted_at: e.target.value });
+                }} />
             </Field>
             <Field label="Observação" optional>
               <Input maxLength={500} value={fiiForm.notes}

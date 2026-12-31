@@ -127,6 +127,13 @@ export const oldPrices = (fiis: FiiHolding[], today: string) =>
       quantity > 0 && (!(current_price > 0) || !quoted_at || dayOf(today) - dayOf(quoted_at) > PRICE_DAYS),
   );
 
+/**
+ * The day a price being edited is of, as "YYYY-MM-DD", while nobody picks another: today
+ * once it changes, and the one stored when it is back to what it was.
+ */
+export const priceDay = (stored: Pick<FiiHolding, "current_price" | "quoted_at">, price: number | null, today: string) =>
+  price === stored.current_price ? (stored.quoted_at ?? "").slice(0, 10) : today;
+
 export type FiiSort = "date" | "name";
 
 /** "date": order of registration (`created`), oldest first, missing last; "name": ticker A-Z. */
