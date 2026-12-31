@@ -551,12 +551,11 @@ function Shell() {
             <CardIcon name="arrowLeft" size={22} className="" />
           </Link>
         )}
-        {/* The menu is closed: which side this is goes with the page's name. */}
-        <div className="min-w-0">
-          <p className="w-fit rounded bg-neutral-200 px-1.5 text-[11px]/4 font-semibold dark:bg-neutral-700">
-            {MODULE_NAME[mode]}
-          </p>
-          <p className="truncate font-medium leading-6">{page}</p>
+        {/* The menu is closed: which side this is goes before the page's name. Where the two
+            do not fit, the side wraps out of sight and the name keeps the line. */}
+        <div className="flex h-6 min-w-0 flex-row-reverse flex-wrap items-center justify-end gap-x-1.5 overflow-hidden">
+          <p className="max-w-full truncate font-medium leading-6">{page}</p>
+          <p className="rounded bg-neutral-200 px-1.5 text-[11px]/4 font-semibold dark:bg-neutral-700">{MODULE_NAME[mode]}</p>
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-1">
           <PendingChip mode={mode} />

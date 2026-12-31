@@ -113,6 +113,8 @@ export function Segmented({
   );
 }
 
+const YEAR_OF = "Ano de "; // as periodLabel says a year
+
 // Page header with the period picker: the years and, after them, the months of
 // the selected one. No month selected is the whole year; the selected month,
 // clicked again, clears, unless `monthRequired`. Without `months`, only the years.
@@ -155,10 +157,23 @@ export function PeriodHeader({
       title={title}
       subtitle={
         <>
-          <span className="font-medium text-neutral-800 dark:text-neutral-200">{shown}</span>
-          {shown && subtitle && " · "}
-          {/* The line is kept while the data loads. */}
-          {subtitle || (!shown && "\u00A0")}
+          <span className="font-medium text-neutral-800 dark:text-neutral-200">
+            {/* Beside the longest title a narrow phone has room for the year alone. */}
+            {title.length > 20 && shown.startsWith(YEAR_OF) ? (
+              <>
+                <span className="@max-[21rem]:sr-only">{YEAR_OF}</span>
+                {shown.slice(YEAR_OF.length)}
+              </>
+            ) : (
+              shown
+            )}
+          </span>
+          {subtitle && (
+            <span>
+              {shown && " · "}
+              {subtitle}
+            </span>
+          )}
         </>
       }
       section={section}
