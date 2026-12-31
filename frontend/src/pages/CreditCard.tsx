@@ -26,6 +26,7 @@ import {
   type ParsedTransaction,
 } from "../lib/card";
 import { isUnreachable } from "../lib/errors";
+import { refuseExample } from "../lib/examples";
 import { decodeText, unsureReason } from "../lib/importFile";
 import { loadOf } from "../lib/load";
 import { invoicesLabel, latestMonth, monthInText, newestFirst, periodOf } from "../lib/period";
@@ -103,7 +104,9 @@ function ImportModal({
     setError("");
     if (!file) return;
     try {
-      setParsed(parseCardCsv(decodeText(new Uint8Array(await file.arrayBuffer()))));
+      const rows = parseCardCsv(decodeText(new Uint8Array(await file.arrayBuffer())));
+      refuseExample("exemplo-cartao.csv", rows);
+      setParsed(rows);
       setMonth(monthFromFilename(file.name));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Não foi possível ler o CSV.");

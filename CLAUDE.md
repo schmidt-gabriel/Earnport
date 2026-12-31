@@ -849,6 +849,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   rows. It is closed on every opening, and opens by itself when a file is refused. The examples are
   static files (`frontend/public/exemplos`), as a home screen app on iOS may not save a file made in the browser. Their descriptions say "Exemplo",
   a statement has only two dates (so importing it by mistake removes nothing stored) and a test feeds each to its parser.
+  A file with only rows of the page's example is refused (`refuseExample`, `lib/examples.ts`), as imported rows cannot be deleted in the app.
 - **Config → Dados** holds everything about the data itself: backup JSON, the automatic copies, CSV per
   collection (`GET /api/export/collections`) and the link to the PocketBase Admin (`/_/`).
 - **Charts** are hand-rolled SVG in `components/charts.tsx` (columns grouped/stacked,

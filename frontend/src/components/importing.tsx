@@ -2,6 +2,7 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { CardIcon } from "./cardIcons";
 import { TopBarButton, useInTopBar } from "./topBar";
 import { Button } from "./ui";
+import type { ExampleFile } from "../lib/examples";
 
 // Opens the import of a page, with the icon its shortcut has in the menu. In the top bar of
 // a phone, beside the name of the page, "Importar" says enough.
@@ -23,7 +24,7 @@ export function ImportButton({ children, ...props }: ButtonHTMLAttributes<HTMLBu
 // What file an import expects, closed until asked for or until a file is `refused`: a line
 // about it and an example to download. `example` is a file of public/exemplos,
 // not one made here: the app on the home screen of an iPhone may not save those.
-export function ImportExample({ example, refused, children }: { example: string; refused: boolean; children: ReactNode }) {
+export function ImportExample({ example, refused, children }: { example: ExampleFile; refused: boolean; children: ReactNode }) {
   return (
     <details open={refused} className="group text-xs text-neutral-500 dark:text-neutral-400">
       <summary className="flex min-h-10 cursor-pointer list-none items-center gap-1.5 rounded-lg text-sm hover:text-neutral-900 dark:hover:text-neutral-100 [&::-webkit-details-marker]:hidden">

@@ -17,6 +17,7 @@ import { reload } from "../lib/useCollection";
 import { brl, fmtDate, num, pb } from "../lib/pb";
 import { anchor } from "../lib/pending";
 import { useSubmit } from "../lib/useSubmit";
+import { refuseExample } from "../lib/examples";
 import { isZip, readXlsx } from "../lib/xlsx";
 import { ImportExample } from "./importing";
 import { newestFirst } from "../lib/period";
@@ -46,21 +47,21 @@ const ACCOUNTS = {
     collection: "account_transactions_invest",
     file: "Arquivo CSV",
     accept: ".csv,text/csv",
-    example: "exemplo-conta.csv",
+    example: "exemplo-conta.csv" as const,
     hint: "Saídas com sinal de menos.",
   },
   company: {
     collection: "account_transactions",
     file: "Arquivo CSV",
     accept: ".csv,text/csv",
-    example: "exemplo-conta-cnpj.csv",
+    example: "exemplo-conta-cnpj.csv" as const,
     hint: "Saldo do dia: entradas menos saídas do dia.",
   },
   broker: {
     collection: "broker_transactions_invest",
     file: "Arquivo Excel ou CSV",
     accept: ".xlsx,.csv,text/csv",
-    example: "exemplo-conta-investimento.csv",
+    example: "exemplo-conta-investimento.csv" as const,
     hint: `Excel ou CSV, com as colunas ${new Intl.ListFormat("pt-BR").format(BROKER_COLUMNS)}.`,
   },
 };
@@ -165,6 +166,7 @@ export function ImportModal({
     let rows: StatementRow[];
     try {
       rows = await readStatement(account, file);
+      refuseExample(ACCOUNTS[account].example, rows);
     } catch (e) {
       if (picked.current === file) setError(e instanceof Error ? e.message : "Não foi possível ler o arquivo.");
       return;
