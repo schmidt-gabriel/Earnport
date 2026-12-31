@@ -848,7 +848,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
 - **An import dialog says what file it expects** (`ImportExample`): what to know about it and "Baixar exemplo", a CSV of invented
   rows. It is closed on every opening, and opens by itself when a file is refused. The examples are
   static files (`frontend/public/exemplos`), as a home screen app on iOS may not save a file made in the browser. Their descriptions say "Exemplo",
-  their days are next to each other (importing one by mistake replaces nothing) and a test feeds each to its parser.
+  a statement has only two dates (so importing it by mistake removes nothing stored) and a test feeds each to its parser.
 - **Config → Dados** holds everything about the data itself: backup JSON, the automatic copies, CSV per
   collection (`GET /api/export/collections`) and the link to the PocketBase Admin (`/_/`).
 - **Charts** are hand-rolled SVG in `components/charts.tsx` (columns grouped/stacked,

@@ -26,13 +26,13 @@ test("every example is accepted by its own import, and only by it", () => {
   }
 });
 
-test("an example says so in every row, and covers no day in between", () => {
+// The server only removes what is stored strictly between the first and last dates of a statement.
+test("an example says so in every row, and has nothing between its first and last dates", () => {
   for (const name of Object.keys(PARSERS)) {
     const [, ...rows] = textOf(name).trim().split("\n");
     for (const row of rows) assert.match(row, /exemplo/i);
   }
   for (const name of ["exemplo-conta.csv", "exemplo-conta-cnpj.csv", "exemplo-conta-investimento.csv"] as const) {
-    const days = PARSERS[name](textOf(name)).map((r) => Date.parse(r.date.slice(0, 10)) / 86_400_000);
-    assert.ok(days.at(-1)! - days[0] <= 1, name);
+    assert.equal(new Set(PARSERS[name](textOf(name)).map((r) => r.date)).size, 2, name);
   }
 });
