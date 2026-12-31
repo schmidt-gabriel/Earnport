@@ -394,7 +394,8 @@ Typed, IPCA and
 Selic empty means not informed and a typed 0 is a real 0%; CDI empty or 0 means not informed
 and the estimates fall back to `DEFAULT_CDI`, only in `ratesOf`. The
 `settings_invest` singleton is shared by Taxas, Cartão, Notificações and the investment modal: all save through `useInvestSettings` (`lib/useInvestSettings.ts`), each
-only its own fields, and the first save creates the record.
+only its own fields, and the first save creates the record. The backend writes just the ones that changed (`keepOtherSettings`), as the
+rates of Banco Central may come in at the same moment.
 
 **Tesouro Direto** (`/pf/tesouro`) is a page of its own for the third `kind` (`tesouro`), split
 from Renda Fixa by `isTesouro`. Same collection, card and form (`Investments.tsx` with the

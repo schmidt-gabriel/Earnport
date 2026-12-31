@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DEFAULT_CDI, isFetched, monthsAgo, oldSince, ratesOf, ratesToSave, storedRates, typedRate, type StoredRates } from "../src/lib/invest";
+import {
+  DEFAULT_CDI, isFetched, isTesouro, monthsAgo, oldSince, portfolioTotals, positions, ratesOf, ratesToSave,
+  storedRates, typedRate, type Investment, type StoredRates,
+} from "../src/lib/invest";
 
 test("a CDI of 0 or missing is not informed, and estimates use the default", () => {
   for (const settings of [undefined, {}, { cdi_rate: 0 }]) {
@@ -72,4 +75,34 @@ test("saving dates what was typed, and turning the update on or off loses nothin
   assert.deepEqual(ratesOf({ ...automatic, ...off }), { cdi: 14.9, ipca: 4.5, selic: 15 });
   assert.deepEqual(typedRate("cdi", 0, TODAY), { cdi_rate: 0, cdi_typed_at: "" });
   assert.deepEqual(typedRate("ipca", 0, TODAY), { ipca_rate: 0, ipca_rate_set: true, ipca_typed_at: today });
+});
+
+// Renda Fixa, Tesouro Direto and Conta investimento estimate the titles with ratesOf.
+test("the pages agree on the titles and their rates", () => {
+  const title = (id: string, more: Partial<Investment>): Investment => ({
+    id, name: id, kind: "cdb", indexer: "cdi", rate_pct: 100, amount: 1000, applied_at: day("2026-01-05"), maturity: day("2027-01-05"), ...more,
+  });
+  const all = [
+    title("cdb", {}), title("lci", { kind: "lci_lca", indexer: "ipca", rate_pct: 5 }), title("tesouro", { kind: "tesouro", indexer: "selic", rate_pct: 0 }),
+  ];
+  const fetched: StoredRates = {
+    ...TYPED, bcb_cdi: 13.65, bcb_cdi_at: day(TODAY), bcb_ipca: 4.82, bcb_ipca_at: day(TODAY), bcb_selic: 13.75, bcb_selic_at: day(TODAY),
+  };
+  const now = new Date(2026, 9, 15, 12);
+  const total = (titles: Investment[], s: StoredRates) => portfolioTotals(positions(titles, ratesOf(s), now));
+  const results = [fetched, { ...fetched, rates_mode: "manual" as const }].map((s) => {
+    const [fixed, tesouro, account] = [all.filter((i) => !isTesouro(i)), all.filter(isTesouro), all].map((titles) => total(titles, s));
+    assert.equal(account.amount, 3000);
+    assert.ok(Math.abs(fixed.result + tesouro.result - account.result) < 1e-9);
+    return account.result;
+  });
+  assert.notEqual(results[0], results[1]); // they do follow them
+});
+
+test("saving Taxas sends nothing of the notices nor of Banco Central", () => {
+  for (const automatic of [true, false])
+    for (const rates_mode of ["auto", "manual"] as const)
+      for (const typed of [{}, { cdi: 13, ipca: null, selic: 14 }])
+        for (const key of Object.keys(ratesToSave({ ...TYPED, rates_mode }, automatic, typed, TODAY)))
+          assert.match(key, /^(rates_mode|bcb_waiting_since|(cdi|ipca|selic)_(rate|rate_set|typed_at))$/);
 });

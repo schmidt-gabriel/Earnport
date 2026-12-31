@@ -67,6 +67,7 @@ func Register(app core.App) {
 		return e.Next()
 	})
 	keepOnePeriod(app)
+	keepOtherSettings(app)
 	var routine sync.Mutex // startup, cron and "Rodar agora" take turns
 	runAutoRegister := func() routineResult {
 		routine.Lock()
