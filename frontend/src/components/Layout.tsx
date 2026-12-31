@@ -443,7 +443,7 @@ function PendingChip({ mode }: { mode: Module }) {
     <Link
       to={to}
       data-pending
-      className="flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-lg px-2 text-sm text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800"
+      className="flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-lg px-2 text-sm text-neutral-600 group-has-[[data-place]:empty]/bar:-mr-2 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800"
     >
       <span className="hidden items-center gap-1.5 group-has-[[data-place]:empty]/bar:flex">
         {/* On the narrowest phones Voltar needs the room: the icon stands for the name. */}
@@ -512,7 +512,8 @@ function Shell() {
   const page = pageName(pathname) ?? "Earnport";
   return (
     <div className="min-h-screen bg-neutral-50 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
-      <header className="group/bar sticky top-0 z-30 flex h-[calc(4rem+env(safe-area-inset-top))] items-center gap-1 border-b border-neutral-200 bg-white pl-[calc(0.875rem+env(safe-area-inset-left))] pr-2 pt-[env(safe-area-inset-top)] lg:hidden dark:border-neutral-800 dark:bg-neutral-900">
+      {/* On the right it ends where the page's content does. */}
+      <header className="group/bar sticky top-0 z-30 flex h-[calc(4rem+env(safe-area-inset-top))] items-center gap-1 border-b border-neutral-200 bg-white pl-[calc(0.875rem+env(safe-area-inset-left))] pr-[calc(1rem+env(safe-area-inset-right))] pt-[env(safe-area-inset-top)] sm:pr-[calc(1.5rem+env(safe-area-inset-right))] lg:hidden dark:border-neutral-800 dark:bg-neutral-900">
         <button
           ref={menuButton}
           type="button"
