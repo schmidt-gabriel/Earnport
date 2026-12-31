@@ -24,6 +24,7 @@ Single-user app (owner only). The UI uses "Earnport · CNPJ" and "Earnport · CP
 │   └── internal/
 │       ├── tax/     # Lucro Presumido engine + tests
 │       ├── fx/      # USD/BRL exchange rate client (AwesomeAPI)
+│       ├── bcb/     # reference rates client (Banco Central)
 │       └── api/     # custom endpoints (/api/tax, /api/fx, /api/export)
 ├── docs/            # database diagrams
 ├── frontend/        # SPA (Vite)
@@ -92,6 +93,9 @@ docker compose pull && docker compose up -d    # the same to update
 - **Backend address:** the frontend looks `EARNPORT_BACKEND_URL` up in DNS while running, so the
   backend can be recreated alone. It has to be a name the container's DNS knows (a Compose service,
   a full name on Kubernetes) or an IP, with no path or trailing slash; `/etc/hosts` and `extra_hosts` are not read.
+- **Outgoing requests:** the backend asks `economia.awesomeapi.com.br` for the USD/BRL rate and, once a day,
+  `api.bcb.gov.br` for the CDI, IPCA and Selic (see **Taxas de referência**), and calls the webhook, if set. Nothing of
+  yours goes to the first two. Without access to them the app works all the same, with the values typed or last read.
 - **HTTPS:** not included. Put a reverse proxy in front before opening it beyond your network.
 
 ### Local (without Docker)
@@ -136,8 +140,8 @@ The old `FABE_MASTER_*` variables remain accepted during migration.
   cadastrados.
 - **Renda Fixa** (`/pf/renda-fixa`): CDB e LCI/LCA com taxa CDI, IPCA + taxa ou prefixada.
   O valor aplicado aparece em destaque. CDI,
-  IPCA e Selic ficam em Config → Taxas; as estimativas de IPCA e Selic também podem ser
-  informadas no modal do investimento.
+  IPCA e Selic ficam em Config → Taxas; informados à mão, IPCA e Selic também podem ser
+  editados no modal do investimento.
 - **Tesouro Direto** (`/pf/tesouro`): títulos do Tesouro Direto (Selic, IPCA + taxa ou
   prefixado), separados da renda fixa.
 - **Fundos Imobiliários** (`/pf/fiis`): informe manualmente ticker, cotas, preço médio,
@@ -146,6 +150,23 @@ The old `FABE_MASTER_*` variables remain accepted during migration.
 
 Uma possível evolução futura é atualizar cotações e importar proventos
 automaticamente. A versão atual usa somente os valores informados pelo usuário.
+
+## Taxas de referência
+
+Em Config → Taxas, "Atualizar pelo Banco Central" vem ligado: o servidor busca as taxas uma vez por dia, às 06:00 e ao
+iniciar, nas séries públicas do Banco Central (SGS). O pedido leva só o número da série e as datas.
+
+| Taxa | Série | Nome no SGS |
+|---|---|---|
+| CDI | 4389 | Taxa de juros - CDI anualizada base 252 (% a.a.) |
+| Selic | 432 | Taxa de juros - Meta Selic definida pelo Copom (% a.a.) |
+| IPCA | 13522 | IPCA - em 12 meses (%), o acumulado até o último mês divulgado, não uma projeção |
+
+- As taxas digitadas ficam guardadas: valem até a primeira busca dar certo e voltam ao desligar.
+- Se o Banco Central não responde, ou responde algo sem sentido, fica o último valor bom.
+- Pendências mostra "Taxa antiga" quando um título em carteira usa uma taxa digitada há mais de 90 dias ou, no automático,
+  sem resposta do Banco Central há mais de 10. Taxa digitada antes desta versão só conta a partir do próximo "Salvar";
+  salvar sem mudar nada confirma as três.
 
 ## Avisos
 
