@@ -140,12 +140,12 @@ The old `FABE_MASTER_*` variables remain accepted during migration.
   informadas no modal do investimento.
 - **Tesouro Direto** (`/pf/tesouro`): títulos do Tesouro Direto (Selic, IPCA + taxa ou
   prefixado), separados da renda fixa.
-- **Fundos Imobiliários** (`/pf/fiis`): informe manualmente ticker, cotas, preço médio,
-  cotação e proventos recebidos. A tela mostra o valor atual, a variação de
-  preço e o histórico de proventos.
+- **Fundos Imobiliários** (`/pf/fiis`): informe manualmente ticker, cotas, preço médio
+  e cotação. Os proventos vêm do extrato da corretora, importado em Conta
+  investimento. A tela mostra o valor atual, a variação de preço e o histórico de
+  proventos. Os digitados em versões anteriores só valem nos dias sem extrato.
 
-Uma possível evolução futura é atualizar cotações e importar proventos
-automaticamente. A versão atual usa somente os valores informados pelo usuário.
+Uma possível evolução futura é atualizar as cotações automaticamente.
 
 ## Avisos
 

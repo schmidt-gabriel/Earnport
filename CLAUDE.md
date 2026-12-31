@@ -163,7 +163,7 @@ holds against what is stored and, from an append rolled back (`tryAppend`), how 
   warns when an append would nearly double a kind (`backupGain`: 80% or more of five or more records).
 - **Append** never changes what is stored: a record is skipped when its id is there, or its unique key (`uniqueKeys`: the
   settings are one record, a quarter's taxes, ticker, invoice month, the name of a rule), and what refers to it hangs from the stored
-  one. Statement rows and dividends get new ids on every reimport, so they are compared by content (`rowKeys`), equal
+  one. Statement rows get new ids on every reimport, so they and the typed dividends are compared by content (`rowKeys`), equal
   ones counted. An invoice that has purchases stored takes none from the file. A new unique index needs a line in `uniqueKeys` (a
   test checks), and a new collection one in `exportable`.
 
@@ -232,7 +232,8 @@ pending_notice_side both|pj|pf (empty = both), app_url (origin only, for the lin
 `notifications_invest` (key unique, event, sent_at: log of webhook notices
 already delivered and of the last week whose pending count was dealt with; operational, left out of exports),
 `fiis_invest` (ticker, quantity, average_price, current_price, quoted_at,
-broker), `fii_dividends_invest` (fii relation, payment_date, amount),
+broker), `fii_dividends_invest` (fii relation, payment_date, amount: dividends typed by hand, no longer created; see
+**Fundos Imobiliários**),
 `card_invoices_invest` (month "YYYY-MM", unique, paid_elsewhere), `card_transactions_invest` (invoice
 relation, date, merchant, holder, amount, installment, installments, category),
 `card_rules_invest` (merchant normalized and unique, category),
@@ -440,12 +441,22 @@ a gross/net/IR breakdown out. Rules:
 
 **Fundos Imobiliários** (`/pf/fiis`, FIIs below) is the renda variável page. Each holding is a snapshot of
 its ticker, number of cotas, average purchase price and manually entered quote.
-The FII broker field suggests brokers already used in either CPF portfolio.
-Cash distributions are separate dated records, linked to the FII. The page
-shows market value, unrealized price change and received distributions without
-combining distributions into the price change. Both CPF collections are exported
-and imported with backups. Automatic quotes and distribution imports are a
-possible future feature; this version keeps both inputs manual.
+The FII broker field suggests brokers already used in either CPF portfolio. The page
+shows market value, unrealized price change and received dividends without
+combining dividends into the price change. Positions, average price and quote are typed, as the statement's purchase
+lines say none of them. **Dividends come from the broker's statement**, read from its lines on display and never stored:
+- `receivedDividends` (`lib/fiis.ts`, pure) is the only list of them, for the page and for "Proventos recebidos" on Conta
+  investimento. For the days the statements cover the lines are the only source. A record of `fii_dividends_invest`, typed
+  before this, counts only outside them, where the row says "Digitado" and can still be edited or deleted; a covered one is
+  ignored, never deleted. Nothing creates new ones.
+- `statementCover` (`lib/coverage.ts`): not covered are the days before the first line, after the last, inside a jump of the balances
+  (`statementGaps`) and in a month with no line at all. The days at the ends may have been cut partway, so there, and outside, a
+  typed record gives way only to a line of the same payment: same fund and day, or same fund and amount within 5 days.
+- `fundIncome` (`lib/account.ts`) tells a line by its text: "Rendimento" and one ticker ending in 11 to 15. JCP, Tesouro coupons, taxes,
+  amortizations and corrections never are, and a "dividendo", or one naming a debenture or CRI, only if its fund is registered,
+  since stock units end in 11 too. A reversal (negative, same fund and amount) takes out the payment it undoes; any other
+  negative line is ignored. The quantity at the end of the line is not checked: it is of the record date, and only today's is known.
+- A fund that pays and is not registered counts in the total and is told, one line per fund, in "Não bate com o extrato", in Pendências and in the list.
 
 **Cartão** (`/pf/cartao`) shows credit card invoices imported from the bank's CSV
 (`Data;Estabelecimento;Portador;Valor;Parcela`). `lib/card.ts` (pure) parses it in the
@@ -500,7 +511,7 @@ was earned. Its period picker affects only "Movimentação" and opens on the lat
 transfers paired between the two statements. "Não bate com o extrato" (`lib/assets.ts`, pure, read only; hidden when all matches)
 closes the chain Distribuição de lucros -> Conta -> Conta investimento -> assets: purchases
 against Renda Fixa and Tesouro (exact amount, days apart, or one title bought in parts) and FIIs (cost
-within 0,1%, since the notes carry fees) and distributions per ticker. The page adds the
+within 0,1%, since the notes carry fees), and the funds that pay dividends against the registered ones. The page adds the
 statement's last balance to "Valor atual". "Distribuição de lucros" pairs `profit_distributions` (net of IRRF) with what
 arrived, read only: whoever sent exactly a registered amount on its day is taken as the
 company, so any other transfer from them shows as "Sem registro no CNPJ". A registered distribution
@@ -833,7 +844,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
 - Every delete asks first, naming the item (what it is and its date or amount, never "este registro"): `confirmDelete` in `lib/confirm.ts`.
 - **One standard for every page.** A new page takes these pieces; a rule that does not fit changes here first, not on one page.
   - *Header:* `PageHeader` (`PeriodHeader` with a period). What adds stands beside the title, at the top right, on the
-    phone too: `AddButton` ("+ Adicionar"; only FIIs, with two kinds, names them) or `ImportButton` for a file. What only
+    phone too: `AddButton` ("+ Adicionar") or `ImportButton` for a file. What only
     changes the view (`SortSelect`) is `tools`. The tab says "Conta · CPF · Earnport" (`Shell` in `Layout.tsx`, from `PAGE_NAME`).
   - *Titles by role:* page `text-2xl`, group of cards `text-lg`, card `CardTitle` (`as="h3"` inside a group that has an h2), a record on its own card `text-base`. Figures
     on top of a page are `StatCards`, with an icon each: four in a row, five as two and a last row of three (`inColumns`). Config sections
