@@ -1,7 +1,9 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"reflect"
 	"slices"
@@ -326,4 +328,215 @@ func TestImportKeepsTheBillsNotice(t *testing.T) {
 			t.Errorf("%s: %v %v, want %q", c.mode, s, err, c.want)
 		}
 	}
+}
+
+// day is a clock that starts at an hour and only moves when told to.
+type day struct {
+	mu  sync.Mutex
+	now time.Time
+}
+
+func (d *day) read() time.Time { d.mu.Lock(); defer d.mu.Unlock(); return d.now }
+func (d *day) set(now time.Time) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.now = now
+}
+
+const quick = 10 * time.Millisecond // between tries, here
+
+// retrying is a notifier that tries again soon, by its own clock, with one bill due and
+// the webhook down.
+func retrying(t *testing.T) (core.App, *inbox, *billsNotifier, *day) {
+	t.Helper()
+	app, in, n := billsApp(t)
+	addBill(t, app, "Curso", "2026-10-15", nil)
+	in.answer(http.StatusBadGateway)
+	clock := &day{now: at("2026-10-15", 6)}
+	n.every, n.clock = quick, clock.read
+	return app, in, n, clock
+}
+
+func (in *inbox) count() int {
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	return len(in.bodies)
+}
+
+// recover brings the webhook back and forgets what it refused.
+func (in *inbox) recover() {
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	in.status, in.bodies = http.StatusOK, nil
+}
+
+func (n *billsNotifier) waiting() bool {
+	n.retryMu.Lock()
+	defer n.retryMu.Unlock()
+	return n.retry != nil
+}
+
+func eventually(t *testing.T, what string, ok func() bool) {
+	t.Helper()
+	for deadline := time.Now().Add(10 * time.Second); !ok(); time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("never happened: " + what)
+		}
+	}
+}
+
+// settle waits for the last try, and for some more time than another would take.
+func (n *billsNotifier) settle(t *testing.T) {
+	t.Helper()
+	eventually(t, "no more tries", func() bool {
+		n.running.Lock()
+		defer n.running.Unlock()
+		return !n.waiting()
+	})
+	time.Sleep(5 * quick)
+}
+
+func TestBillsNoticeRetriesDuringTheDay(t *testing.T) {
+	app, in, n, _ := retrying(t)
+	n.run(t, at("2026-10-15", 6))
+	eventually(t, "more tries", func() bool { return in.count() >= 3 })
+	in.recover()
+	n.settle(t)
+	in.expectTexts(t, "delivered once", "Earnport: 1 conta vence hoje.")
+	if logged, _ := app.CountRecords("notifications_invest"); logged != 1 {
+		t.Errorf("%d recorded", logged)
+	}
+	// A bill added later waits for a run: nothing is scanning.
+	addBill(t, app, "Outro", "2026-10-15", nil)
+	time.Sleep(5 * quick)
+	in.expect(t, "no scan", 1)
+}
+
+func TestBillsNoticeRetriesOnlyThatDay(t *testing.T) {
+	_, in, n, clock := retrying(t)
+	n.every = 0 // an hour
+	n.run(t, at("2026-10-15", 22))
+	if !n.waiting() {
+		t.Error("no try left for 23:00")
+	}
+	n.run(t, at("2026-10-15", 23))
+	if n.waiting() {
+		t.Error("a try left for the day after")
+	}
+	n.every = quick
+	n.run(t, at("2026-10-15", 6))
+	clock.set(at("2026-10-16", 0))
+	time.Sleep(5 * quick)
+	in.recover()
+	time.Sleep(5 * quick)
+	in.expect(t, "the day after", 0)
+}
+
+func TestBillsNoticeRetriesAFailedCheck(t *testing.T) {
+	_, in, n, _ := retrying(t)
+	in.recover()
+	n.timeout = time.Nanosecond
+	n.run(t, at("2026-10-15", 6))
+	if !n.waiting() {
+		t.Error("no try left")
+	}
+	n.running.Lock()
+	n.timeout = time.Minute
+	n.running.Unlock()
+	// The try that found the lock taken, if one did, leaves it to who had it.
+	n.run(t, at("2026-10-15", 7))
+	n.settle(t)
+	in.expect(t, "after the check", 1)
+}
+
+func TestBillsNoticeStopsWhenTurnedOff(t *testing.T) {
+	for name, off := range map[string]map[string]any{"off": {"bills_notice": "off"}, "without a webhook": {"notification_webhook_url": ""}} {
+		t.Run(name, func(t *testing.T) {
+			app, in, n, _ := retrying(t)
+			n.run(t, at("2026-10-15", 6))
+			set(t, app, off)
+			n.settle(t)
+			in.recover()
+			time.Sleep(5 * quick)
+			in.expect(t, "turned off", 0)
+		})
+	}
+}
+
+// The tries, "Rodar agora" and a restart of the timer at the same moment deliver it once.
+func TestBillsNoticeRetriesOneAtATime(t *testing.T) {
+	_, in, n, _ := retrying(t)
+	n.every = time.Millisecond
+	var all sync.WaitGroup
+	many := func() {
+		for range 8 {
+			all.Go(func() { _, _ = n.start(at("2026-10-15", 9)) })
+		}
+	}
+	many()
+	eventually(t, "tries", func() bool { return in.count() >= 3 })
+	in.recover()
+	many()
+	all.Wait()
+	n.settle(t)
+	in.expect(t, "all at once", 1)
+}
+
+// Delivered and then not recorded, it is not sent again: only the record is tried.
+func TestBillsNoticeDeliveredButNotRecorded(t *testing.T) {
+	app, in, n, _ := retrying(t)
+	in.recover()
+	var mu sync.Mutex
+	refused := 0
+	broken := true
+	app.OnRecordCreate("notifications_invest").BindFunc(func(e *core.RecordEvent) error {
+		mu.Lock()
+		defer mu.Unlock()
+		if broken {
+			refused++
+			return errors.New("disk full")
+		}
+		return e.Next()
+	})
+	n.run(t, at("2026-10-15", 6))
+	eventually(t, "more tries", func() bool { mu.Lock(); defer mu.Unlock(); return refused >= 3 })
+	mu.Lock()
+	broken = false
+	mu.Unlock()
+	n.settle(t)
+	in.expect(t, "recorded late", 1)
+	if logged, _ := app.CountRecords("notifications_invest"); logged != 1 {
+		t.Errorf("%d recorded", logged)
+	}
+}
+
+// The weekly notice is still tried again only by the routine.
+func TestBillsRetryLeavesTheWeeklyNoticeAlone(t *testing.T) {
+	app, in, n, clock := retrying(t)
+	addBill(t, app, "Atrasada", "2026-10-01", nil)
+	weekly := newNotifier(t, app)
+	weekly.run(t, at("2026-10-08", 10))
+	clock.set(at("2026-10-15", 7))
+	runRoutine(app, http.DefaultClient, weekly, n, at("2026-10-15", 6))
+	weekly.running.Lock()
+	weekly.running.Unlock()
+	eventually(t, "both refused, and the bills again", func() bool { return in.count() >= 4 })
+	in.recover()
+	n.settle(t)
+	in.expectTexts(t, "the bills alone", "Earnport: 1 conta vence hoje.")
+	weekly.run(t, at("2026-10-16", 6))
+	in.expect(t, "the next routine", 2)
+}
+
+func TestBillsNoticeStopsWithTheApp(t *testing.T) {
+	_, in, n, _ := retrying(t)
+	ctx, stop := context.WithCancel(t.Context())
+	n.ctx = ctx
+	n.run(t, at("2026-10-15", 6))
+	stop()
+	n.running.Lock()
+	n.running.Unlock()
+	in.recover()
+	time.Sleep(5 * quick)
+	in.expect(t, "stopped", 0)
 }

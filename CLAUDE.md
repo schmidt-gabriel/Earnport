@@ -660,8 +660,9 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   link to Geral. `billsToAnnounce` (`lib/bills.ts`, run by `internal/pending`) picks them from `monthBills`, the list of
   "Próximos pagamentos", so both agree, without what is paid automatically; the DARFs get the same preview of the
   assessment as Geral, which locks nothing. Each bill is logged under `bill:<key>:<due date>:<days>` once delivered: another run tells only what is
-  new, and a changed due date tells it again. A failed POST is tried again by the next run of the same day;
-  nothing is told about a day that is over. It takes seconds, so it runs in the background as the weekly one.
+  new, and a changed due date tells it again. After a failed POST or check a timer tries again
+  every hour (`billsRetry`) until it goes out, the notice is turned off or the day ends; without a failure there is no timer. What was delivered but
+  could not be recorded is not sent again. Nothing is told about a day that is over. It takes seconds, so it runs in the background as the weekly one.
   Last comes the **weekly notice of what is pending** (`api/pending.go`): on Mondays from 06:00 on, or at the next run of
   that week when the server was off, `{event: "pending.weekly", text, total, url, pages: [{side, page, count}]}`. It is
   **only counts, never a name, date or amount**. Nothing pending sends nothing. `pending:<ISO week>` in
