@@ -73,8 +73,8 @@ const purchase = (id_: string, invoice: string, day: string, merchant: string, a
   installment: 0, installments: 0, category: "",
 });
 let idle = 0;
-const broker = (id_: string, day: string, description: string, amount: number, jump = 0) =>
-  ({ id: id(id_), date: noon(day), position: 0, description, amount, balance: (idle += amount + jump) });
+const broker = (id_: string, day: string, description: string, amount: number, jump = 0, link = "") =>
+  ({ id: id(id_), date: noon(day), position: 0, description, amount, balance: (idle += amount + jump), link: link && id(link) });
 const title = (id_: string, name: string, more: object) => ({
   id: id(id_), name, kind: "cdb" as const, indexer: "cdi" as const, rate_pct: 100, cdi_pct: 100, liquidity: "maturity" as const,
   amount: 100, applied_at: noon("2026-08-20"), maturity: noon("2030-01-02"), ...more,
@@ -115,17 +115,27 @@ const pf: PersonalData = {
     broker("cdbnew", "2026-09-18", "COMPRA | CDB NOVO", -55),
     broker("tesouro", "2026-09-19", "COMPRA | TESOURO NOVO", -65),
     broker("fund", "2026-09-20", "RENDIMENTO ABCD11 PAPEL", 3, 5),
+    broker("nofund1", "2026-09-21", "RENDIMENTO WXYZ11 10", 2),
+    // Redeemed early, with its tax apart, and a credit nobody tied.
+    broker("credit", "2026-09-25", "CREDITO UM", 108, 0, "cdbearly"),
+    broker("tax", "2026-09-25", "IMPOSTO UM", -2, 0, "cdbearly"),
+    broker("asked", "2026-09-28", "CREDITO DOIS", 77),
+    broker("nofund2", "2026-10-05", "RENDIMENTO WXYZ11 10", 2.5),
+    broker("taxfund", "2026-10-05", "IMPOSTO DOIS", -0.5, 0, "fund"),
+    broker("equity", "2026-10-06", "JUROS SOBRE CAPITAL PRÓPRIO EFGH3 10", 1),
     broker("lastbroker", "2026-10-10", "OUTRO", 0),
   ],
   investments: [
     title("cdbum", "CDB UM", {}),
     title("cdbundated", "LCI sem data", { kind: "lci_lca", indexer: "ipca", applied_at: "" }),
     title("cdbpast", "LCI vencida", { kind: "lci_lca", applied_at: noon("2026-07-01"), maturity: noon("2026-10-14") }),
+    title("cdbearly", "CDB resgatado", { indexer: "ipca", applied_at: noon("2026-07-01") }),
+    title("cdbnocredit", "CDB sem crédito", { indexer: "ipca", applied_at: noon("2026-07-01"), maturity: noon("2026-09-22") }),
+    title("cdbabsent", "CDB ausente", { amount: 45, applied_at: noon("2026-09-30") }),
     title("tesundated", "Tesouro IPCA", { kind: "tesouro", indexer: "ipca", amount: 0, applied_at: "" }),
     title("tespast", "Tesouro Selic", { kind: "tesouro", indexer: "selic", applied_at: noon("2026-07-01"), maturity: noon("2026-10-14") }),
   ],
   fiis: [{ id: id("fund"), ticker: "ABCD11", quantity: 1, average_price: 10, current_price: 11 }],
-  dividends: [{ id: id("dividend"), fii: id("fund"), payment_date: noon("2026-10-05"), amount: 4 }],
 };
 
 export const DATA = { pj, pf };

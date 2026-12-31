@@ -344,7 +344,7 @@ func TestPendingCheckReadsAsTheApp(t *testing.T) {
 		"account_rules_invest": pf["rules"], "card_invoices_invest": pf["invoices"],
 		"card_transactions_invest": pf["purchases"], "card_rules_invest": pf["cardRules"],
 		"settings_invest": pf["settings"], "broker_transactions_invest": pf["broker"],
-		"investments_invest": pf["investments"], "fiis_invest": pf["fiis"], "fii_dividends_invest": pf["dividends"],
+		"investments_invest": pf["investments"], "fiis_invest": pf["fiis"],
 	})
 	if err != nil {
 		t.Fatal(err)

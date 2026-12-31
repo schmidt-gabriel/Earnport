@@ -1,3 +1,6 @@
+import { cents, dayOf, fundIncome, type BrokerTransaction } from "./account";
+import { statementCover } from "./coverage";
+import { fmtDate, newestFirst } from "./period";
 import type { BaseRecord } from "./types";
 
 export interface FiiHolding extends BaseRecord {
@@ -11,11 +14,91 @@ export interface FiiHolding extends BaseRecord {
   notes?: string;
 }
 
+/** Typed by hand, from before dividends were read from the statement. */
 export interface FiiDividend extends BaseRecord {
   fii: string;
   payment_date: string;
   amount: number;
   notes?: string;
+}
+
+export interface Dividend {
+  id: string;
+  ticker: string;
+  date: string;
+  amount: number;
+  typed?: FiiDividend; // set when the statement does not reach its day
+}
+
+/** How a ticker is compared: typed as "abcd11" it is still ABCD11. */
+export const tickerKey = (ticker: string) => ticker.trim().toUpperCase();
+
+/**
+ * The dividends the broker's statement shows, oldest first. One taken back later is left
+ * out with its reversal, a negative line of the same fund and amount: both are `undone`.
+ * A line somebody answered for counts as told, whatever its text or sign, and not by its text.
+ */
+export function readDividends(broker: BrokerTransaction[], fiis: Pick<FiiHolding, "id" | "ticker">[]) {
+  const registered = new Set(fiis.map((f) => tickerKey(f.ticker)));
+  const tickers = new Map(fiis.map((f) => [f.id, tickerKey(f.ticker)]));
+  let paid: Dividend[] = [];
+  const reversed: Dividend[] = [];
+  const undone: string[] = [];
+  for (const { id, date, amount, description, link } of broker) {
+    if (link) {
+      const ticker = tickers.get(link);
+      if (ticker !== undefined && cents(amount)) paid.push({ id, ticker, date, amount });
+      continue;
+    }
+    const income = fundIncome(description);
+    if (!income || !(income.sure || registered.has(income.ticker))) continue;
+    const line = { id, ticker: income.ticker, date, amount };
+    if (amount < 0) reversed.push(line);
+    else if (amount > 0 && !income.reversal) paid.push(line);
+  }
+  for (const r of reversed) {
+    const payment = paid
+      .filter((d) => d.ticker === r.ticker && cents(d.amount) === -cents(r.amount) && dayOf(d.date) <= dayOf(r.date))
+      .at(-1);
+    if (!payment) continue;
+    paid = paid.filter((d) => d !== payment);
+    undone.push(payment.id, r.id);
+  }
+  return { paid, undone };
+}
+
+export const statementDividends = (broker: BrokerTransaction[], fiis: Pick<FiiHolding, "id" | "ticker">[]) =>
+  readDividends(broker, fiis).paid;
+
+// The payment day typed may be off by a weekend or a holiday.
+const SAME_PAYMENT_DAYS = 5;
+
+/**
+ * Every dividend received, newest first. The statement is the only source for the days it
+ * covers; a typed record counts only outside them. On a day that may be cut short, and
+ * around it, it gives way to the line of the same payment.
+ */
+export function receivedDividends(broker: BrokerTransaction[], fiis: FiiHolding[], typed: FiiDividend[]): Dividend[] {
+  const lines = statementDividends(broker, fiis);
+  const cover = statementCover(broker);
+  const tickers = new Map(fiis.map((f) => [f.id, tickerKey(f.ticker)]));
+  const used = typed.flatMap((record): Dividend[] => {
+    const { id, payment_date: date, amount } = record;
+    const ticker = tickers.get(record.fii) ?? "";
+    const told = lines.some((l) => {
+      const apart = Math.abs(dayOf(l.date) - dayOf(date));
+      return l.amount > 0 && l.ticker === ticker && (apart === 0 || (apart <= SAME_PAYMENT_DAYS && cents(l.amount) === cents(amount)));
+    });
+    return told || cover(date) === "full" ? [] : [{ id, ticker, date, amount, typed: record }];
+  });
+  return newestFirst([...lines, ...used], (d) => d.date);
+}
+
+/** Said until the first import of the month (`today` is "YYYY-MM-DD"), "" after it. */
+export function dividendNotice(broker: BrokerTransaction[], today: string) {
+  const last = broker.at(-1)?.date;
+  if (!last) return "Os proventos chegam com o extrato da corretora.";
+  return last.slice(0, 7) < today.slice(0, 7) ? `Proventos depois de ${fmtDate(last)} chegam com o extrato.` : "";
 }
 
 export const holdingCost = (fii: FiiHolding) => fii.quantity * fii.average_price;
@@ -46,7 +129,7 @@ export function sortFiis(list: FiiHolding[], sort: FiiSort = "date"): FiiHolding
   );
 }
 
-export function fiiTotals(holdings: FiiHolding[], dividends: FiiDividend[]) {
+export function fiiTotals(holdings: FiiHolding[], dividends: { amount: number }[]) {
   const cost = holdings.reduce((sum, fii) => sum + holdingCost(fii), 0);
   const value = holdings.reduce((sum, fii) => sum + holdingValue(fii), 0);
   return {

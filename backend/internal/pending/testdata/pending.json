@@ -453,7 +453,8 @@
      "position": 0,
      "description": "COMPRA | CDB UM",
      "amount": -90,
-     "balance": -90
+     "balance": -90,
+     "link": ""
     },
     {
      "id": "arrived00000000",
@@ -461,7 +462,8 @@
      "position": 0,
      "description": "TED RECEBIDA",
      "amount": 40,
-     "balance": -50
+     "balance": -50,
+     "link": ""
     },
     {
      "id": "nobody000000000",
@@ -469,7 +471,8 @@
      "position": 0,
      "description": "TED RECEBIDA",
      "amount": 33,
-     "balance": -17
+     "balance": -17,
+     "link": ""
     },
     {
      "id": "cdbnew000000000",
@@ -477,7 +480,8 @@
      "position": 0,
      "description": "COMPRA | CDB NOVO",
      "amount": -55,
-     "balance": -72
+     "balance": -72,
+     "link": ""
     },
     {
      "id": "tesouro00000000",
@@ -485,7 +489,8 @@
      "position": 0,
      "description": "COMPRA | TESOURO NOVO",
      "amount": -65,
-     "balance": -137
+     "balance": -137,
+     "link": ""
     },
     {
      "id": "fund00000000000",
@@ -493,7 +498,71 @@
      "position": 0,
      "description": "RENDIMENTO ABCD11 PAPEL",
      "amount": 3,
-     "balance": -129
+     "balance": -129,
+     "link": ""
+    },
+    {
+     "id": "nofund100000000",
+     "date": "2026-09-21 12:00:00.000Z",
+     "position": 0,
+     "description": "RENDIMENTO WXYZ11 10",
+     "amount": 2,
+     "balance": -127,
+     "link": ""
+    },
+    {
+     "id": "credit000000000",
+     "date": "2026-09-25 12:00:00.000Z",
+     "position": 0,
+     "description": "CREDITO UM",
+     "amount": 108,
+     "balance": -19,
+     "link": "cdbearly0000000"
+    },
+    {
+     "id": "tax000000000000",
+     "date": "2026-09-25 12:00:00.000Z",
+     "position": 0,
+     "description": "IMPOSTO UM",
+     "amount": -2,
+     "balance": -21,
+     "link": "cdbearly0000000"
+    },
+    {
+     "id": "asked0000000000",
+     "date": "2026-09-28 12:00:00.000Z",
+     "position": 0,
+     "description": "CREDITO DOIS",
+     "amount": 77,
+     "balance": 56,
+     "link": ""
+    },
+    {
+     "id": "nofund200000000",
+     "date": "2026-10-05 12:00:00.000Z",
+     "position": 0,
+     "description": "RENDIMENTO WXYZ11 10",
+     "amount": 2.5,
+     "balance": 58.5,
+     "link": ""
+    },
+    {
+     "id": "taxfund00000000",
+     "date": "2026-10-05 12:00:00.000Z",
+     "position": 0,
+     "description": "IMPOSTO DOIS",
+     "amount": -0.5,
+     "balance": 58,
+     "link": "fund00000000000"
+    },
+    {
+     "id": "equity000000000",
+     "date": "2026-10-06 12:00:00.000Z",
+     "position": 0,
+     "description": "JUROS SOBRE CAPITAL PRÓPRIO EFGH3 10",
+     "amount": 1,
+     "balance": 59,
+     "link": ""
     },
     {
      "id": "lastbroker00000",
@@ -501,7 +570,8 @@
      "position": 0,
      "description": "OUTRO",
      "amount": 0,
-     "balance": -129
+     "balance": 59,
+     "link": ""
     }
    ],
    "investments": [
@@ -542,6 +612,42 @@
      "maturity": "2026-10-14 12:00:00.000Z"
     },
     {
+     "id": "cdbearly0000000",
+     "name": "CDB resgatado",
+     "kind": "cdb",
+     "indexer": "ipca",
+     "rate_pct": 100,
+     "cdi_pct": 100,
+     "liquidity": "maturity",
+     "amount": 100,
+     "applied_at": "2026-07-01 12:00:00.000Z",
+     "maturity": "2030-01-02 12:00:00.000Z"
+    },
+    {
+     "id": "cdbnocredit0000",
+     "name": "CDB sem crédito",
+     "kind": "cdb",
+     "indexer": "ipca",
+     "rate_pct": 100,
+     "cdi_pct": 100,
+     "liquidity": "maturity",
+     "amount": 100,
+     "applied_at": "2026-07-01 12:00:00.000Z",
+     "maturity": "2026-09-22 12:00:00.000Z"
+    },
+    {
+     "id": "cdbabsent000000",
+     "name": "CDB ausente",
+     "kind": "cdb",
+     "indexer": "cdi",
+     "rate_pct": 100,
+     "cdi_pct": 100,
+     "liquidity": "maturity",
+     "amount": 45,
+     "applied_at": "2026-09-30 12:00:00.000Z",
+     "maturity": "2030-01-02 12:00:00.000Z"
+    },
+    {
      "id": "tesundated00000",
      "name": "Tesouro IPCA",
      "kind": "tesouro",
@@ -573,14 +679,6 @@
      "quantity": 1,
      "average_price": 10,
      "current_price": 11
-    }
-   ],
-   "dividends": [
-    {
-     "id": "dividend0000000",
-     "fii": "fund00000000000",
-     "payment_date": "2026-10-05 12:00:00.000Z",
-     "amount": 4
     }
    ]
   }
@@ -1017,23 +1115,53 @@
     },
     {
      "page": "/pf/conta-investimento",
-     "kind": "Não está em Fundos Imobiliários",
-     "label": "ABCD11",
-     "detail": "Rendimentos · 20/09/2026",
-     "amount": 3,
-     "key": "/pf/conta-investimento:Não está em Fundos Imobiliários::asset:Rendimentos:ABCD11:2026-09-20 12:00:00.000Z:300",
+     "kind": "Não está no extrato",
+     "label": "CDB ausente",
+     "detail": "Renda Fixa · 30/09/2026",
+     "amount": 45,
+     "key": "/pf/conta-investimento:Não está no extrato::asset:Renda Fixa:CDB ausente:2026-09-30 12:00:00.000Z:4500",
      "side": "pf",
-     "to": "/pf/conta-investimento?t=asset%3ARendimentos%3AABCD11%3A2026-09-20+12%3A00%3A00.000Z%3A300"
+     "to": "/pf/conta-investimento?t=asset%3ARenda+Fixa%3ACDB+ausente%3A2026-09-30+12%3A00%3A00.000Z%3A4500"
     },
     {
      "page": "/pf/conta-investimento",
-     "kind": "Não está no extrato",
-     "label": "ABCD11",
+     "kind": "Não está em Fundos Imobiliários",
+     "label": "WXYZ11",
      "detail": "Rendimentos · 05/10/2026",
-     "amount": 4,
-     "key": "/pf/conta-investimento:Não está no extrato::asset:Rendimentos:ABCD11:2026-10-05 12:00:00.000Z:400",
+     "amount": 4.5,
+     "key": "/pf/conta-investimento:Não está em Fundos Imobiliários::asset:Rendimentos:WXYZ11:2026-10-05 12:00:00.000Z:450",
      "side": "pf",
-     "to": "/pf/conta-investimento?t=asset%3ARendimentos%3AABCD11%3A2026-10-05+12%3A00%3A00.000Z%3A400"
+     "to": "/pf/conta-investimento?t=asset%3ARendimentos%3AWXYZ11%3A2026-10-05+12%3A00%3A00.000Z%3A450"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "De qual ativo?",
+     "label": "CREDITO DOIS",
+     "detail": "28/09/2026",
+     "amount": 77,
+     "key": "/pf/conta-investimento:De qual ativo?::asked0000000000",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=asked0000000000"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "De qual ativo?",
+     "label": "JUROS SOBRE CAPITAL PRÓPRIO EFGH3 10",
+     "detail": "06/10/2026",
+     "amount": 1,
+     "key": "/pf/conta-investimento:De qual ativo?::equity000000000",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=equity000000000"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "Crédito não encontrado",
+     "label": "CDB sem crédito",
+     "detail": "22/09/2026",
+     "amount": 100,
+     "key": "/pf/conta-investimento:Crédito não encontrado::title:cdbnocredit0000",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=title%3Acdbnocredit0000"
     },
     {
      "page": "/pf/renda-fixa",
@@ -1050,7 +1178,7 @@
      "label": "LCI vencida",
      "amount": 100,
      "kind": "Vencido",
-     "detail": "14/10/2026",
+     "detail": "14/10/2026 · Importe o extrato",
      "key": "/pf/renda-fixa:Vencido::cdbpast00000000",
      "side": "pf",
      "to": "/pf/renda-fixa?t=cdbpast00000000"
@@ -1087,7 +1215,7 @@
      "label": "Tesouro Selic",
      "amount": 100,
      "kind": "Vencido",
-     "detail": "14/10/2026",
+     "detail": "14/10/2026 · Importe o extrato",
      "key": "/pf/tesouro:Vencido::tespast00000000",
      "side": "pf",
      "to": "/pf/tesouro?t=tespast00000000"
@@ -1120,7 +1248,7 @@
      },
      {
       "page": "Conta investimento",
-      "count": 6
+      "count": 9
      },
      {
       "page": "Renda Fixa",
@@ -1594,23 +1722,53 @@
     },
     {
      "page": "/pf/conta-investimento",
-     "kind": "Não está em Fundos Imobiliários",
-     "label": "ABCD11",
-     "detail": "Rendimentos · 20/09/2026",
-     "amount": 3,
-     "key": "/pf/conta-investimento:Não está em Fundos Imobiliários::asset:Rendimentos:ABCD11:2026-09-20 12:00:00.000Z:300",
+     "kind": "Não está no extrato",
+     "label": "CDB ausente",
+     "detail": "Renda Fixa · 30/09/2026",
+     "amount": 45,
+     "key": "/pf/conta-investimento:Não está no extrato::asset:Renda Fixa:CDB ausente:2026-09-30 12:00:00.000Z:4500",
      "side": "pf",
-     "to": "/pf/conta-investimento?t=asset%3ARendimentos%3AABCD11%3A2026-09-20+12%3A00%3A00.000Z%3A300"
+     "to": "/pf/conta-investimento?t=asset%3ARenda+Fixa%3ACDB+ausente%3A2026-09-30+12%3A00%3A00.000Z%3A4500"
     },
     {
      "page": "/pf/conta-investimento",
-     "kind": "Não está no extrato",
-     "label": "ABCD11",
+     "kind": "Não está em Fundos Imobiliários",
+     "label": "WXYZ11",
      "detail": "Rendimentos · 05/10/2026",
-     "amount": 4,
-     "key": "/pf/conta-investimento:Não está no extrato::asset:Rendimentos:ABCD11:2026-10-05 12:00:00.000Z:400",
+     "amount": 4.5,
+     "key": "/pf/conta-investimento:Não está em Fundos Imobiliários::asset:Rendimentos:WXYZ11:2026-10-05 12:00:00.000Z:450",
      "side": "pf",
-     "to": "/pf/conta-investimento?t=asset%3ARendimentos%3AABCD11%3A2026-10-05+12%3A00%3A00.000Z%3A400"
+     "to": "/pf/conta-investimento?t=asset%3ARendimentos%3AWXYZ11%3A2026-10-05+12%3A00%3A00.000Z%3A450"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "De qual ativo?",
+     "label": "CREDITO DOIS",
+     "detail": "28/09/2026",
+     "amount": 77,
+     "key": "/pf/conta-investimento:De qual ativo?::asked0000000000",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=asked0000000000"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "De qual ativo?",
+     "label": "JUROS SOBRE CAPITAL PRÓPRIO EFGH3 10",
+     "detail": "06/10/2026",
+     "amount": 1,
+     "key": "/pf/conta-investimento:De qual ativo?::equity000000000",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=equity000000000"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "Crédito não encontrado",
+     "label": "CDB sem crédito",
+     "detail": "22/09/2026",
+     "amount": 100,
+     "key": "/pf/conta-investimento:Crédito não encontrado::title:cdbnocredit0000",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=title%3Acdbnocredit0000"
     },
     {
      "page": "/pf/renda-fixa",
@@ -1627,7 +1785,7 @@
      "label": "LCI vencida",
      "amount": 100,
      "kind": "Vencido",
-     "detail": "14/10/2026",
+     "detail": "14/10/2026 · Importe o extrato",
      "key": "/pf/renda-fixa:Vencido::cdbpast00000000",
      "side": "pf",
      "to": "/pf/renda-fixa?t=cdbpast00000000"
@@ -1664,7 +1822,7 @@
      "label": "Tesouro Selic",
      "amount": 100,
      "kind": "Vencido",
-     "detail": "14/10/2026",
+     "detail": "14/10/2026 · Importe o extrato",
      "key": "/pf/tesouro:Vencido::tespast00000000",
      "side": "pf",
      "to": "/pf/tesouro?t=tespast00000000"
@@ -1697,7 +1855,7 @@
      },
      {
       "page": "Conta investimento",
-      "count": 6
+      "count": 9
      },
      {
       "page": "Renda Fixa",
@@ -2153,23 +2311,53 @@
     },
     {
      "page": "/pf/conta-investimento",
-     "kind": "Não está em Fundos Imobiliários",
-     "label": "ABCD11",
-     "detail": "Rendimentos · 20/09/2026",
-     "amount": 3,
-     "key": "/pf/conta-investimento:Não está em Fundos Imobiliários::asset:Rendimentos:ABCD11:2026-09-20 12:00:00.000Z:300",
+     "kind": "Não está no extrato",
+     "label": "CDB ausente",
+     "detail": "Renda Fixa · 30/09/2026",
+     "amount": 45,
+     "key": "/pf/conta-investimento:Não está no extrato::asset:Renda Fixa:CDB ausente:2026-09-30 12:00:00.000Z:4500",
      "side": "pf",
-     "to": "/pf/conta-investimento?t=asset%3ARendimentos%3AABCD11%3A2026-09-20+12%3A00%3A00.000Z%3A300"
+     "to": "/pf/conta-investimento?t=asset%3ARenda+Fixa%3ACDB+ausente%3A2026-09-30+12%3A00%3A00.000Z%3A4500"
     },
     {
      "page": "/pf/conta-investimento",
-     "kind": "Não está no extrato",
-     "label": "ABCD11",
+     "kind": "Não está em Fundos Imobiliários",
+     "label": "WXYZ11",
      "detail": "Rendimentos · 05/10/2026",
-     "amount": 4,
-     "key": "/pf/conta-investimento:Não está no extrato::asset:Rendimentos:ABCD11:2026-10-05 12:00:00.000Z:400",
+     "amount": 4.5,
+     "key": "/pf/conta-investimento:Não está em Fundos Imobiliários::asset:Rendimentos:WXYZ11:2026-10-05 12:00:00.000Z:450",
      "side": "pf",
-     "to": "/pf/conta-investimento?t=asset%3ARendimentos%3AABCD11%3A2026-10-05+12%3A00%3A00.000Z%3A400"
+     "to": "/pf/conta-investimento?t=asset%3ARendimentos%3AWXYZ11%3A2026-10-05+12%3A00%3A00.000Z%3A450"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "De qual ativo?",
+     "label": "CREDITO DOIS",
+     "detail": "28/09/2026",
+     "amount": 77,
+     "key": "/pf/conta-investimento:De qual ativo?::asked0000000000",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=asked0000000000"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "De qual ativo?",
+     "label": "JUROS SOBRE CAPITAL PRÓPRIO EFGH3 10",
+     "detail": "06/10/2026",
+     "amount": 1,
+     "key": "/pf/conta-investimento:De qual ativo?::equity000000000",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=equity000000000"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "Crédito não encontrado",
+     "label": "CDB sem crédito",
+     "detail": "22/09/2026",
+     "amount": 100,
+     "key": "/pf/conta-investimento:Crédito não encontrado::title:cdbnocredit0000",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=title%3Acdbnocredit0000"
     },
     {
      "page": "/pf/renda-fixa",
@@ -2186,7 +2374,7 @@
      "label": "LCI vencida",
      "amount": 100,
      "kind": "Vencido",
-     "detail": "14/10/2026",
+     "detail": "14/10/2026 · Importe o extrato",
      "key": "/pf/renda-fixa:Vencido::cdbpast00000000",
      "side": "pf",
      "to": "/pf/renda-fixa?t=cdbpast00000000"
@@ -2223,7 +2411,7 @@
      "label": "Tesouro Selic",
      "amount": 100,
      "kind": "Vencido",
-     "detail": "14/10/2026",
+     "detail": "14/10/2026 · Importe o extrato",
      "key": "/pf/tesouro:Vencido::tespast00000000",
      "side": "pf",
      "to": "/pf/tesouro?t=tespast00000000"
@@ -2256,7 +2444,7 @@
      },
      {
       "page": "Conta investimento",
-      "count": 6
+      "count": 9
      },
      {
       "page": "Renda Fixa",
@@ -2742,23 +2930,53 @@
     },
     {
      "page": "/pf/conta-investimento",
-     "kind": "Não está em Fundos Imobiliários",
-     "label": "ABCD11",
-     "detail": "Rendimentos · 20/09/2026",
-     "amount": 3,
-     "key": "/pf/conta-investimento:Não está em Fundos Imobiliários::asset:Rendimentos:ABCD11:2026-09-20 12:00:00.000Z:300",
+     "kind": "Não está no extrato",
+     "label": "CDB ausente",
+     "detail": "Renda Fixa · 30/09/2026",
+     "amount": 45,
+     "key": "/pf/conta-investimento:Não está no extrato::asset:Renda Fixa:CDB ausente:2026-09-30 12:00:00.000Z:4500",
      "side": "pf",
-     "to": "/pf/conta-investimento?t=asset%3ARendimentos%3AABCD11%3A2026-09-20+12%3A00%3A00.000Z%3A300"
+     "to": "/pf/conta-investimento?t=asset%3ARenda+Fixa%3ACDB+ausente%3A2026-09-30+12%3A00%3A00.000Z%3A4500"
     },
     {
      "page": "/pf/conta-investimento",
-     "kind": "Não está no extrato",
-     "label": "ABCD11",
+     "kind": "Não está em Fundos Imobiliários",
+     "label": "WXYZ11",
      "detail": "Rendimentos · 05/10/2026",
-     "amount": 4,
-     "key": "/pf/conta-investimento:Não está no extrato::asset:Rendimentos:ABCD11:2026-10-05 12:00:00.000Z:400",
+     "amount": 4.5,
+     "key": "/pf/conta-investimento:Não está em Fundos Imobiliários::asset:Rendimentos:WXYZ11:2026-10-05 12:00:00.000Z:450",
      "side": "pf",
-     "to": "/pf/conta-investimento?t=asset%3ARendimentos%3AABCD11%3A2026-10-05+12%3A00%3A00.000Z%3A400"
+     "to": "/pf/conta-investimento?t=asset%3ARendimentos%3AWXYZ11%3A2026-10-05+12%3A00%3A00.000Z%3A450"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "De qual ativo?",
+     "label": "CREDITO DOIS",
+     "detail": "28/09/2026",
+     "amount": 77,
+     "key": "/pf/conta-investimento:De qual ativo?::asked0000000000",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=asked0000000000"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "De qual ativo?",
+     "label": "JUROS SOBRE CAPITAL PRÓPRIO EFGH3 10",
+     "detail": "06/10/2026",
+     "amount": 1,
+     "key": "/pf/conta-investimento:De qual ativo?::equity000000000",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=equity000000000"
+    },
+    {
+     "page": "/pf/conta-investimento",
+     "kind": "Crédito não encontrado",
+     "label": "CDB sem crédito",
+     "detail": "22/09/2026",
+     "amount": 100,
+     "key": "/pf/conta-investimento:Crédito não encontrado::title:cdbnocredit0000",
+     "side": "pf",
+     "to": "/pf/conta-investimento?t=title%3Acdbnocredit0000"
     },
     {
      "page": "/pf/renda-fixa",
@@ -2775,7 +2993,7 @@
      "label": "LCI vencida",
      "amount": 100,
      "kind": "Vencido",
-     "detail": "14/10/2026",
+     "detail": "14/10/2026 · Importe o extrato",
      "key": "/pf/renda-fixa:Vencido::cdbpast00000000",
      "side": "pf",
      "to": "/pf/renda-fixa?t=cdbpast00000000"
@@ -2812,7 +3030,7 @@
      "label": "Tesouro Selic",
      "amount": 100,
      "kind": "Vencido",
-     "detail": "14/10/2026",
+     "detail": "14/10/2026 · Importe o extrato",
      "key": "/pf/tesouro:Vencido::tespast00000000",
      "side": "pf",
      "to": "/pf/tesouro?t=tespast00000000"
@@ -2845,7 +3063,7 @@
      },
      {
       "page": "Conta investimento",
-      "count": 6
+      "count": 9
      },
      {
       "page": "Renda Fixa",

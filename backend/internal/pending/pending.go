@@ -1,5 +1,6 @@
-// Package pending counts what the Pendências page of the app lists and finds the bills
-// Geral has as due. It has no rule of its own: it runs the TypeScript of the frontend, bundled in bundle.js by
+// Package pending counts what the Pendências page of the app lists, finds the bills Geral
+// has as due and tells which titles are still held. It has no rule of its own: it runs the
+// TypeScript of the frontend, bundled in bundle.js by
 // `npm run bundle:pending` (entry: frontend/src/lib/pendingBundle.ts).
 package pending
 
@@ -71,6 +72,14 @@ func Bills(ctx context.Context, app core.App, today string, assess func(year int
 		return r.call(&result, "bills", data, today, string(forecast))
 	})
 	return result, err
+}
+
+// Held returns the ids of the titles of Renda Fixa and Tesouro not redeemed yet on a day.
+func Held(ctx context.Context, app core.App, today string) (ids []string, err error) {
+	err = ask(ctx, app, "pf", func(r rules, data string) error {
+		return r.call(&ids, "held", data, today)
+	})
+	return ids, err
 }
 
 // ask runs the rules over everything stored of a side.

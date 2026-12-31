@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { brl } from "../lib/pb";
 import { localDay } from "../lib/coverage";
 import { useInvestSettings } from "../lib/useInvestSettings";
@@ -13,6 +14,8 @@ import {
   type Position,
 } from "../lib/invest";
 import { fmtDate, pct } from "../lib/pb";
+import { ROUTES } from "../lib/routes";
+import { WARN } from "../lib/tone";
 import { Badge, Card } from "./ui";
 
 // Shared pieces of the Pessoa Física module: reference rates persisted in
@@ -37,7 +40,8 @@ export function useRates() {
 
 /**
  * A real position led by its invested principal, with a maturity estimate.
- * A maturity-only investment is not available for redemption today.
+ * A maturity-only investment is not available for redemption today. One past its
+ * maturity waits for the statement that shows the redemption.
  */
 export function PositionCard({
   position: p,
@@ -48,7 +52,7 @@ export function PositionCard({
 }) {
   const inv = p.investment;
   return (
-    <Card className="flex flex-col p-4">
+    <Card data-item={inv.id} className="flex flex-col p-4">
       <div>
         <h2 className="font-semibold leading-tight">{inv.name}</h2>
         <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
@@ -81,7 +85,7 @@ export function PositionCard({
             Custódia estimada: {brl(p.today.custody)}
           </p>
         )}
-        {p.atMaturity && !p.matured && (
+        {p.atMaturity && (
           <p className="text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
             Estimativa no vencimento: {brl(p.atMaturity.net)}
           </p>
@@ -109,6 +113,14 @@ export function PositionCard({
           </Badge>
         )}
       </div>
+      {p.matured && (
+        <Link
+          to={`${ROUTES.pf.investmentAccount}?new=1`}
+          className={`mt-2 self-start text-xs underline underline-offset-2 max-lg:py-2 ${WARN}`}
+        >
+          Importe o extrato para ver o resgate
+        </Link>
+      )}
 
       {actions && (
         <div className="mt-4 flex justify-end gap-1 border-t border-neutral-100 pt-3 dark:border-neutral-800">

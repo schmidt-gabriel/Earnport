@@ -18,7 +18,7 @@ const personal = (more: Partial<PersonalData> = {}, today = TODAY) =>
   personalPending(
     {
       transactions: [], rules: [], profits: [], invoices: [], purchases: [], cardRules: [], settings: [],
-      broker: [], investments: [], fiis: [], dividends: [], ...more,
+      broker: [], investments: [], fiis: [], ...more,
     },
     today,
   );
@@ -294,11 +294,22 @@ test("assets against the broker, and the titles themselves", () => {
     title("selic", { kind: "tesouro", indexer: "selic" }),
   ];
   assert.deepEqual(lines(personal({ investments })), [
-    ["/pf/renda-fixa", "Vencido", "past", "14/10/2026", 100],
+    ["/pf/renda-fixa", "Vencido", "past", "14/10/2026 · Importe o extrato", 100],
     ["/pf/renda-fixa", "Sem data de aplicação", "undated", "", 100],
     ["/pf/renda-fixa", "Estimativa pendente", "Informe IPCA estimado", "1 título", undefined],
     ["/pf/tesouro", "Estimativa pendente", "Informe Selic estimada", "1 título", undefined],
   ]);
+  // The statement goes on after the maturity: redeemed, with nothing left to estimate or import.
+  const line = (id: string, day: string, description: string, amount: number, balance: number, link = "") =>
+    ({ id, date: `${day} 12:00:00.000Z`, description, amount, balance, link });
+  const matured = [title("CDB UM", { indexer: "ipca", applied_at: "2026-09-01 12:00:00.000Z", maturity: "2026-10-06 12:00:00.000Z" })];
+  const start = line("a", "2026-10-01", "TED RECEBIDA", 5, 5);
+  assert.deepEqual(lines(personal({ broker: [start, line("b", "2026-10-07", "CREDITO", 101, 106)], investments: matured })), [
+    ["/pf/conta-investimento", "De qual ativo?", "CREDITO", "07/10/2026", 101],
+    ["/pf/conta-investimento", "Crédito não encontrado", "CDB UM", "06/10/2026", 100],
+  ]);
+  assert.deepEqual(personal({ broker: [start, line("b", "2026-10-07", "CREDITO", 101, 106, "CDB UM")], investments: matured }), []);
+
   const settings = [{ ipca_rate: 0, ipca_rate_set: true }];
   const [, , rate] = personal({ investments, settings });
   assert.deepEqual([rate.label, rate.to], ["Informe Selic estimada", "/pf/tesouro?t=selic"]);

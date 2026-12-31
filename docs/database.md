@@ -314,10 +314,10 @@ Links made only in code, all worked out on display and never stored:
 erDiagram
     fiis_invest ||--o{ fii_dividends_invest : "fii"
 
-    fii_dividends_invest |o..o| broker_transactions_invest : "ticker, amount and date"
-    fiis_invest |o..o{ broker_transactions_invest : "purchase"
+    fii_dividends_invest }o..o| broker_transactions_invest : "gives way to"
+    fiis_invest |o..o{ broker_transactions_invest : "purchase, dividends by ticker, or link"
     account_transactions_invest |o..o| broker_transactions_invest : "transfer"
-    investments_invest |o..o{ broker_transactions_invest : "purchase"
+    investments_invest |o..o{ broker_transactions_invest : "purchase, or link"
     investments_invest ||..o{ notifications_invest : "id inside key"
     settings_invest ||..o{ investments_invest : "reference rates"
 
@@ -350,6 +350,7 @@ erDiagram
         text description
         number amount
         number balance
+        text link
         autodate created
         autodate updated
     }
@@ -413,7 +414,7 @@ erDiagram
 |---|---|---|---|
 | `investments_invest` | Fixed income and Tesouro Direto positions. `cdi_pct` is only kept for old backups | | |
 | `fiis_invest` | Real estate funds (FIIs) held | `ticker` | Deletes its dividends (cascade) |
-| `fii_dividends_invest` | Distributions received from a fund | | |
+| `fii_dividends_invest` | Dividends typed by hand. No longer created: they count only for days without a statement | | |
 | `broker_transactions_invest` | The broker's statement | | |
 | `notifications_invest` | Maturity and bill notices already sent and the last week whose pending count was dealt with. Left out of exports and backups | `key` | |
 | `settings_invest` | Reference rates, card days, webhook address and what the weekly notice of pending items covers (`pending_notice` empty is on, `pending_notice_side` empty is both), whether the bills about to fall due are announced (`bills_notice` empty is on), in a single record. `cash_balance` is no longer used | None: the code reads one record | |
@@ -424,10 +425,19 @@ Links made only in code:
   with the same amount in the other, within 3 days. Worked out on display, never stored.
 - **Broker to assets:** `matchAssets` (`assets.ts`) pairs purchases with `investments_invest.amount`
   (`applied_at` within 5 days) and with the cost of each fund (within 0.1%), one to one or one asset
-  bought in parts. Dividends are paired by ticker and amount, within 5 days. Worked out on display, never
+  bought in parts. Worked out on display, never
   stored.
+- **Broker line to its asset:** `broker_transactions_invest.link` is empty, `none` or the id of the
+  `investments_invest` or `fiis_invest` the line is of, picked by hand for what nothing else explains
+  (`frontend/src/lib/origin.ts`) and carried over a reimport. Tied to a fund it is a dividend; tied to a title,
+  `titleStates` (`titles.ts`) works out from it and from the maturity which were
+  redeemed, when and for how much: none of that is stored. Deleting the asset leaves its id in the line,
+  which is then asked again.
+- **Broker to funds:** the dividends are the lines of `broker_transactions_invest` whose text carries the ticker of a fund
+  (`fundIncome` in `account.ts`), read by `receivedDividends` (`fiis.ts`) and never stored. A record of `fii_dividends_invest` counts
+  only on days no statement covers.
 - **Position to notice:** `notifyUpcomingMaturities` (`backend/internal/api/notify.go`) stores the key
-  `maturity:<investment id>:<maturity>:<days>`, so each notice goes out once. Deleting the position leaves
+  `maturity:<investment id>:<maturity>:<days>`, so each notice goes out once, and only while the title is held. Deleting the position leaves
   its notices behind.
 - **Bill to notice:** `billsNotifier` (`backend/internal/api/bills.go`) stores the key `bill:<bill>:<due date>:<days>`,
   where the bill is `service:<id>`, `expense:<id>` or a DARF, as in `bill:darf:2026-3:IRPJ:2026-10-30:3`. A bill that

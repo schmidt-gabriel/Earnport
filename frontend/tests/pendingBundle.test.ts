@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { formEncode } from "../src/lib/pending";
-import { bills, count, items, lists } from "../src/lib/pendingBundle";
+import { bills, count, held, items, lists } from "../src/lib/pendingBundle";
 import { ASSESSED, BILL_DAYS, DATA, DAYS } from "./pendingFixture";
 
 const run = <T>(answer: (side: "pj" | "pf", data: string, today: string) => T, side: "pj" | "pf") =>
@@ -19,6 +19,8 @@ test("the data the backend is checked with has every kind of line", () => {
     "/pf/conta Não identificado",
     "/pf/conta Sem pagamento no extrato",
     "/pf/conta Sem registro no CNPJ",
+    "/pf/conta-investimento Crédito não encontrado",
+    "/pf/conta-investimento De qual ativo?",
     "/pf/conta-investimento Diferença",
     "/pf/conta-investimento Faltam lançamentos",
     "/pf/conta-investimento Não está em Fundos Imobiliários",
@@ -65,6 +67,12 @@ test("a bill is told by its id, day and nothing else", () => {
     bills: [{ key: "expense:overdue00000000", date: "2026-07-06", days: 3 }],
   });
   assert.deepEqual(on(BILL_DAYS[3]).bills.map((b) => b.key), ["service:service00000000", "darf:2026-3:CSLL", "darf:2026-3:IRPJ"]);
+});
+
+test("the backend is told which titles are still held", () => {
+  const ids = held(JSON.stringify(DATA.pf), DAYS[0]);
+  assert.deepEqual(DATA.pf.investments.map((i) => i.id).filter((i) => !ids.includes(i)), ["cdbearly0000000", "cdbnocredit0000"]);
+  assert.ok(ids.includes("cdbpast00000000")); // its maturity is past the statement
 });
 
 test("an address is written as URLSearchParams does", () => {

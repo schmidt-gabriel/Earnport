@@ -137,19 +137,22 @@ The old `FABE_MASTER_*` variables remain accepted during migration.
   resultado da carteira por modalidade e por ativo, o que pode ser resgatado e a
   movimentação da corretora. Importe o XLSX do extrato para ver o saldo parado,
   para onde foi o dinheiro e o que não bate com a conta ou com os ativos
-  cadastrados.
+  cadastrados. O que o app não reconhece, como um resgate ou um imposto, vira a
+  pergunta "De qual ativo?": basta um toque no título, no FII ou em "De nenhum", e dá para mudar depois.
 - **Renda Fixa** (`/pf/renda-fixa`): CDB e LCI/LCA com taxa CDI, IPCA + taxa ou prefixada.
   O valor aplicado aparece em destaque. CDI,
   IPCA e Selic ficam em Config → Taxas; informados à mão, IPCA e Selic também podem ser
-  editados no modal do investimento.
+  editados no modal do investimento. Os resgates vêm do extrato da corretora, sem digitar
+  nada: depois do vencimento o título fica como "Vencido" até o extrato chegar naquele dia, e
+  então passa para "Resgatados", com o valor recebido e o resultado.
 - **Tesouro Direto** (`/pf/tesouro`): títulos do Tesouro Direto (Selic, IPCA + taxa ou
   prefixado), separados da renda fixa.
-- **Fundos Imobiliários** (`/pf/fiis`): informe manualmente ticker, cotas, preço médio,
-  cotação e proventos recebidos. A tela mostra o valor atual, a variação de
-  preço e o histórico de proventos.
+- **Fundos Imobiliários** (`/pf/fiis`): informe manualmente ticker, cotas, preço médio
+  e cotação. Os proventos vêm do extrato da corretora, importado em Conta
+  investimento. A tela mostra o valor atual, a variação de preço e o histórico de
+  proventos. Os digitados em versões anteriores só valem nos dias sem extrato.
 
-Uma possível evolução futura é atualizar cotações e importar proventos
-automaticamente. A versão atual usa somente os valores informados pelo usuário.
+Uma possível evolução futura é atualizar as cotações automaticamente.
 
 ## Taxas de referência
 
