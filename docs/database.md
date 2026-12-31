@@ -368,6 +368,20 @@ erDiagram
         select pending_notice "on, off"
         select pending_notice_side "both, pj, pf"
         text app_url
+        select rates_mode "auto, manual"
+        date bcb_waiting_since
+        date cdi_typed_at
+        number bcb_cdi
+        date bcb_cdi_date
+        date bcb_cdi_at
+        date ipca_typed_at
+        number bcb_ipca
+        date bcb_ipca_date
+        date bcb_ipca_at
+        date selic_typed_at
+        number bcb_selic
+        date bcb_selic_date
+        date bcb_selic_at
     }
     investments_invest {
         text id PK
@@ -417,7 +431,8 @@ Links made only in code:
 - **Weekly notice of pending items:** `pendingNotifier` (`backend/internal/api/pending.go`) stores the key
   `pending:<ISO week>`, as in `pending:2026-W45`, and drops the one before. It ties to no record.
 - **Rates to positions:** the estimates use the CDI, IPCA and Selic of `settings_invest`, read by
-  `ratesOf` (`frontend/src/lib/invest.ts`). They are never stored.
+  `ratesOf` (`frontend/src/lib/invest.ts`), which chooses between the typed ones (`cdi_rate`...) and those of Banco
+  Central (`bcb_cdi`..., written only by `backend/internal/api/rates.go`). The estimates are never stored.
 
 ## Reading a backup into it
 

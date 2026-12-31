@@ -215,7 +215,7 @@ export function FormActions({
 
 // 16px below lg: iOS zooms into a field with smaller text.
 const fieldClass =
-  "w-full min-w-0 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-base text-neutral-900 placeholder-neutral-400 outline-none focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:placeholder-neutral-500 dark:focus:border-neutral-400 dark:focus:ring-neutral-400 max-lg:min-h-10.5 lg:text-sm";
+  "w-full min-w-0 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-base text-neutral-900 placeholder-neutral-400 outline-none focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:placeholder-neutral-500 dark:focus:border-neutral-400 dark:focus:ring-neutral-400 max-lg:min-h-10.5 lg:text-sm [&[readonly]]:bg-neutral-100 [&[readonly]]:text-neutral-600 dark:[&[readonly]]:bg-neutral-800 dark:[&[readonly]]:text-neutral-400";
 
 // A date already stored outside the limits is left alone, not to hold the other fields.
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {

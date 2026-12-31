@@ -457,6 +457,7 @@ var pending = (() => {
     return "comma";
   }
   var current = load();
+  var getNumberFormat = () => current;
 
   // src/lib/invest.ts
   var DEFAULT_CDI = 13.9;
@@ -511,15 +512,25 @@ var pending = (() => {
       netCdiPct: cdi100Gain > 0 ? netGain / cdi100Gain * 100 : 0
     };
   }
+  var RATE_KEYS = ["cdi", "ipca", "selic"];
   var storedRates = (s) => ({
     cdi: s?.cdi_rate || null,
     ipca: s?.ipca_rate_set ? s.ipca_rate ?? 0 : null,
     selic: s?.selic_rate_set ? s.selic_rate ?? 0 : null
   });
+  var automaticRates = (s) => s?.rates_mode !== "manual";
+  var isFetched = (key, s) => automaticRates(s) && !!s?.[`bcb_${key}_at`];
   var ratesOf = (s) => {
-    const stored = storedRates(s);
-    return { ...stored, cdi: stored.cdi ?? DEFAULT_CDI };
+    const typed = storedRates(s);
+    const inUse = (key) => isFetched(key, s) ? s[`bcb_${key}`] ?? 0 : typed[key];
+    return { cdi: inUse("cdi") ?? DEFAULT_CDI, ipca: inUse("ipca"), selic: inUse("selic") };
   };
+  var TYPED_DAYS = 90;
+  var FETCHED_DAYS = 10;
+  function oldSince(key, s, today) {
+    const [since, limit] = automaticRates(s) ? [s?.[`bcb_${key}_at`] || s?.bcb_waiting_since, FETCHED_DAYS] : [s?.[`${key}_typed_at`], TYPED_DAYS];
+    return since && daysBetween(parseDate(since), parseDate(today)) > limit ? since.slice(0, 10) : "";
+  }
   function yieldFor(amount, inv, rates, calendarDays) {
     const indexer = indexerOf(inv);
     const rate = contractedRateOf(inv);
@@ -943,6 +954,7 @@ var pending = (() => {
       pending: "/pf/pendencias"
     }
   };
+  var RATES_PAGE = "/config/taxas";
   var { pj, pf } = ROUTES;
   var PAGE_NAME = {
     [pj.overview]: "Geral",
@@ -1244,12 +1256,12 @@ var pending = (() => {
   var formEncode = (text) => encodeURIComponent(text.replace(/[\ud800-\udfff]/gu, "�")).replace(/[!'()~]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`).replace(/%20/g, "+");
   function finish(side, lines) {
     const seen = /* @__PURE__ */ new Map();
-    return lines.map(({ period, item, ...line }) => {
+    return lines.map(({ period, item, to, ...line }) => {
       const base = `${line.page}:${line.kind}:${period ?? ""}:${item}`;
       const nth = (seen.get(base) ?? 0) + 1;
       seen.set(base, nth);
       const query = `${period ? `p=${formEncode(period)}&` : ""}t=${formEncode(item)}`;
-      return { ...line, key: nth > 1 ? `${base}#${nth}` : base, side, to: `${line.page}?${query}` };
+      return { ...line, key: nth > 1 ? `${base}#${nth}` : base, side, to: to ?? `${line.page}?${query}` };
     });
   }
   var entries = (count2) => `${count2} ${count2 === 1 ? "lançamento" : "lançamentos"}`;
@@ -1451,6 +1463,25 @@ var pending = (() => {
     );
   }
   var titlePage = (inv) => isTesouro(inv) ? ROUTES.pf.tesouro : ROUTES.pf.fixedIncome;
+  var RATE_NAME = { cdi: "CDI", ipca: "IPCA", selic: "Selic" };
+  var rateText = (value) => value.toFixed(2).replace(".", getNumberFormat() === "comma" ? "," : ".");
+  function rateLines(positions, settings, today) {
+    return RATE_KEYS.flatMap((key) => {
+      const used = positions.filter((p) => !p.matured && indexerOf(p.investment) === key);
+      const value = ratesOf(settings)[key];
+      const since = oldSince(key, settings, today);
+      if (!used.length || value === null || !since) return [];
+      const last = !automaticRates(settings) ? "Informada em" : isFetched(key, settings) ? "Atualizada em" : "Banco Central sem resposta desde";
+      return [{
+        page: used.some((p) => !isTesouro(p.investment)) ? ROUTES.pf.fixedIncome : ROUTES.pf.tesouro,
+        kind: "Taxa antiga",
+        label: `${RATE_NAME[key]} de ${rateText(value)}%`,
+        detail: `${last} ${fmtDate(since)}`,
+        item: key,
+        to: RATES_PAGE
+      }];
+    });
+  }
   function titleLines(investments, settings, today) {
     const rates = ratesOf(settings);
     const all = investments.map((inv) => positionOf(inv, rates, /* @__PURE__ */ new Date(`${today}T12:00:00`)));
@@ -1471,6 +1502,7 @@ var pending = (() => {
         item: pending[0].id
       });
     }
+    lines.push(...rateLines(all, settings, today));
     return lines.sort((a, b) => a.page.localeCompare(b.page));
   }
 

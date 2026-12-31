@@ -304,6 +304,52 @@ test("assets against the broker, and the titles themselves", () => {
   assert.deepEqual([rate.label, rate.to], ["Informe Selic estimada", "/pf/tesouro?t=selic"]);
 });
 
+test("a rate gone old is told once, and only while a title is estimated with it", () => {
+  const title = (id: string, more: Partial<Investment>): Investment =>
+    ({ id, name: id, kind: "cdb", indexer: "cdi", rate_pct: 100, amount: 100, applied_at: "2026-01-02 12:00:00.000Z", ...more });
+  const day = (date: string) => `${date} 12:00:00.000Z`;
+  const investments = [
+    title("cdi", {}),
+    title("cdi2", {}),
+    title("fixed", { indexer: "fixed" }),
+    title("tesouro", { kind: "tesouro", indexer: "ipca" }),
+    title("past", { kind: "tesouro", indexer: "selic", maturity: day("2026-10-01") }),
+  ];
+  const old = (settings: PersonalData["settings"][number], titles = investments) =>
+    only(personal({ investments: titles, settings: [settings] }), "Taxa antiga");
+  const typed = {
+    rates_mode: "manual", cdi_rate: 14.9, ipca_rate: 4.5, ipca_rate_set: true, selic_rate: 15, selic_rate_set: true,
+    cdi_typed_at: day("2026-03-12"), ipca_typed_at: day("2026-07-16"), selic_typed_at: day("2026-03-12"),
+  } as const;
+  const items = old(typed);
+  assert.deepEqual(lines(items), [
+    ["/pf/renda-fixa", "Taxa antiga", "CDI de 14,90%", "Informada em 12/03/2026", undefined],
+    ["/pf/tesouro", "Taxa antiga", "IPCA de 4,50%", "Informada em 16/07/2026", undefined],
+  ]); // no title in force follows the Selic
+  assert.deepEqual(items.map((i) => i.to), ["/config/taxas", "/config/taxas"]);
+  assert.deepEqual(old({ ...typed, cdi_typed_at: day("2026-07-17"), ipca_typed_at: "" }), []); // 90 days, and not known
+  assert.deepEqual(old(typed, []), []);
+
+  // On a rate both pages use there is still one line.
+  const both = [...investments, title("lci", { kind: "lci_lca", indexer: "ipca" })];
+  assert.deepEqual(old(typed, both).map((i) => i.page), ["/pf/renda-fixa", "/pf/renda-fixa"]);
+
+  // Automatic: only the last answer counts, not the day the rate is of nor the typed one.
+  const automatic = {
+    ...typed, rates_mode: "", bcb_cdi: 13.65, bcb_cdi_date: day("2026-10-02"), bcb_cdi_at: day("2026-10-04"),
+    bcb_ipca: 4.82, bcb_ipca_date: day("2026-08-01"), bcb_ipca_at: day("2026-10-05"),
+  } as const;
+  assert.deepEqual(lines(old(automatic)), [["/pf/renda-fixa", "Taxa antiga", "CDI de 13,65%", "Atualizada em 04/10/2026", undefined]]);
+  const never = { ...typed, rates_mode: "auto" } as const;
+  assert.deepEqual(old(never), []);
+  assert.deepEqual(lines(old({ ...never, bcb_waiting_since: day("2026-10-04") }, [title("cdi", {})])), [
+    ["/pf/renda-fixa", "Taxa antiga", "CDI de 14,90%", "Banco Central sem resposta desde 04/10/2026", undefined],
+  ]);
+  // Without any value there is only what asks for it.
+  const missing = personal({ investments: [title("ipca", { indexer: "ipca" })], settings: [{ bcb_waiting_since: day("2026-01-01") }] });
+  assert.deepEqual(missing.map((i) => i.kind), ["Estimativa pendente"]);
+});
+
 test("the pages come in the order of the menu", () => {
   const transactions = statement(["2026-10-01", "Pix enviado para Fulano", -5]);
   const invoices = [{ id: "oct", month: "2026-10" }];

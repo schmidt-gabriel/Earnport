@@ -34,6 +34,7 @@ backend/
   internal/
     tax/                        # Lucro Presumido engine (pure) + tests
     fx/                         # USD/BRL rate client (AwesomeAPI) + tests
+    bcb/                        # CDI, IPCA and Selic client (Banco Central, SGS) + tests
     pending/                    # counts what Pendências lists: runs the frontend's rules (bundle.js) in goja
     api/                        # custom endpoints + record hooks
       tax.go                    # /api/tax/compute, /api/tax/lock|unlock, /api/fx, Register()
@@ -45,6 +46,7 @@ backend/
       autoregister.go           # auto-debited recurring services post their expense
       notify.go                 # webhook: maturity notices and the test
       pending.go                # webhook: weekly count of what is pending
+      rates.go                  # reads the reference rates from Banco Central, daily
       card.go                   # /api/card/import (replaces a month's card invoice)
       account.go                # /api/account/import (replaces the period a statement covers)
 frontend/
@@ -169,7 +171,8 @@ holds against what is stored and, from an append rolled back (`tryAppend`), how 
 
 A backup from before the company's CNPJ number was dropped still carries `settings.cnpj`, and one from before the
 typed account balance was dropped `settings_invest.account_balance` and `account_balance_at`: the import ignores them,
-like any field the schema does not have. One from before the weekly notice of what is pending has none of its fields:
+like any field the schema does not have. One from before the automatic rates turns them on, with the typed ones in use until
+the next update. One from before the weekly notice of what is pending has none of its fields:
 overwriting with it leaves the notice on, for both sides and without a link, even if it was off.
 
 A backup exported **before** platforms became relations stores platform names and is
@@ -226,7 +229,8 @@ daily|maturity|market, maturity; `selic` only pairs with `tesouro`, `cdi` never 
 `current_value` is optional and typed by hand, stored as 0 when empty, and 0 means
 "not set", added by `migrations/1752030000_invest_current_value.go`),
 `settings_invest` (singleton: cdi_rate (0 = not informed), optional ipca_rate and selic_rate estimates
-each with its `*_set` flag, cash_balance (no longer used), card_closing_day and
+each with its `*_set` flag, all as typed, with the day in `cdi_typed_at`... (empty = not known); rates_mode auto|manual (empty = auto);
+of each rate `bcb_cdi`, `bcb_cdi_date` (the day it refers to) and `bcb_cdi_at` (last read; empty = never), and bcb_waiting_since, cash_balance (no longer used), card_closing_day and
 card_due_day (1 to 31, 0 = not set), notification_webhook_url, pending_notice on|off (empty = on),
 pending_notice_side both|pj|pf (empty = both), app_url (origin only, for the link)),
 `notifications_invest` (key unique, event, sent_at: log of webhook notices
@@ -365,12 +369,28 @@ bought. Each record carries `amount` (valor aplicado), `applied_at` and
 application date, the typed-in "Valor atual" (only when set) and contracted rate below it. The maturity value is labeled as
 an estimate, with the applicable IR bracket. The portfolio subtitle shows the total invested principal. Every input field
 of a title lives inside its modal; the optional **estimated IPCA** and
-**estimated Selic** references are editable there too, each when its indexer is selected.
-An IPCA or Selic position has no estimated value until the user provides that estimate.
+**estimated Selic** references are editable there too, each when its indexer is selected, unless they come from Banco Central.
+An IPCA or Selic position has no estimated value until there is that rate.
 
-**Config → Taxas** edits the three reference rates (CDI, IPCA and Selic, % a year). IPCA and
+**Config → Taxas** has the three reference rates (CDI, IPCA and Selic, % a year), read from Banco Central
+or, with "Atualizar pelo Banco Central" off, typed. **`ratesOf` (`lib/invest.ts`) is the only place that
+chooses**: every estimate reads the rates from it, never from the fields. Automatic is the default; each rate
+stays the typed one until Banco Central gives it, and the two are stored apart, so neither overwrites the other.
+- `api/rates.go` updates them at startup, at 06:00 (a cron of its own, `referenceRates`), on saving Taxas and by
+  "Rodar agora" in Rotinas (`POST /api/invest/rates/update`): in the background, one attempt per rate and none for one already read
+  that day. Off asks nothing. It writes only the `bcb_*` columns.
+- `internal/bcb` holds the series (CDI 4389, Selic target 432, IPCA in 12 months 13522) and what it believes: 10 s, 64 KB, no
+  redirect, a value within limits and of the latest days. The Selic target is published up to the next meeting, so it takes the last
+  one **not after today**. Anything else keeps the last good value.
+- The IPCA is what the last 12 months had, not an estimate: "IPCA 12 meses" once fetched, "IPCA est." when typed.
+- `oldSince` says when a rate is old: typed over 90 days ago (no date, no line), or 10 days without Banco Central giving it
+  (`bcb_waiting_since` when it never did), whatever day it refers to. "Taxa antiga" in Pendências only for a rate that a title not
+  matured uses, one line each, which leads to Taxas. `ratesToSave`: only what changed gets the date of the day, and saving with nothing
+  changed confirms the three.
+
+Typed, IPCA and
 Selic empty means not informed and a typed 0 is a real 0%; CDI empty or 0 means not informed
-and the estimates fall back to `DEFAULT_CDI`, only in `ratesOf` (`lib/invest.ts`). The
+and the estimates fall back to `DEFAULT_CDI`, only in `ratesOf`. The
 `settings_invest` singleton is shared by Taxas, Cartão, Notificações and the investment modal: all save through `useInvestSettings` (`lib/useInvestSettings.ts`), each
 only its own fields, and the first save creates the record.
 

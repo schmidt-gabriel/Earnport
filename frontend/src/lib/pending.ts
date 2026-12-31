@@ -51,10 +51,23 @@ import {
   type CoverageAlert,
 } from "./coverage";
 import type { FiiDividend, FiiHolding } from "./fiis";
-import { indexerOf, isTesouro, positionOf, ratesOf, type Investment, type StoredRates } from "./invest";
+import {
+  RATE_KEYS,
+  automaticRates,
+  indexerOf,
+  isFetched,
+  isTesouro,
+  oldSince,
+  positionOf,
+  ratesOf,
+  type Investment,
+  type Position,
+  type StoredRates,
+} from "./invest";
 import type { Mode } from "./mode";
+import { getNumberFormat } from "./numberFormat";
 import { fmtDate, monthLabel, monthYear } from "./period";
-import { ROUTES } from "./routes";
+import { RATES_PAGE, ROUTES } from "./routes";
 import { companyDarfs, taxProblems } from "./taxes";
 import {
   expenseIsUsd,
@@ -93,7 +106,11 @@ export const anchor = {
   asset: (m: AssetMatch) => `asset:${m.group}:${m.name}:${m.date}:${cents(m.statement || m.registered)}`,
 };
 
-type Line = Omit<PendingItem, "key" | "side" | "to"> & { period?: string; item: string };
+type Line = Omit<PendingItem, "key" | "side" | "to"> & {
+  period?: string;
+  item: string;
+  to?: string; // when it is not settled on the page that shows it
+};
 
 // As URLSearchParams writes a value, which the backend does not have (pendingBundle.ts).
 export const formEncode = (text: string) =>
@@ -104,12 +121,12 @@ export const formEncode = (text: string) =>
 // Two rows may be alike (the same amount sent twice in a day), so the key counts them.
 function finish(side: Mode, lines: Line[]): PendingItem[] {
   const seen = new Map<string, number>();
-  return lines.map(({ period, item, ...line }) => {
+  return lines.map(({ period, item, to, ...line }) => {
     const base = `${line.page}:${line.kind}:${period ?? ""}:${item}`;
     const nth = (seen.get(base) ?? 0) + 1;
     seen.set(base, nth);
     const query = `${period ? `p=${formEncode(period)}&` : ""}t=${formEncode(item)}`;
-    return { ...line, key: nth > 1 ? `${base}#${nth}` : base, side, to: `${line.page}?${query}` };
+    return { ...line, key: nth > 1 ? `${base}#${nth}` : base, side, to: to ?? `${line.page}?${query}` };
   });
 }
 
@@ -381,6 +398,33 @@ function cardLines({ invoices, purchases, cardRules }: PersonalData): Line[] {
 
 const titlePage = (inv: Investment) => (isTesouro(inv) ? ROUTES.pf.tesouro : ROUTES.pf.fixedIncome);
 
+const RATE_NAME = { cdi: "CDI", ipca: "IPCA", selic: "Selic" };
+
+// num() needs options of toLocaleString, which goja ignores (pendingBundle.ts).
+const rateText = (value: number) => value.toFixed(2).replace(".", getNumberFormat() === "comma" ? "," : ".");
+
+// Rates gone old that a title not matured yet is estimated with, one line each, on the
+// first page with such a title.
+function rateLines(positions: Position[], settings: StoredRates, today: string): Line[] {
+  return RATE_KEYS.flatMap((key): Line[] => {
+    const used = positions.filter((p) => !p.matured && indexerOf(p.investment) === key);
+    const value = ratesOf(settings)[key];
+    const since = oldSince(key, settings, today);
+    if (!used.length || value === null || !since) return [];
+    const last = !automaticRates(settings)
+      ? "Informada em"
+      : isFetched(key, settings) ? "Atualizada em" : "Banco Central sem resposta desde";
+    return [{
+      page: used.some((p) => !isTesouro(p.investment)) ? ROUTES.pf.fixedIncome : ROUTES.pf.tesouro,
+      kind: "Taxa antiga",
+      label: `${RATE_NAME[key]} de ${rateText(value)}%`,
+      detail: `${last} ${fmtDate(since)}`,
+      item: key,
+      to: RATES_PAGE,
+    }];
+  });
+}
+
 function titleLines(investments: Investment[], settings: StoredRates, today: string): Line[] {
   const rates = ratesOf(settings);
   const all = investments.map((inv) => positionOf(inv, rates, new Date(`${today}T12:00:00`)));
@@ -406,6 +450,7 @@ function titleLines(investments: Investment[], settings: StoredRates, today: str
       item: pending[0].id,
     });
   }
+  lines.push(...rateLines(all, settings, today));
   // Renda Fixa comes before Tesouro in the menu.
   return lines.sort((a, b) => a.page.localeCompare(b.page));
 }

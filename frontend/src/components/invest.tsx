@@ -1,4 +1,5 @@
 import { brl } from "../lib/pb";
+import { localDay } from "../lib/coverage";
 import { useInvestSettings } from "../lib/useInvestSettings";
 import {
   currentValueOf,
@@ -6,7 +7,9 @@ import {
   liquidityLabel,
   rateLabel,
   indexerOf,
+  isFetched,
   ratesOf,
+  typedRate,
   type Position,
 } from "../lib/invest";
 import { fmtDate, pct } from "../lib/pb";
@@ -17,7 +20,8 @@ import { Badge, Card } from "./ui";
 
 /**
  * Rates of `settings_invest`. All of them are edited in Config → Taxas; the
- * IPCA and Selic estimates also in the investment modal, through `saveReference`.
+ * IPCA and Selic estimates also in the investment modal, through `saveReference`,
+ * unless they come from Banco Central (`fetched`).
  */
 export function useRates() {
   const { list, record, save } = useInvestSettings();
@@ -25,10 +29,10 @@ export function useRates() {
 
   async function saveReference(indexer: "ipca" | "selic", value: number | null) {
     if (value === rates[indexer]) return;
-    await save({ [`${indexer}_rate`]: value ?? 0, [`${indexer}_rate_set`]: value !== null });
+    await save(typedRate(indexer, value, localDay(new Date())));
   }
 
-  return { list, rates, saveReference };
+  return { list, rates, fetched: (indexer: "ipca" | "selic") => isFetched(indexer, record), saveReference };
 }
 
 /**
