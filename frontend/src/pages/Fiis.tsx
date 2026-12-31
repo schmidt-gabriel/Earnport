@@ -216,7 +216,7 @@ export default function Fiis() {
         title="Fundos Imobiliários"
         subtitle="Cotações manuais, proventos do extrato"
         tools={load.status === "ready" && fiis.length > 0 && (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-3 sm:max-lg:-mt-1">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
             {fiis.length > 1 && <SortSelect value={sort} onChange={setSort} dateLabel="Data de cadastro" />}
             <div data-item={anchor.prices()} className="rounded-lg max-sm:-ml-3">
               <Button type="button" variant="ghost" onClick={() => setPricesOpen(true)}>Atualizar cotações</Button>

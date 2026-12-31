@@ -906,8 +906,9 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   scrolled to and focused; an id that is gone leaves just the period.
 - Every delete asks first, naming the item (what it is and its date or amount, never "este registro"): `confirmDelete` in `lib/confirm.ts`.
 - **One standard for every page.** A new page takes these pieces; a rule that does not fit changes here first, not on one page.
-  - *Header:* `PageHeader` (`PeriodHeader` with a period). What adds stands beside the title, at the top right, on the
-    phone too: `AddButton` ("+ Adicionar") or `ImportButton` for a file. What only
+  - *Header:* `PageHeader` (`PeriodHeader` with a period). What adds is its child, one button: `AddButton` ("+ Adicionar") or
+    `ImportButton` for a file. It stands beside the title from `lg` up and, below it, only in the top bar, where `PageHeader` sends it
+    (`components/topBar.tsx`): icon and word, or the icon alone on a phone under 384px with something pending. Beside it "Pendências" is its icon and count. What only
     changes the view (`SortSelect`), or changes every record at once ("Atualizar cotações"), is `tools`. The tab says "Conta · CPF · Earnport" (`Shell` in `Layout.tsx`, from `PAGE_NAME`).
   - *Titles by role:* page `text-2xl`, group of cards `text-lg`, card `CardTitle` (`as="h3"` inside a group that has an h2), a record on its own card `text-base`. Figures
     on top of a page are `StatCards`, with an icon each: four in a row, five as two and a last row of three (`inColumns`). Config sections

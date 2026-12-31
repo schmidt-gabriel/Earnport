@@ -10,6 +10,7 @@ import { CHECK_FAILED, PendingProvider, usePending } from "../lib/usePending";
 import { useNumberFormat } from "../lib/useNumberFormat";
 import { configGroups } from "../pages/Config";
 import { CardIcon, type IconName } from "./cardIcons";
+import { TopBarPlace } from "./topBar";
 
 const { pj, pf } = ROUTES;
 
@@ -430,6 +431,8 @@ function Drawer({ mode, back, onClose }: { mode: Module; back: string; onClose: 
 }
 
 // The same total in the top bar of a phone, a tap from the list. Not on the list itself.
+// Beside the main button of a page it is its icon with the count on the corner, as in the
+// collapsed sidebar.
 function PendingChip({ mode }: { mode: Module }) {
   const { status, total } = usePending();
   const { pathname } = useLocation();
@@ -439,12 +442,20 @@ function PendingChip({ mode }: { mode: Module }) {
   return (
     <Link
       to={to}
-      className="ml-auto flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg px-2 text-sm text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800"
+      data-pending
+      className="flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-lg px-2 text-sm text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800"
     >
-      {/* On the narrowest phones Voltar needs the room: the icon stands for the name. */}
-      {mode === "config" && <CardIcon name="checklist" className="min-[22rem]:hidden" />}
-      <span className={mode === "config" ? "max-[22rem]:sr-only" : ""}>{PENDING}</span>
-      <PendingBadge failed={failed} count={total} />
+      <span className="hidden items-center gap-1.5 group-has-[[data-place]:empty]/bar:flex">
+        {/* On the narrowest phones Voltar needs the room: the icon stands for the name. */}
+        {mode === "config" && <CardIcon name="checklist" className="min-[22rem]:hidden" />}
+        <span className={mode === "config" ? "max-[22rem]:sr-only" : ""}>{PENDING}</span>
+        <PendingBadge failed={failed} count={total} />
+      </span>
+      <span className="relative group-has-[[data-place]:empty]/bar:hidden">
+        <CardIcon name="checklist" size={22} className="" />
+        <span className="sr-only">{PENDING} </span>
+        <PendingBadge failed={failed} count={total} corner className="-right-2.5! -top-2!" />
+      </span>
     </Link>
   );
 }
@@ -497,10 +508,11 @@ function Shell() {
   // outlines even when it was tapped. Only the keyboard should see that.
   const [tapped, setTapped] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
+  const [place, setPlace] = useState<HTMLElement | null>(null); // of the page's main button
   const page = pageName(pathname) ?? "Earnport";
   return (
     <div className="min-h-screen bg-neutral-50 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
-      <header className="sticky top-0 z-30 flex h-[calc(4rem+env(safe-area-inset-top))] items-center gap-1 border-b border-neutral-200 bg-white pl-[calc(0.875rem+env(safe-area-inset-left))] pr-2 pt-[env(safe-area-inset-top)] lg:hidden dark:border-neutral-800 dark:bg-neutral-900">
+      <header className="group/bar sticky top-0 z-30 flex h-[calc(4rem+env(safe-area-inset-top))] items-center gap-1 border-b border-neutral-200 bg-white pl-[calc(0.875rem+env(safe-area-inset-left))] pr-2 pt-[env(safe-area-inset-top)] lg:hidden dark:border-neutral-800 dark:bg-neutral-900">
         <button
           ref={menuButton}
           type="button"
@@ -545,7 +557,10 @@ function Shell() {
           </p>
           <p className="truncate font-medium leading-6">{page}</p>
         </div>
-        <PendingChip mode={mode} />
+        <div className="ml-auto flex shrink-0 items-center gap-1">
+          <PendingChip mode={mode} />
+          <div ref={setPlace} data-place className="empty:hidden" />
+        </div>
       </header>
       {menu && <Drawer mode={mode} back={back} onClose={() => setMenu(false)} />}
       <div className="flex">
@@ -574,7 +589,9 @@ function Shell() {
         </aside>
 
         <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
-          <Outlet key={numberFormat} />
+          <TopBarPlace value={place}>
+            <Outlet key={numberFormat} />
+          </TopBarPlace>
         </main>
       </div>
     </div>

@@ -1,9 +1,17 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { CardIcon } from "./cardIcons";
+import { TopBarButton, useInTopBar } from "./topBar";
 import { Button } from "./ui";
 
-// Opens the import of a page, with the icon its shortcut has in the menu.
-export function ImportButton({ children, ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
+// Opens the import of a page, with the icon its shortcut has in the menu. In the top bar of
+// a phone, beside the name of the page, "Importar" says enough.
+export function ImportButton({ children, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { children: string }) {
+  if (useInTopBar())
+    return (
+      <TopBarButton {...props} name={children} icon={<CardIcon name="fileUp" size={16} className="" />}>
+        Importar
+      </TopBarButton>
+    );
   return (
     <Button className="inline-flex items-center gap-1 whitespace-nowrap pl-2" {...props}>
       <CardIcon name="fileUp" size={16} className="" />
