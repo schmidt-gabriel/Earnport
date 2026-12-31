@@ -31,10 +31,10 @@ var statementCollections = map[string]string{
 
 // keptField is what was set by hand on a transaction and survives a reimport.
 func keptField(collection string) string {
-	if collection == "account_transactions" {
-		return "link"
+	if collection == "account_transactions_invest" {
+		return "category"
 	}
-	return "category"
+	return "link"
 }
 
 // statementChange is what importing a statement does to what is stored.
