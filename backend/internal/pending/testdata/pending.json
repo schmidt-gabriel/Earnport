@@ -492,12 +492,36 @@
      "balance": -129
     },
     {
+     "id": "nofund100000000",
+     "date": "2026-09-21 12:00:00.000Z",
+     "position": 0,
+     "description": "RENDIMENTO WXYZ11 10",
+     "amount": 2,
+     "balance": -127
+    },
+    {
+     "id": "nofund200000000",
+     "date": "2026-10-05 12:00:00.000Z",
+     "position": 0,
+     "description": "RENDIMENTO WXYZ11 10",
+     "amount": 2.5,
+     "balance": -124.5
+    },
+    {
+     "id": "equity000000000",
+     "date": "2026-10-06 12:00:00.000Z",
+     "position": 0,
+     "description": "JUROS SOBRE CAPITAL PRÓPRIO EFGH3 10",
+     "amount": 1,
+     "balance": -123.5
+    },
+    {
      "id": "lastbroker00000",
      "date": "2026-10-10 12:00:00.000Z",
      "position": 0,
      "description": "OUTRO",
      "amount": 0,
-     "balance": -129
+     "balance": -123.5
     }
    ],
    "investments": [
@@ -538,6 +562,18 @@
      "maturity": "2026-10-14 12:00:00.000Z"
     },
     {
+     "id": "cdbabsent000000",
+     "name": "CDB ausente",
+     "kind": "cdb",
+     "indexer": "cdi",
+     "rate_pct": 100,
+     "cdi_pct": 100,
+     "liquidity": "maturity",
+     "amount": 45,
+     "applied_at": "2026-09-30 12:00:00.000Z",
+     "maturity": "2030-01-02 12:00:00.000Z"
+    },
+    {
      "id": "tesundated00000",
      "name": "Tesouro IPCA",
      "kind": "tesouro",
@@ -569,14 +605,6 @@
      "quantity": 1,
      "average_price": 10,
      "current_price": 11
-    }
-   ],
-   "dividends": [
-    {
-     "id": "dividend0000000",
-     "fii": "fund00000000000",
-     "payment_date": "2026-10-05 12:00:00.000Z",
-     "amount": 4
     }
    ]
   }
@@ -1013,23 +1041,23 @@
     },
     {
      "page": "/pf/conta-investimento",
-     "kind": "Não está em Fundos Imobiliários",
-     "label": "ABCD11",
-     "detail": "Rendimentos · 20/09/2026",
-     "amount": 3,
-     "key": "/pf/conta-investimento:Não está em Fundos Imobiliários::asset:Rendimentos:ABCD11:2026-09-20 12:00:00.000Z:300",
+     "kind": "Não está no extrato",
+     "label": "CDB ausente",
+     "detail": "Renda Fixa · 30/09/2026",
+     "amount": 45,
+     "key": "/pf/conta-investimento:Não está no extrato::asset:Renda Fixa:CDB ausente:2026-09-30 12:00:00.000Z:4500",
      "side": "pf",
-     "to": "/pf/conta-investimento?t=asset%3ARendimentos%3AABCD11%3A2026-09-20+12%3A00%3A00.000Z%3A300"
+     "to": "/pf/conta-investimento?t=asset%3ARenda+Fixa%3ACDB+ausente%3A2026-09-30+12%3A00%3A00.000Z%3A4500"
     },
     {
      "page": "/pf/conta-investimento",
-     "kind": "Não está no extrato",
-     "label": "ABCD11",
+     "kind": "Não está em Fundos Imobiliários",
+     "label": "WXYZ11",
      "detail": "Rendimentos · 05/10/2026",
-     "amount": 4,
-     "key": "/pf/conta-investimento:Não está no extrato::asset:Rendimentos:ABCD11:2026-10-05 12:00:00.000Z:400",
+     "amount": 4.5,
+     "key": "/pf/conta-investimento:Não está em Fundos Imobiliários::asset:Rendimentos:WXYZ11:2026-10-05 12:00:00.000Z:450",
      "side": "pf",
-     "to": "/pf/conta-investimento?t=asset%3ARendimentos%3AABCD11%3A2026-10-05+12%3A00%3A00.000Z%3A400"
+     "to": "/pf/conta-investimento?t=asset%3ARendimentos%3AWXYZ11%3A2026-10-05+12%3A00%3A00.000Z%3A450"
     },
     {
      "page": "/pf/renda-fixa",
@@ -1581,23 +1609,23 @@
     },
     {
      "page": "/pf/conta-investimento",
-     "kind": "Não está em Fundos Imobiliários",
-     "label": "ABCD11",
-     "detail": "Rendimentos · 20/09/2026",
-     "amount": 3,
-     "key": "/pf/conta-investimento:Não está em Fundos Imobiliários::asset:Rendimentos:ABCD11:2026-09-20 12:00:00.000Z:300",
+     "kind": "Não está no extrato",
+     "label": "CDB ausente",
+     "detail": "Renda Fixa · 30/09/2026",
+     "amount": 45,
+     "key": "/pf/conta-investimento:Não está no extrato::asset:Renda Fixa:CDB ausente:2026-09-30 12:00:00.000Z:4500",
      "side": "pf",
-     "to": "/pf/conta-investimento?t=asset%3ARendimentos%3AABCD11%3A2026-09-20+12%3A00%3A00.000Z%3A300"
+     "to": "/pf/conta-investimento?t=asset%3ARenda+Fixa%3ACDB+ausente%3A2026-09-30+12%3A00%3A00.000Z%3A4500"
     },
     {
      "page": "/pf/conta-investimento",
-     "kind": "Não está no extrato",
-     "label": "ABCD11",
+     "kind": "Não está em Fundos Imobiliários",
+     "label": "WXYZ11",
      "detail": "Rendimentos · 05/10/2026",
-     "amount": 4,
-     "key": "/pf/conta-investimento:Não está no extrato::asset:Rendimentos:ABCD11:2026-10-05 12:00:00.000Z:400",
+     "amount": 4.5,
+     "key": "/pf/conta-investimento:Não está em Fundos Imobiliários::asset:Rendimentos:WXYZ11:2026-10-05 12:00:00.000Z:450",
      "side": "pf",
-     "to": "/pf/conta-investimento?t=asset%3ARendimentos%3AABCD11%3A2026-10-05+12%3A00%3A00.000Z%3A400"
+     "to": "/pf/conta-investimento?t=asset%3ARendimentos%3AWXYZ11%3A2026-10-05+12%3A00%3A00.000Z%3A450"
     },
     {
      "page": "/pf/renda-fixa",
@@ -2131,23 +2159,23 @@
     },
     {
      "page": "/pf/conta-investimento",
-     "kind": "Não está em Fundos Imobiliários",
-     "label": "ABCD11",
-     "detail": "Rendimentos · 20/09/2026",
-     "amount": 3,
-     "key": "/pf/conta-investimento:Não está em Fundos Imobiliários::asset:Rendimentos:ABCD11:2026-09-20 12:00:00.000Z:300",
+     "kind": "Não está no extrato",
+     "label": "CDB ausente",
+     "detail": "Renda Fixa · 30/09/2026",
+     "amount": 45,
+     "key": "/pf/conta-investimento:Não está no extrato::asset:Renda Fixa:CDB ausente:2026-09-30 12:00:00.000Z:4500",
      "side": "pf",
-     "to": "/pf/conta-investimento?t=asset%3ARendimentos%3AABCD11%3A2026-09-20+12%3A00%3A00.000Z%3A300"
+     "to": "/pf/conta-investimento?t=asset%3ARenda+Fixa%3ACDB+ausente%3A2026-09-30+12%3A00%3A00.000Z%3A4500"
     },
     {
      "page": "/pf/conta-investimento",
-     "kind": "Não está no extrato",
-     "label": "ABCD11",
+     "kind": "Não está em Fundos Imobiliários",
+     "label": "WXYZ11",
      "detail": "Rendimentos · 05/10/2026",
-     "amount": 4,
-     "key": "/pf/conta-investimento:Não está no extrato::asset:Rendimentos:ABCD11:2026-10-05 12:00:00.000Z:400",
+     "amount": 4.5,
+     "key": "/pf/conta-investimento:Não está em Fundos Imobiliários::asset:Rendimentos:WXYZ11:2026-10-05 12:00:00.000Z:450",
      "side": "pf",
-     "to": "/pf/conta-investimento?t=asset%3ARendimentos%3AABCD11%3A2026-10-05+12%3A00%3A00.000Z%3A400"
+     "to": "/pf/conta-investimento?t=asset%3ARendimentos%3AWXYZ11%3A2026-10-05+12%3A00%3A00.000Z%3A450"
     },
     {
      "page": "/pf/renda-fixa",
@@ -2711,23 +2739,23 @@
     },
     {
      "page": "/pf/conta-investimento",
-     "kind": "Não está em Fundos Imobiliários",
-     "label": "ABCD11",
-     "detail": "Rendimentos · 20/09/2026",
-     "amount": 3,
-     "key": "/pf/conta-investimento:Não está em Fundos Imobiliários::asset:Rendimentos:ABCD11:2026-09-20 12:00:00.000Z:300",
+     "kind": "Não está no extrato",
+     "label": "CDB ausente",
+     "detail": "Renda Fixa · 30/09/2026",
+     "amount": 45,
+     "key": "/pf/conta-investimento:Não está no extrato::asset:Renda Fixa:CDB ausente:2026-09-30 12:00:00.000Z:4500",
      "side": "pf",
-     "to": "/pf/conta-investimento?t=asset%3ARendimentos%3AABCD11%3A2026-09-20+12%3A00%3A00.000Z%3A300"
+     "to": "/pf/conta-investimento?t=asset%3ARenda+Fixa%3ACDB+ausente%3A2026-09-30+12%3A00%3A00.000Z%3A4500"
     },
     {
      "page": "/pf/conta-investimento",
-     "kind": "Não está no extrato",
-     "label": "ABCD11",
+     "kind": "Não está em Fundos Imobiliários",
+     "label": "WXYZ11",
      "detail": "Rendimentos · 05/10/2026",
-     "amount": 4,
-     "key": "/pf/conta-investimento:Não está no extrato::asset:Rendimentos:ABCD11:2026-10-05 12:00:00.000Z:400",
+     "amount": 4.5,
+     "key": "/pf/conta-investimento:Não está em Fundos Imobiliários::asset:Rendimentos:WXYZ11:2026-10-05 12:00:00.000Z:450",
      "side": "pf",
-     "to": "/pf/conta-investimento?t=asset%3ARendimentos%3AABCD11%3A2026-10-05+12%3A00%3A00.000Z%3A400"
+     "to": "/pf/conta-investimento?t=asset%3ARendimentos%3AWXYZ11%3A2026-10-05+12%3A00%3A00.000Z%3A450"
     },
     {
      "page": "/pf/renda-fixa",

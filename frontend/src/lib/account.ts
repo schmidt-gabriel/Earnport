@@ -430,8 +430,34 @@ const BROKER_KINDS: [kind: string, pattern: RegExp][] = [
   [EARNINGS, /RENDIMENTO|DIVIDENDO|JUROS|PROVENTO/],
 ];
 
+export interface FundIncome {
+  ticker: string;
+  sure: boolean; // false: only a registered fund makes it one, as a stock unit may pay the same way
+  reversal: boolean;
+}
+
+// What never is the income of a fund, whatever ticker comes with it.
+const NOT_INCOME =
+  /\b(JUROS|JCP|JSCP|CAPITAL PROPRIO|TESOURO|CUPOM|IR|IRRF|IMPOSTO|TAXA|COMPRA|VENDA|SUBSCRICAO|BONIFICACAO|AMORTIZACAO)\b/;
+const REVERSAL = /\b(ESTORN|DEVOL|CANCEL|CORRECAO|CORRIG|AJUSTE)/;
+const OTHER_PAPER = /\b(CDB|LCI|LCA|LF|CRI|CRA|DEBENTURES?)\b/;
+
+// The fund a line of the broker's statement pays income of, told by its text alone.
+// Tickers of funds end in 11 to 15; those of stocks do not, except units (11).
+export function fundIncome(description: string): FundIncome | null {
+  const text = merchantKey(description);
+  if (!/\b(RENDIMENTO|DIVIDENDO|PROVENTO)S?\b/.test(text) || NOT_INCOME.test(text)) return null;
+  const tickers = new Set(text.match(/\b[A-Z][A-Z0-9]{3}1[1-5]\b/g));
+  if (tickers.size !== 1) return null;
+  const sure = /\bFII\b/.test(text) || (/\bRENDIMENTOS?\b/.test(text) && !OTHER_PAPER.test(text));
+  return { ticker: [...tickers][0], sure, reversal: REVERSAL.test(text) };
+}
+
+// Dividends first: a ticker may start like the name of another kind.
 export const brokerKind = (t: StatementRow) =>
-  BROKER_KINDS.find(([, pattern]) => pattern.test(merchantKey(t.description)))?.[0] ?? OTHER;
+  fundIncome(t.description)?.sure
+    ? EARNINGS
+    : (BROKER_KINDS.find(([, pattern]) => pattern.test(merchantKey(t.description)))?.[0] ?? OTHER);
 
 // What the broker did with the money: how much arrived (net), how much went into each kind of
 // investment (net of what came back) and what they paid.

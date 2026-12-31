@@ -50,7 +50,7 @@ import {
   type CardDays,
   type CoverageAlert,
 } from "./coverage";
-import type { FiiDividend, FiiHolding } from "./fiis";
+import type { FiiHolding } from "./fiis";
 import { indexerOf, isTesouro, positionOf, ratesOf, type Investment, type StoredRates } from "./invest";
 import type { Mode } from "./mode";
 import { fmtDate, monthLabel, monthYear } from "./period";
@@ -263,7 +263,6 @@ export interface PersonalData {
   broker: BrokerTransaction[];
   investments: Investment[];
   fiis: FiiHolding[];
-  dividends: FiiDividend[];
 }
 
 export function personalPending(data: PersonalData, today: string): PendingItem[] {
@@ -282,11 +281,11 @@ export function personalPending(data: PersonalData, today: string): PendingItem[
   ]);
 }
 
-function brokerLines({ broker, investments: titles, fiis, dividends }: PersonalData): Line[] {
+function brokerLines({ broker, investments: titles, fiis }: PersonalData): Line[] {
   const page = ROUTES.pf.investmentAccount;
   return [
     ...gapLines(broker, page),
-    ...assetDifferences(matchAssets(broker, { titles, fiis, dividends })).map((m): Line => ({
+    ...assetDifferences(matchAssets(broker, { titles, fiis })).map((m): Line => ({
       page,
       kind: assetNote(m),
       label: m.name,

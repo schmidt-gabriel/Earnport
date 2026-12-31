@@ -9,7 +9,7 @@ import { Card, CardTitle, EmptyCard, PageHeader } from "../components/ui";
 import { useRates } from "../components/invest";
 import type { AccountRule, AccountTransaction, BrokerTransaction } from "../lib/account";
 import { matchAssets } from "../lib/assets";
-import { fiiTotals, holdingChange, sortFiis, type FiiDividend, type FiiHolding } from "../lib/fiis";
+import { fiiTotals, holdingChange, receivedDividends, sortFiis, type FiiDividend, type FiiHolding } from "../lib/fiis";
 import {
   currentValueOf,
   indexerOf,
@@ -78,7 +78,9 @@ export default function InvestmentAccount() {
       (a.daysUntilMaturity ?? 0) - (b.daysUntilMaturity ?? 0) ||
       a.investment.name.localeCompare(b.investment.name),
     );
-  const variable = fiiTotals(fiis.list.data ?? [], dividends.list.data ?? []);
+  const statement = broker.list.data ?? [];
+  const funds = fiis.list.data ?? [];
+  const variable = fiiTotals(funds, receivedDividends(statement, funds, dividends.list.data ?? []));
   const titleRows = (list: Position[]) =>
     list.map((p) => ({
       id: p.investment.id,
@@ -110,7 +112,6 @@ export default function InvestmentAccount() {
   ];
   const applied = fixed.amount + variable.cost;
   // Idle at the broker, from the last imported statement.
-  const statement = broker.list.data ?? [];
   const lastEntry = statement.at(-1);
   const cashBalance = lastEntry?.balance ?? 0;
   // Fixed income at the value typed in, else its principal (never the
@@ -179,11 +180,7 @@ export default function InvestmentAccount() {
 
       <GapWarnings transactions={statement} />
       <AssetDifferences
-        matches={matchAssets(statement, {
-          titles,
-          fiis: fiis.list.data ?? [],
-          dividends: dividends.list.data ?? [],
-        })}
+        matches={matchAssets(statement, { titles, fiis: funds })}
       />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">

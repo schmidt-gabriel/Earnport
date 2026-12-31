@@ -35,6 +35,5 @@ export const LISTS: { pj: Record<keyof CompanyData, StoredList>; pf: Record<keyo
     broker: list("broker_transactions_invest", "date,position"),
     investments: list("investments_invest", "name"),
     fiis: list("fiis_invest", "ticker"),
-    dividends: list("fii_dividends_invest", "-payment_date"),
   },
 };
