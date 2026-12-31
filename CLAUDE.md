@@ -296,7 +296,9 @@ never in the sidebar: two lists, the years and the months of the selected one, o
 on the page. Every page heads with `PageHeader` (`components/ui.tsx`), the only place that lays this out:
 title on the left, lists in the middle, actions on the right. The header's own width decides, with one
 threshold for every page: the lists sit on the title's line or, where that does not fit, on a line right
-below it. On a phone each list has its own line, so the year stays in sight while the months scroll. A period is
+below it. On a phone they share that line, smaller but 40px tall, and each scrolls sideways by itself, fading where there is
+more: the years in the width of two and a half (one year takes its own), the months in the rest. What is selected is brought into
+sight, or, with the whole year, the current month or else the latest with data. A period is
 one string, "2026" or "2026-03" (`isMonth` in `lib/period.ts`, pure), which the dates in it start with.
 No month selected is the whole year, clicking the selected month clears it, and choosing a year shows
 all of it. The subtitle starts with what is shown, in words (`periodLabel`): "Dezembro de 2026" or

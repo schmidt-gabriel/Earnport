@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { merchantKey } from "../lib/card";
 import { inColumns } from "../lib/columns";
 import { brl, fmtDate, num, pct } from "../lib/pb";
-import { MONTHS, isMonth, monthLabel, periodLabel } from "../lib/period";
+import { MONTHS, currentOrLatestMonth, isMonth, monthLabel, periodLabel } from "../lib/period";
 import { counted } from "../lib/numberFormat";
 import { CardIcon, categoryIcon, type IconName } from "./cardIcons";
 import { useSubmit } from "../lib/useSubmit";
@@ -34,42 +34,61 @@ export { monthLabel };
 
 // Row of options in a pill: the lists of the page header (PeriodHeader), whose
 // width sizes them, and the years of a card that filters only itself.
-// One too long for its place scrolls sideways, with the selected option kept in sight.
+// One too long for its place scrolls sideways, fading where there is more, with the selected
+// option kept in sight or, with none, `rest`.
 export function Segmented({
   label,
   options,
   value,
+  rest,
   onChange,
+  className = "",
   optionClass,
 }: {
   label: string;
   options: { key: string; label: string; disabled?: boolean }[];
   value: string;
+  rest?: string;
   onChange: (value: string) => void;
+  className?: string;
   optionClass: string;
 }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = box.current;
     if (!el) return;
+    const fade = () => {
+      const left = el.scrollLeft;
+      const right = el.scrollWidth - el.clientWidth - left;
+      const [start, end] = [left, right].map((more) => (more > 1 ? "transparent" : "black"));
+      el.style.maskImage =
+        left > 1 || right > 1
+          ? `linear-gradient(to right, ${start}, black 1.25rem, black calc(100% - 1.25rem), ${end})`
+          : "";
+    };
     // Runs once on observe, and again whenever the room for it changes.
     const observer = new ResizeObserver(() => {
-      // Clearing the selection leaves the row where it is.
       const target =
         el.querySelector<HTMLElement>('[aria-pressed="true"]') ??
-        (el.scrollLeft ? null : el.querySelector<HTMLElement>("button:enabled"));
+        el.querySelector<HTMLElement>("[data-rest]") ??
+        el.querySelector<HTMLElement>("button:enabled");
       if (target) el.scrollLeft = target.offsetLeft - (el.clientWidth - target.offsetWidth) / 2;
+      fade();
     });
     observer.observe(el);
-    return () => observer.disconnect();
-  }, [value, options.length]);
+    el.addEventListener("scroll", fade, { passive: true });
+    return () => {
+      observer.disconnect();
+      el.removeEventListener("scroll", fade);
+    };
+  }, [value, rest, options.length]);
   return (
     // Without a scrollbar, which would change the height of the row.
     <div
       ref={box}
       role="group"
       aria-label={label}
-      className="relative flex max-w-full gap-1 overflow-x-auto rounded-lg bg-neutral-100 p-1 [scrollbar-width:none] @min-[44rem]:gap-0 dark:bg-neutral-800"
+      className={`relative flex max-w-full gap-1 overflow-x-auto rounded-lg bg-neutral-100 p-1 [scrollbar-width:none] @min-[44rem]:gap-0 dark:bg-neutral-800 ${className}`}
     >
       {options.map((o) => (
         <button
@@ -77,6 +96,7 @@ export function Segmented({
           type="button"
           disabled={o.disabled}
           aria-pressed={value === o.key}
+          data-rest={o.key === rest || undefined}
           onClick={() => onChange(o.key)}
           className={`shrink-0 rounded-md py-1.5 text-sm font-medium tabular-nums max-lg:py-2.5 @min-[61rem]:@max-[68rem]:text-xs/5 transition-colors ${optionClass} ${
             o.disabled
@@ -101,8 +121,9 @@ export function Segmented({
 //
 // PageHeader places the lists. Their size follows the header's own width too, so
 // that five years fit: beside the title from 61rem (in a smaller text up to
-// 68rem), and on one line below it from 44rem. Narrower than that, each list has
-// its own line, so the year stays in sight while the months scroll.
+// 68rem), and on one line below it from 44rem. Narrower than that they still share the
+// line, smaller, and each scrolls by itself: the years in the width of two and a half, the
+// months in what is left.
 export function PeriodHeader({
   title,
   subtitle,
@@ -127,6 +148,8 @@ export function PeriodHeader({
   children?: ReactNode;
 }) {
   const year = period.slice(0, 4);
+  // Beside the other list on a narrow header, still 40px tall.
+  const small = months ? "@max-[44rem]:px-2 @max-[44rem]:py-3 @max-[44rem]:text-xs/4" : "";
   return (
     <PageHeader
       title={title}
@@ -141,18 +164,15 @@ export function PeriodHeader({
       section={section}
       center={
         // The height is kept while the data loads.
-        <div
-          className={`flex flex-col items-center gap-2 @min-[44rem]:min-h-12 @min-[44rem]:flex-row @min-[44rem]:justify-center lg:@min-[44rem]:min-h-10 ${
-            months ? "min-h-26" : "min-h-12"
-          }`}
-        >
+        <div className="flex min-h-12 items-center justify-center gap-2 lg:@min-[44rem]:min-h-10">
           {years.length > 0 && (
             <Segmented
               label="Ano"
               options={years.map((y) => ({ key: y, label: y }))}
               value={year}
               onChange={onPeriod}
-              optionClass="px-3 @min-[44rem]:px-2 @min-[61rem]:@max-[68rem]:px-1.5"
+              className={months ? "shrink-0 @max-[44rem]:max-w-30 @max-[44rem]:gap-0" : ""}
+              optionClass={`px-3 @min-[44rem]:px-2 @min-[61rem]:@max-[68rem]:px-1.5 ${small}`}
             />
           )}
           {/* Always the 12 months, so another year never moves the list. */}
@@ -165,11 +185,13 @@ export function PeriodHeader({
                 return { key, label: name.slice(0, 3), disabled: !months.includes(key) };
               })}
               value={isMonth(period) ? period : ""}
+              rest={currentOrLatestMonth(months.filter((m) => m.startsWith(year)))}
               onChange={(m) => {
                 if (m !== period) onPeriod(m);
                 else if (!monthRequired) onPeriod(year);
               }}
-              optionClass="w-11 @min-[44rem]:w-9 @min-[61rem]:@max-[68rem]:w-8"
+              className="min-w-0 @max-[44rem]:gap-0"
+              optionClass={`w-10 @min-[44rem]:w-9 @min-[61rem]:@max-[68rem]:w-8 ${small}`}
             />
           )}
         </div>
