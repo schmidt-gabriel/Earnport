@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useArrival } from "../lib/useArrival";
 import { useCollection } from "../lib/useCollection";
 import { confirmDelete } from "../lib/confirm";
+import type { BrokerTransaction } from "../lib/account";
 import { localDay } from "../lib/coverage";
 import { loadOf } from "../lib/load";
 import { useSubmit } from "../lib/useSubmit";
@@ -19,7 +20,9 @@ import {
   type Investment,
   type InvestKind,
 } from "../lib/invest";
+import { heldTitles, redemptions, titleStates } from "../lib/titles";
 import { PositionCard, useRates } from "../components/invest";
+import { RedeemedTable } from "../components/titles";
 import { LoadCard } from "../components/loading";
 import {
   AddButton,
@@ -75,6 +78,8 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
     "investments_invest",
     { sort: "name" },
   );
+  // What was redeemed, and when, comes from the broker's statement (lib/titles.ts).
+  const { list: broker } = useCollection<BrokerTransaction>("broker_transactions_invest", { sort: "date,position" });
   const { list: settings, rates, saveReference } = useRates();
   // Saving the form, and deleting a row.
   const saving = useSubmit();
@@ -94,15 +99,21 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
-  useArrival(!!list.data, (_, id) => {
-    const found = list.data?.find((i) => i.id === id);
-    if (found) openEdit(found);
-    return !!found;
+  const today = localDay(new Date());
+  const titles = (list.data ?? []).filter((i) => isTesouro(i) === tesouro);
+  const states = titleStates(titles, broker.data ?? [], today);
+
+  useArrival(!!list.data && !!broker.data, (_, id) => {
+    const found = states.find((s) => s.investment.id === id);
+    // Nothing in the form settles a title waiting for the statement: its card says what does.
+    if (!found || found.state === "waiting") return false;
+    openEdit(found.investment);
+    return true;
   });
 
   function openNew() {
     setEditing(null);
-    setForm({ ...(tesouro ? emptyTesouro : empty), applied_at: localDay(new Date()) });
+    setForm({ ...(tesouro ? emptyTesouro : empty), applied_at: today });
     saving.reset();
     setOpen(true);
   }
@@ -167,13 +178,14 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
   }
 
   // The estimates need the reference rates.
-  const load = loadOf(list, settings);
+  const load = loadOf(list, broker, settings);
   const carteira = positions(
-    (list.data ?? []).filter((i) => isTesouro(i) === tesouro),
+    heldTitles(states),
     rates,
     undefined,
     sort,
   );
+  const redeemed = redemptions(states);
   const total = portfolioTotals(carteira);
   // Corretoras já usadas, para sugerir no formulário.
   const brokers = [
@@ -194,7 +206,7 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
       {load.status !== "ready" ? (
         <LoadCard load={load} what="os investimentos" />
       ) : carteira.length === 0 ? (
-        <EmptyCard message="Nenhum investimento cadastrado.">
+        <EmptyCard message={redeemed.length ? "Nenhum investimento na carteira." : "Nenhum investimento cadastrado."}>
           <AddButton onClick={openNew} />
         </EmptyCard>
       ) : (
@@ -216,6 +228,9 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
             />
           ))}
         </div>
+      )}
+      {load.status === "ready" && redeemed.length > 0 && (
+        <RedeemedTable rows={redeemed} onEdit={openEdit} onRemove={removeOne} />
       )}
 
       {open && (
