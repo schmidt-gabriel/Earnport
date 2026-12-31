@@ -50,11 +50,26 @@ import {
   type CardDays,
   type CoverageAlert,
 } from "./coverage";
-import type { FiiDividend, FiiHolding } from "./fiis";
-import { indexerOf, isTesouro, positionOf, ratesOf, type Investment, type StoredRates } from "./invest";
+import { QUESTION, askedLines } from "./origin";
+import { heldTitles, NO_CREDIT, missingCredits, titleStates, type TitleStatus } from "./titles";
+import type { FiiHolding } from "./fiis";
+import {
+  RATE_KEYS,
+  automaticRates,
+  indexerOf,
+  isFetched,
+  isTesouro,
+  oldSince,
+  positionOf,
+  ratesOf,
+  type Investment,
+  type Position,
+  type StoredRates,
+} from "./invest";
 import type { Mode } from "./mode";
+import { getNumberFormat } from "./numberFormat";
 import { fmtDate, monthLabel, monthYear } from "./period";
-import { ROUTES } from "./routes";
+import { RATES_PAGE, ROUTES } from "./routes";
 import { companyDarfs, taxProblems } from "./taxes";
 import {
   expenseIsUsd,
@@ -90,10 +105,15 @@ export const anchor = {
   bill: (b: Pick<BillMatch, "month">) => `bill:${b.month}`,
   profit: (p: ProfitMatch) => `profit:${p.date}:${cents(p.received)}`,
   transfer: (t: TransferMatch) => `transfer:${t.date}:${cents(t.amount)}`,
-  asset: (m: AssetMatch) => `asset:${m.group}:${m.name}:${m.date}:${cents(m.statement || m.registered)}`,
+  title: (inv: Pick<Investment, "id">) => `title:${inv.id}`,
+  asset: (m: Pick<AssetMatch, "group" | "name" | "date" | "statement" | "registered">) => `asset:${m.group}:${m.name}:${m.date}:${cents(m.statement || m.registered)}`,
 };
 
-type Line = Omit<PendingItem, "key" | "side" | "to"> & { period?: string; item: string };
+type Line = Omit<PendingItem, "key" | "side" | "to"> & {
+  period?: string;
+  item: string;
+  to?: string; // when it is not settled on the page that shows it
+};
 
 // As URLSearchParams writes a value, which the backend does not have (pendingBundle.ts).
 export const formEncode = (text: string) =>
@@ -104,12 +124,12 @@ export const formEncode = (text: string) =>
 // Two rows may be alike (the same amount sent twice in a day), so the key counts them.
 function finish(side: Mode, lines: Line[]): PendingItem[] {
   const seen = new Map<string, number>();
-  return lines.map(({ period, item, ...line }) => {
+  return lines.map(({ period, item, to, ...line }) => {
     const base = `${line.page}:${line.kind}:${period ?? ""}:${item}`;
     const nth = (seen.get(base) ?? 0) + 1;
     seen.set(base, nth);
     const query = `${period ? `p=${formEncode(period)}&` : ""}t=${formEncode(item)}`;
-    return { ...line, key: nth > 1 ? `${base}#${nth}` : base, side, to: `${line.page}?${query}` };
+    return { ...line, key: nth > 1 ? `${base}#${nth}` : base, side, to: to ?? `${line.page}?${query}` };
   });
 }
 
@@ -263,7 +283,6 @@ export interface PersonalData {
   broker: BrokerTransaction[];
   investments: Investment[];
   fiis: FiiHolding[];
-  dividends: FiiDividend[];
 }
 
 export function personalPending(data: PersonalData, today: string): PendingItem[] {
@@ -273,26 +292,45 @@ export function personalPending(data: PersonalData, today: string): PendingItem[
     ...invoiceAlerts(invoicePeriods(data.invoices, data.purchases, settings, today)),
   ];
 
+  const states = titleStates(data.investments, data.broker, today);
+
   return finish("pf", [
     ...toImport(alerts, ROUTES.pf.overview, today),
     ...accountLines(data, settings),
     ...cardLines(data),
-    ...brokerLines(data),
-    ...titleLines(data.investments, settings, today),
+    ...brokerLines(data, states),
+    ...titleLines(heldTitles(states), settings, today),
   ]);
 }
 
-function brokerLines({ broker, investments: titles, fiis, dividends }: PersonalData): Line[] {
+function brokerLines({ broker, investments: titles, fiis }: PersonalData, states: TitleStatus[]): Line[] {
   const page = ROUTES.pf.investmentAccount;
+  const matches = matchAssets(broker, { titles, fiis });
   return [
     ...gapLines(broker, page),
-    ...assetDifferences(matchAssets(broker, { titles, fiis, dividends })).map((m): Line => ({
+    ...assetDifferences(matches).map((m): Line => ({
       page,
       kind: assetNote(m),
       label: m.name,
       detail: [m.group, fmtDate(m.date)].filter(Boolean).join(" · "),
       amount: m.status === "different" ? (cents(m.statement) - cents(m.registered)) / 100 : m.statement || m.registered,
       item: anchor.asset(m),
+    })),
+    ...askedLines(broker, { titles, fiis }, matches).map((t): Line => ({
+      page,
+      kind: QUESTION,
+      label: t.description,
+      detail: fmtDate(t.date),
+      amount: t.amount,
+      item: t.id,
+    })),
+    ...missingCredits(states).map(({ investment, date }): Line => ({
+      page,
+      kind: NO_CREDIT,
+      label: investment.name,
+      detail: fmtDate(date),
+      amount: investment.amount || undefined,
+      item: anchor.title(investment),
     })),
   ];
 }
@@ -381,13 +419,41 @@ function cardLines({ invoices, purchases, cardRules }: PersonalData): Line[] {
 
 const titlePage = (inv: Investment) => (isTesouro(inv) ? ROUTES.pf.tesouro : ROUTES.pf.fixedIncome);
 
+const RATE_NAME = { cdi: "CDI", ipca: "IPCA", selic: "Selic" };
+
+// num() needs options of toLocaleString, which goja ignores (pendingBundle.ts).
+const rateText = (value: number) => value.toFixed(2).replace(".", getNumberFormat() === "comma" ? "," : ".");
+
+// Rates gone old that a title not matured yet is estimated with, one line each, on the
+// first page with such a title.
+function rateLines(positions: Position[], settings: StoredRates, today: string): Line[] {
+  return RATE_KEYS.flatMap((key): Line[] => {
+    const used = positions.filter((p) => !p.matured && indexerOf(p.investment) === key);
+    const value = ratesOf(settings)[key];
+    const since = oldSince(key, settings, today);
+    if (!used.length || value === null || !since) return [];
+    const last = !automaticRates(settings)
+      ? "Informada em"
+      : isFetched(key, settings) ? "Atualizada em" : "Banco Central sem resposta desde";
+    return [{
+      page: used.some((p) => !isTesouro(p.investment)) ? ROUTES.pf.fixedIncome : ROUTES.pf.tesouro,
+      kind: "Taxa antiga",
+      label: `${RATE_NAME[key]} de ${rateText(value)}%`,
+      detail: `${last} ${fmtDate(since)}`,
+      item: key,
+      to: RATES_PAGE,
+    }];
+  });
+}
+
+// `investments` are the titles held: what is past its maturity waits for the statement.
 function titleLines(investments: Investment[], settings: StoredRates, today: string): Line[] {
   const rates = ratesOf(settings);
   const all = investments.map((inv) => positionOf(inv, rates, new Date(`${today}T12:00:00`)));
   const lines = all.flatMap(({ investment: inv, amount, matured }): Line[] => {
     const line = { page: titlePage(inv), label: inv.name, amount: amount || undefined, item: inv.id };
     return [
-      ...(matured ? [{ ...line, kind: "Vencido", detail: fmtDate(inv.maturity) }] : []),
+      ...(matured ? [{ ...line, kind: "Vencido", detail: `${fmtDate(inv.maturity)} · Importe o extrato` }] : []),
       ...(inv.applied_at ? [] : [{ ...line, kind: "Sem data de aplicação", detail: "" }]),
     ];
   });
@@ -406,6 +472,7 @@ function titleLines(investments: Investment[], settings: StoredRates, today: str
       item: pending[0].id,
     });
   }
+  lines.push(...rateLines(all, settings, today));
   // Renda Fixa comes before Tesouro in the menu.
   return lines.sort((a, b) => a.page.localeCompare(b.page));
 }

@@ -45,3 +45,13 @@ func EnsureSettings(app core.App) error {
 	}
 	return nil
 }
+
+// keepOtherSettings makes a form write only what it changed. The records API writes the
+// whole record as it read it, which would undo what another form, or the rates of Banco
+// Central, stored in between.
+func keepOtherSettings(app core.App) {
+	app.OnRecordUpdateRequest("settings_invest").BindFunc(func(e *core.RecordRequestEvent) error {
+		e.Record.IgnoreUnchangedFields(true)
+		return e.Next()
+	})
+}

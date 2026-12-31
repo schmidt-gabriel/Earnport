@@ -27,6 +27,9 @@ export const ROUTES = {
   },
 } as const;
 
+// The section of Config that the lines about the rates lead to.
+export const RATES_PAGE = "/config/taxas";
+
 const { pj, pf } = ROUTES;
 
 // The pages as the menu names them.

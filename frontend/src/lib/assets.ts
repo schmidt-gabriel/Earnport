@@ -1,10 +1,13 @@
 import { brokerKind, cents, dayOf, type BrokerTransaction } from "./account";
-import { holdingCost, type FiiDividend, type FiiHolding } from "./fiis";
+import { holdingCost, readDividends, tickerKey, type FiiHolding } from "./fiis";
 import { isTesouro, type Investment } from "./invest";
+import { answersOf } from "./links";
 
 // The last link of Distribuição de lucros -> Conta -> Conta investimento ->
 // Ativos: what the broker's statement shows as bought or received against what is
-// registered in Renda Fixa, Tesouro and FIIs. Read only.
+// registered in Renda Fixa, Tesouro and FIIs. A redeemed title counts like any other, as
+// its purchase is still there. Dividends come from the statement itself, so only their
+// fund is looked for. Read only.
 
 export type AssetGroup = "Tesouro Direto" | "Renda Fixa" | "Bolsa" | "Rendimentos";
 
@@ -14,8 +17,9 @@ export interface AssetMatch {
   date: string; // empty: the record has no date of its own
   statement: number;
   registered: number;
-  // "unknown": the statement cannot tell (bought before it, or already redeemed).
+  // "unknown": the statement cannot tell (bought before it, or a cost after a sale).
   status: "ok" | "not-registered" | "not-in-statement" | "different" | "unknown";
+  lines: string[]; // ids of the purchases it is about
 }
 
 // What the statement and the records disagree on.
@@ -30,6 +34,7 @@ export const assetNote = (m: AssetMatch) => {
 };
 
 interface Side {
+  id?: string; // of the line
   name: string;
   date: string;
   amount: number;
@@ -41,6 +46,7 @@ const MATCH_DAYS = 5;
 const FEES = 0.001;
 
 const sum = (list: Side[]) => list.reduce((total, s) => total + s.amount, 0);
+const ids = (list: Side[]) => list.flatMap((s) => s.id ?? []);
 const near = (a: string, b: string) => !a || !b || Math.abs(dayOf(a) - dayOf(b)) <= MATCH_DAYS;
 
 // Pairs purchases with records: one to one first, then a record made of several
@@ -50,7 +56,8 @@ function pair(
   group: AssetGroup,
   bought: Side[],
   records: Side[],
-  options: { tolerance: number; from: string; redeemed: boolean },
+  // `sold`: funds were sold, so what is held says nothing of all that was bought.
+  options: { tolerance: number; from: string; sold: boolean },
 ): AssetMatch[] {
   const same = (a: number, b: number) => Math.abs(cents(a) - cents(b)) <= Math.round(cents(b) * options.tolerance);
   const matches: AssetMatch[] = [];
@@ -64,7 +71,7 @@ function pair(
       continue;
     }
     purchases = purchases.filter((x) => x !== p);
-    matches.push({ group, name: r.name, date: p.date, statement: p.amount, registered: r.amount, status: "ok" });
+    matches.push({ group, name: r.name, date: p.date, statement: p.amount, registered: r.amount, status: "ok", lines: ids([p]) });
   }
 
   left = left.filter((r) => {
@@ -83,6 +90,7 @@ function pair(
       statement: sum(parts),
       registered: r.amount,
       status: "ok",
+      lines: ids(parts),
     });
     return false;
   });
@@ -98,8 +106,7 @@ function pair(
       const p = purchases.find((x) => r.date && near(x.date, r.date));
       if (!p) return true;
       purchases = purchases.filter((x) => x !== p);
-      const status = options.redeemed ? "unknown" : "different";
-      matches.push({ group, name: r.name, date: p.date, statement: p.amount, registered: r.amount, status });
+      matches.push({ group, name: r.name, date: p.date, statement: p.amount, registered: r.amount, status: "different", lines: ids([p]) });
       return false;
     });
   } else if (purchases.length && left.length) {
@@ -111,7 +118,8 @@ function pair(
       date: purchases[purchases.length - 1].date,
       statement,
       registered,
-      status: same(statement, registered) ? "ok" : options.redeemed ? "unknown" : "different",
+      status: same(statement, registered) ? "ok" : options.sold ? "unknown" : "different",
+      lines: ids(purchases),
     });
     return matches;
   }
@@ -122,13 +130,14 @@ function pair(
       date: p.date,
       statement: p.amount,
       registered: 0,
-      status: options.redeemed ? "unknown" : "not-registered",
+      status: options.sold ? "unknown" : "not-registered",
+      lines: ids([p]),
     });
   }
   for (const r of left) {
     // Without a date it may well be older than the statement.
     const status = r.date ? "not-in-statement" : "unknown";
-    matches.push({ group, name: r.name, date: r.date, statement: 0, registered: r.amount, status });
+    matches.push({ group, name: r.name, date: r.date, statement: 0, registered: r.amount, status, lines: [] });
   }
   return matches;
 }
@@ -137,19 +146,23 @@ const titleOf = (t: BrokerTransaction) => t.description.split("|").pop()!.trim()
 
 export function matchAssets(
   broker: BrokerTransaction[],
-  assets: { titles: Investment[]; fiis: FiiHolding[]; dividends: FiiDividend[] },
+  assets: { titles: Investment[]; fiis: FiiHolding[] },
 ): AssetMatch[] {
   const last = broker[broker.length - 1];
   if (!last) return [];
   const from = broker[0].date;
-  const rows = (kind: string) => broker.filter((t) => brokerKind(t) === kind);
+  // What somebody answered for is no purchase to look for, nor is a dividend.
+  const income = readDividends(broker, assets.fiis);
+  const dividends = new Set([...income.paid.map((d) => d.id), ...income.undone]);
+  const answers = answersOf(broker, assets);
+  const rows = (kind: string) => broker.filter((t) => brokerKind(t) === kind && !dividends.has(t.id) && !answers.has(t.id));
   const compare = (group: AssetGroup, records: Side[], tolerance = 0) => {
     const all = rows(group);
     return pair(
       group,
-      all.filter((t) => t.amount < 0).map((t) => ({ name: titleOf(t), date: t.date, amount: -t.amount })),
+      all.filter((t) => t.amount < 0).map((t) => ({ id: t.id, name: titleOf(t), date: t.date, amount: -t.amount })),
       [...records].sort((a, b) => a.date.localeCompare(b.date)),
-      { tolerance, from, redeemed: all.some((t) => t.amount > 0) },
+      { tolerance, from, sold: group === "Bolsa" && broker.some((t) => brokerKind(t) === group && t.amount > 0) },
     );
   };
   // A purchase after the last imported statement is simply not there yet.
@@ -160,42 +173,17 @@ export function matchAssets(
       .map((i) => ({ name: i.name, date: i.applied_at ?? "", amount: i.amount ?? 0 }))
       .filter(covered);
 
-  const tickers = new Map(assets.fiis.map((f) => [f.id, f.ticker.toUpperCase()]));
-  const paid = assets.dividends
-    .map((d) => ({ name: tickers.get(d.fii) ?? "", date: d.payment_date, amount: d.amount }))
-    .filter((d) => covered(d) && dayOf(d.date) >= dayOf(from));
-  const received = rows("Rendimentos").map((t) => ({
-    name: t.description.match(/\b[A-Z]{4}\d{1,2}\b/)?.[0] ?? t.description,
-    date: t.date,
-    amount: t.amount,
-  }));
-  // Per ticker, so two funds paying the same amount are never mixed up.
-  const earnings = [...new Set([...received, ...paid].map((s) => s.name))].flatMap((name) =>
-    received
-      .filter((s) => s.name === name)
-      .map((s): AssetMatch => {
-        const i = paid.findIndex((d) => d.name === name && cents(d.amount) === cents(s.amount) && near(d.date, s.date));
-        const [d] = i < 0 ? [] : paid.splice(i, 1);
-        return {
-          group: "Rendimentos",
-          name,
-          date: s.date,
-          statement: s.amount,
-          registered: d?.amount ?? 0,
-          status: d ? "ok" : "not-registered",
-        };
-      }),
-  );
-  const unpaid = paid.map(
-    (d): AssetMatch => ({
-      group: "Rendimentos",
-      name: d.name,
-      date: d.date,
-      statement: 0,
-      registered: d.amount,
-      status: "not-in-statement",
-    }),
-  );
+  // The dividends are the statement's own; what may lack is the fund that pays them.
+  // Registering it settles them all, so they are one line.
+  const registered = new Set(assets.fiis.map((f) => tickerKey(f.ticker)));
+  const unknown = new Map<string, AssetMatch>();
+  for (const { id, ticker, date, amount } of income.paid) {
+    if (registered.has(ticker)) continue;
+    const known = unknown.get(ticker);
+    const statement = (cents(known?.statement ?? 0) + cents(amount)) / 100;
+    const lines = [...(known?.lines ?? []), id];
+    unknown.set(ticker, { group: "Rendimentos", name: ticker, date, statement, registered: 0, status: "not-registered", lines });
+  }
 
   return [
     ...compare("Tesouro Direto", titles(true)),
@@ -205,7 +193,6 @@ export function matchAssets(
       assets.fiis.filter((f) => holdingCost(f) > 0).map((f) => ({ name: f.ticker, date: "", amount: holdingCost(f) })),
       FEES,
     ),
-    ...earnings,
-    ...unpaid,
+    ...unknown.values(),
   ];
 }

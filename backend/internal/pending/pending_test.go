@@ -20,6 +20,11 @@ type fixture struct {
 		Items             any
 		Count             Side
 	}
+	Assessed json.RawMessage
+	Bills    []struct {
+		Zone, Today string
+		Due         Due
+	}
 }
 
 func readFixture(t *testing.T) (f fixture) {
@@ -73,6 +78,34 @@ func TestBundleAnswersAsNode(t *testing.T) {
 			}
 			if !reflect.DeepEqual(count, c.Count) {
 				t.Errorf("count = %+v, want %+v", count, c.Count)
+			}
+		})
+	}
+}
+
+func TestBundleFindsTheBillsAsNode(t *testing.T) {
+	f := readFixture(t)
+	if len(f.Bills) == 0 {
+		t.Fatal("no cases")
+	}
+	for _, c := range f.Bills {
+		t.Run(c.Zone+" "+c.Today, func(t *testing.T) {
+			inZone(t, c.Zone)
+			rules, stop, err := load(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer stop()
+			var year int
+			if err := rules.call(&year, "forecastYear", c.Today); err != nil || year != 2026 {
+				t.Errorf("year = %d (%v)", year, err)
+			}
+			var due Due
+			if err := rules.call(&due, "bills", string(f.Data["pj"]), c.Today, string(f.Assessed)); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(due, c.Due) {
+				t.Errorf("due = %+v, want %+v", due, c.Due)
 			}
 		})
 	}

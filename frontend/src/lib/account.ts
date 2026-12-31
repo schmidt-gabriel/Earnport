@@ -417,31 +417,56 @@ export function matchProfits(
 
 export interface BrokerTransaction extends StatementRow {
   id: string;
+  /** Chosen by hand: the id of the title or fund it is of, or "none" (lib/origin.ts). */
+  link?: string;
 }
 
-const TRANSFER = "Transferências";
-const EARNINGS = "Rendimentos";
+export const TRANSFER = "Transferências";
+export const EARNINGS = "Rendimentos";
+export const TESOURO = "Tesouro Direto";
+export const FIXED_INCOME = "Renda Fixa";
+export const FUND_NOTES = "Bolsa";
 
 const BROKER_KINDS: [kind: string, pattern: RegExp][] = [
   [TRANSFER, /^TRANSFERENCIA|\bTED\b|\bPIX\b/],
-  ["Tesouro Direto", /TESOURO/],
-  ["Bolsa", /BOLSA/],
-  ["Renda Fixa", /\b(CDB|LCI|LCA|CRI|CRA|LF|DEBENTURE)/],
+  [TESOURO, /TESOURO/],
+  [FUND_NOTES, /BOLSA/],
+  [FIXED_INCOME, /\b(CDB|LCI|LCA|CRI|CRA|LF|DEBENTURE)/],
   [EARNINGS, /RENDIMENTO|DIVIDENDO|JUROS|PROVENTO/],
 ];
 
+export interface FundIncome {
+  ticker: string;
+  sure: boolean; // false: another paper by its name, so only a registered fund makes it one
+}
+
+// The fund a line of the broker's statement pays income of: a "Rendimento" with one ticker,
+// which for funds ends in 11 to 15. Whatever else a fund may pay is asked (origin.ts).
+export function fundIncome(description: string): FundIncome | null {
+  const text = merchantKey(description);
+  const tickers = [...new Set(text.match(/\b[A-Z][A-Z0-9]{3}1[1-5]\b/g))];
+  if (tickers.length !== 1 || !/\bRENDIMENTOS?\b/.test(text)) return null;
+  const rest = text.replaceAll(tickers[0], "");
+  const other = BROKER_KINDS.some(([kind, pattern]) => kind !== EARNINGS && pattern.test(rest));
+  return { ticker: tickers[0], sure: /\bFII\b/.test(text) || !other };
+}
+
+// Dividends first: a ticker may start like the name of another kind.
 export const brokerKind = (t: StatementRow) =>
-  BROKER_KINDS.find(([, pattern]) => pattern.test(merchantKey(t.description)))?.[0] ?? OTHER;
+  fundIncome(t.description)?.sure
+    ? EARNINGS
+    : (BROKER_KINDS.find(([, pattern]) => pattern.test(merchantKey(t.description)))?.[0] ?? OTHER);
 
 // What the broker did with the money: how much arrived (net), how much went into each kind of
 // investment (net of what came back) and what they paid.
-export function brokerSummary(transactions: BrokerTransaction[]) {
+// `kindOf` says what the text does not: the answers (lineKinds in origin.ts).
+export function brokerSummary(transactions: BrokerTransaction[], kindOf: (t: BrokerTransaction) => string = brokerKind) {
   const byKind = new Map<string, { kind: string; total: number; transactions: BrokerTransaction[] }>();
   let received = 0;
   let applied = 0;
   let earnings = 0;
   for (const t of transactions) {
-    const kind = brokerKind(t);
+    const kind = kindOf(t);
     if (kind === TRANSFER) {
       received += t.amount;
       continue;

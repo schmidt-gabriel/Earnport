@@ -4,7 +4,8 @@
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { CompanyData, PersonalData } from "../src/lib/pending";
-import { count, items } from "../src/lib/pendingBundle";
+import { bills, count, items } from "../src/lib/pendingBundle";
+import type { TaxYear } from "../src/lib/taxes";
 import { TAX_CATEGORY } from "../src/lib/types";
 
 // The names carry what an address has to escape, and each list comes in the order of LISTS.
@@ -72,8 +73,8 @@ const purchase = (id_: string, invoice: string, day: string, merchant: string, a
   installment: 0, installments: 0, category: "",
 });
 let idle = 0;
-const broker = (id_: string, day: string, description: string, amount: number, jump = 0) =>
-  ({ id: id(id_), date: noon(day), position: 0, description, amount, balance: (idle += amount + jump) });
+const broker = (id_: string, day: string, description: string, amount: number, jump = 0, link = "") =>
+  ({ id: id(id_), date: noon(day), position: 0, description, amount, balance: (idle += amount + jump), link: link && id(link) });
 const title = (id_: string, name: string, more: object) => ({
   id: id(id_), name, kind: "cdb" as const, indexer: "cdi" as const, rate_pct: 100, cdi_pct: 100, liquidity: "maturity" as const,
   amount: 100, applied_at: noon("2026-08-20"), maturity: noon("2030-01-02"), ...more,
@@ -103,7 +104,10 @@ const pf: PersonalData = {
     purchase("shop2", "invoiceoct", "2026-08-11", "QWE*ZXC  1", 20),
   ],
   cardRules: [{ id: id("rulecard"), merchant: "ZZZ", category: "Casa" }],
-  settings: [{ card_closing_day: 3, card_due_day: 10 }],
+  settings: [{
+    card_closing_day: 3, card_due_day: 10,
+    cdi_rate: 14.9, bcb_cdi: 13.65, bcb_cdi_date: noon("2026-09-30"), bcb_cdi_at: noon("2026-10-01"),
+  }],
   broker: [
     broker("cdbdiff", "2026-08-20", "COMPRA | CDB UM", -90),
     broker("arrived", "2026-09-10", "TED RECEBIDA", 40),
@@ -111,21 +115,46 @@ const pf: PersonalData = {
     broker("cdbnew", "2026-09-18", "COMPRA | CDB NOVO", -55),
     broker("tesouro", "2026-09-19", "COMPRA | TESOURO NOVO", -65),
     broker("fund", "2026-09-20", "RENDIMENTO ABCD11 PAPEL", 3, 5),
+    broker("nofund1", "2026-09-21", "RENDIMENTO WXYZ11 10", 2),
+    // Redeemed early, with its tax apart, and a credit nobody tied.
+    broker("credit", "2026-09-25", "CREDITO UM", 108, 0, "cdbearly"),
+    broker("tax", "2026-09-25", "IMPOSTO UM", -2, 0, "cdbearly"),
+    broker("asked", "2026-09-28", "CREDITO DOIS", 77),
+    broker("nofund2", "2026-10-05", "RENDIMENTO WXYZ11 10", 2.5),
+    broker("taxfund", "2026-10-05", "IMPOSTO DOIS", -0.5, 0, "fund"),
+    broker("equity", "2026-10-06", "JUROS SOBRE CAPITAL PRÓPRIO EFGH3 10", 1),
     broker("lastbroker", "2026-10-10", "OUTRO", 0),
   ],
   investments: [
     title("cdbum", "CDB UM", {}),
     title("cdbundated", "LCI sem data", { kind: "lci_lca", indexer: "ipca", applied_at: "" }),
     title("cdbpast", "LCI vencida", { kind: "lci_lca", applied_at: noon("2026-07-01"), maturity: noon("2026-10-14") }),
+    title("cdbearly", "CDB resgatado", { indexer: "ipca", applied_at: noon("2026-07-01") }),
+    title("cdbnocredit", "CDB sem crédito", { indexer: "ipca", applied_at: noon("2026-07-01"), maturity: noon("2026-09-22") }),
+    title("cdbabsent", "CDB ausente", { amount: 45, applied_at: noon("2026-09-30") }),
     title("tesundated", "Tesouro IPCA", { kind: "tesouro", indexer: "ipca", amount: 0, applied_at: "" }),
     title("tespast", "Tesouro Selic", { kind: "tesouro", indexer: "selic", applied_at: noon("2026-07-01"), maturity: noon("2026-10-14") }),
   ],
   fiis: [{ id: id("fund"), ticker: "ABCD11", quantity: 1, average_price: 10, current_price: 11 }],
-  dividends: [{ id: id("dividend"), fii: id("fund"), payment_date: noon("2026-10-05"), amount: 4 }],
 };
 
 export const DATA = { pj, pf };
 export const DAYS = ["2026-10-15", "2026-11-01"];
+
+// Days with a bill due then or in 3 days: the course, the rent and the DARFs of the third
+// quarter, which only the assessment has.
+export const BILL_DAYS = ["2026-07-03", "2026-09-27", "2026-10-27", "2026-10-30"];
+export const ASSESSED: TaxYear = {
+  year: 2026,
+  year_total: 58.13,
+  quarters: [1, 2, 3, 4].map((quarter) => {
+    const third = quarter === 3;
+    return {
+      quarter, revenue: third ? 1101 : 0, live_revenue: third ? 1101 : 0, base_irpj: 0, irpj: third ? 26.42 : 0, irpj_adicional: 0,
+      csll: third ? 31.71 : 0, total: third ? 58.13 : 0, status: "forecast", due_date: "", reopened: false,
+    };
+  }),
+};
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const cases = ["UTC", "America/Sao_Paulo"].flatMap((zone) => {
@@ -137,6 +166,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       }),
     );
   });
+  const due = ["UTC", "America/Sao_Paulo"].flatMap((zone) => {
+    process.env.TZ = zone;
+    return BILL_DAYS.map((today) => ({ zone, today, due: bills(JSON.stringify(pj), today, JSON.stringify(ASSESSED)) }));
+  });
   const file = new URL("../../backend/internal/pending/testdata/pending.json", import.meta.url);
-  writeFileSync(file, `${JSON.stringify({ data: DATA, cases }, null, 1)}\n`);
+  writeFileSync(file, `${JSON.stringify({ data: DATA, cases, assessed: ASSESSED, bills: due }, null, 1)}\n`);
 }

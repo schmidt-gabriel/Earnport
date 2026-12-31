@@ -36,7 +36,7 @@ var exportable = []exportCollection{
 	{"investments_invest", "Investimentos (CPF)"},
 	{"settings_invest", "Configurações (CPF)"},
 	{"fiis_invest", "FIIs (CPF)"},
-	{"fii_dividends_invest", "Proventos de FIIs (CPF)"},
+	{"fii_dividends_invest", "Proventos digitados de FIIs (CPF)"},
 	{"card_invoices_invest", "Cartão: faturas (CPF)"},
 	{"card_transactions_invest", "Cartão: compras (CPF)"},
 	{"card_rules_invest", "Cartão: categorias por loja (CPF)"},

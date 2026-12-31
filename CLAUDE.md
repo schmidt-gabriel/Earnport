@@ -34,7 +34,8 @@ backend/
   internal/
     tax/                        # Lucro Presumido engine (pure) + tests
     fx/                         # USD/BRL rate client (AwesomeAPI) + tests
-    pending/                    # counts what Pendências lists: runs the frontend's rules (bundle.js) in goja
+    bcb/                        # CDI, IPCA and Selic client (Banco Central, SGS) + tests
+    pending/                    # counts what Pendências lists, finds the bills due and the titles held: runs the frontend's rules (bundle.js) in goja
     api/                        # custom endpoints + record hooks
       tax.go                    # /api/tax/compute, /api/tax/lock|unlock, /api/fx, Register()
       tax_periods.go            # quarterly assessment + auto-lock state machine
@@ -45,6 +46,8 @@ backend/
       autoregister.go           # auto-debited recurring services post their expense
       notify.go                 # webhook: maturity notices and the test
       pending.go                # webhook: weekly count of what is pending
+      bills.go                  # webhook: how many company bills are due today and in 3 days
+      rates.go                  # reads the reference rates from Banco Central, daily
       card.go                   # /api/card/import (replaces a month's card invoice)
       account.go                # /api/account/import (replaces the period a statement covers)
 frontend/
@@ -64,6 +67,7 @@ frontend/
                                 # assessment of a year and the DARFs, the only place that asks for them),
                                 # pending (what every page flags, one list), pendingLists (what it reads),
                                 # pendingBundle (the same rules for the backend),
+                                # bills (what the company has to pay in a month, for Geral and the webhook notice),
                                 # labels (the axes of a chart and the names at the end of its lines), tone (what each colour says), limits (a total against a limit), confirm (before deleting),
                                 # distributions (IRRF of a month when one of its records changes),
                                 # useSubmit (saving and deleting; its rules in submit, pure), errors (what went wrong, in words),
@@ -105,8 +109,8 @@ no dependence on today's date or the time zone. `tsc` does not check them, as th
 itself on each PR and, on main, called by `docker-publish.yml`, which publishes the images only if it passes,
 as `:latest` and as the commit's full sha.
 
-**The rules of Pendências run in two places**: the browser and, for the weekly notice, the backend. After changing
-anything `lib/pending.ts` reaches, run `npm run bundle:pending` in `frontend/` and commit what it writes: `bundle.js`
+**The rules of Pendências and of the bills due run in two places**: the browser and, for the webhook notices, the backend. After changing
+anything `lib/pending.ts` or `lib/bills.ts` reaches, run `npm run bundle:pending` in `frontend/` and commit what it writes: `bundle.js`
 (embedded in the binary, never edited by hand) and `testdata/pending.json`, node's answers to the invented data of
 `tests/pendingFixture.ts`, which `go test` compares with goja's. A new kind of line gets a record there. CI fails when either
 is out of date. goja is not a browser: `lib/pendingBundle.ts` lists what those modules must not use. Without Node:
@@ -163,14 +167,15 @@ holds against what is stored and, from an append rolled back (`tryAppend`), how 
   warns when an append would nearly double a kind (`backupGain`: 80% or more of five or more records).
 - **Append** never changes what is stored: a record is skipped when its id is there, or its unique key (`uniqueKeys`: the
   settings are one record, a quarter's taxes, ticker, invoice month, the name of a rule), and what refers to it hangs from the stored
-  one. Statement rows and dividends get new ids on every reimport, so they are compared by content (`rowKeys`), equal
+  one. Statement rows get new ids on every reimport, so they and the typed dividends are compared by content (`rowKeys`), equal
   ones counted. An invoice that has purchases stored takes none from the file. A new unique index needs a line in `uniqueKeys` (a
   test checks), and a new collection one in `exportable`.
 
 A backup from before the company's CNPJ number was dropped still carries `settings.cnpj`, and one from before the
 typed account balance was dropped `settings_invest.account_balance` and `account_balance_at`: the import ignores them,
-like any field the schema does not have. One from before the weekly notice of what is pending has none of its fields:
-overwriting with it leaves the notice on, for both sides and without a link, even if it was off.
+like any field the schema does not have. One from before the automatic rates turns them on, with the typed ones in use until
+the next update. One from before the weekly notice of what is pending has none of its fields:
+overwriting with it leaves the notice on, for both sides and without a link, even if it was off. The same goes for `bills_notice`.
 
 A backup exported **before** platforms became relations stores platform names and is
 refused by the import (422). Convert it first; names missing from the platform list
@@ -224,15 +229,17 @@ CPF (suffix `_invest`, see **Modalidades** below):
 cdi|ipca|fixed|selic, rate_pct, amount, current_value, applied_at, liquidity
 daily|maturity|market, maturity; `selic` only pairs with `tesouro`, `cdi` never does;
 `current_value` is optional and typed by hand, stored as 0 when empty, and 0 means
-"not set", added by `migrations/1752030000_invest_current_value.go`),
+"not set", added by `migrations/1752030000_invest_current_value.go`; credit_elsewhere = its redemption was credited in another account),
 `settings_invest` (singleton: cdi_rate (0 = not informed), optional ipca_rate and selic_rate estimates
-each with its `*_set` flag, cash_balance (no longer used), card_closing_day and
+each with its `*_set` flag, all as typed, with the day in `cdi_typed_at`... (empty = not known); rates_mode auto|manual (empty = auto);
+of each rate `bcb_cdi`, `bcb_cdi_date` (the day it refers to) and `bcb_cdi_at` (last read; empty = never), and bcb_waiting_since, cash_balance (no longer used), card_closing_day and
 card_due_day (1 to 31, 0 = not set), notification_webhook_url, pending_notice on|off (empty = on),
-pending_notice_side both|pj|pf (empty = both), app_url (origin only, for the link)),
+pending_notice_side both|pj|pf (empty = both), app_url (origin only, for the link), bills_notice on|off (empty = on)),
 `notifications_invest` (key unique, event, sent_at: log of webhook notices
-already delivered and of the last week whose pending count was dealt with; operational, left out of exports),
+already delivered (titles and bills) and of the last week whose pending count was dealt with; operational, left out of exports),
 `fiis_invest` (ticker, quantity, average_price, current_price, quoted_at,
-broker), `fii_dividends_invest` (fii relation, payment_date, amount),
+broker), `fii_dividends_invest` (fii relation, payment_date, amount: dividends typed by hand, no longer created; see
+**Fundos Imobiliários**),
 `card_invoices_invest` (month "YYYY-MM", unique, paid_elsewhere), `card_transactions_invest` (invoice
 relation, date, merchant, holder, amount, installment, installments, category),
 `card_rules_invest` (merchant normalized and unique, category),
@@ -240,7 +247,7 @@ relation, date, merchant, holder, amount, installment, installments, category),
 amount, balance, category), `account_rules_invest` (party "in:NAME" | "out:NAME", unique,
 category), `recurring_rules_invest` (key "category:NAME" | "name:KEY", unique, mark repeat|once),
 `broker_transactions_invest` (date = settlement day, position, description,
-amount, balance).
+amount, balance, link = id of the title or fund the line is of, chosen by hand | "none" | empty).
 The legacy `cdi_pct` field remains for old backup imports; new positions use
 `indexer` and `rate_pct`.
 The settings singleton used to carry the simulation's `amount` and `months` as well;
@@ -359,20 +366,67 @@ missing application dates are excluded. If a position without `current_value` la
 its IPCA or Selic estimate, "Resultado" is marked pending instead of showing a
 partial total.
 
+**Redemptions come from the broker's statement, nothing is typed** (`lib/titles.ts`, pure; the backend runs it from the same
+bundle as the pendências). `titleStates` gives each title of Renda Fixa and Tesouro a state, worked out on read:
+- **held**, through its maturity day;
+- **waiting**, past the maturity while the statement does not cover it: it stays in the cards and totals, marked "Vencido"
+  with "Importe o extrato". Covered is "full" in `statementCover` on the day it is paid (a weekend is the Monday after it) and on
+  the next business day, for a holiday or a slow bank;
+- **redeemed**, when that is covered or one credit of 70% of what was applied is tied to it, at any date. It leaves the
+  carteira, estimates, Pendências and maturity notices for the "Resgatados" table. "Recebido" is every credit tied to it, what it
+  paid along the way included, less its taxes. A smaller credit is income of the title: no alarm, and several never add up to a
+  redemption. With no redemption credit it shows "—", the total too, and "Crédito não encontrado" is told until one is tied or
+  "Caiu em outra conta" is said (`credit_elsewhere` on the title, undone there or in "Resgatados", cleared by a new maturity).
+
+Partial redemptions are not handled: `doubtOf` (`origin.ts`) asks to confirm, before the title leaves the carteira, a credit before
+the maturity under 90% of what the title is worth (typed value or estimate), or any one above 150% of it. The answer for a part is "De nenhum".
+
+**Whatever shows the current titles starts from `heldTitles`**; only the comparison with purchases takes them all.
+
+**No line of the broker's statement may vanish** (`lib/origin.ts`, pure). `lineOrigins` gives each one an origin: a transfer, a
+dividend of a registered fund (or a payment and its reversal), a purchase paired to a title or fund, one already listed as a difference, no money moved, or
+answered. Anything else is asked "De qual ativo?" in "Não bate com o extrato" and Pendências: no redemption, tax or odd dividend was ever
+seen in a real statement, so none is recognised by guessed words. The answer (`link`) is a title, a registered fund (the line then
+is a dividend of it, negative ones included) or "De nenhum" (it stays only in the totals of the statement). The likeliest come first
+(`candidatesFor`), but nothing is ever tied without a tap. It wins over the text, in the sums of "Movimentação" too (`lineKinds`:
+"Rendimentos" there is only what the funds paid, the same as "Proventos recebidos"), can be undone there or changed in its lists
+and survives reimports. Which answers count is told in one place, `answersOf` (`lib/links.ts`): a link to something deleted does not,
+nor one of a purchase or a note of the stock exchange, which is **never money received**, so those only get "De nenhum".
+Money out worded as a title ("CDB") is a purchase, unless tied to a title with a credit on that day or in the 7 before it and more than it: then it is its tax.
+After a sale of funds no cost explains the purchases before it, so they are asked too. A new reader of the statement gets its
+origin there; `tests/origin.test.ts` runs random statements against it.
+
 **Renda Fixa** (`/pf/renda-fixa`) is the real carteira of fixed-income titles actually
 bought. Each record carries `amount` (valor aplicado), `applied_at` and
 `broker` ("XP"). The card leads with the **invested principal** and shows the
 application date, the typed-in "Valor atual" (only when set) and contracted rate below it. The maturity value is labeled as
 an estimate, with the applicable IR bracket. The portfolio subtitle shows the total invested principal. Every input field
 of a title lives inside its modal; the optional **estimated IPCA** and
-**estimated Selic** references are editable there too, each when its indexer is selected.
-An IPCA or Selic position has no estimated value until the user provides that estimate.
+**estimated Selic** references are editable there too, each when its indexer is selected, unless they come from Banco Central.
+An IPCA or Selic position has no estimated value until there is that rate.
 
-**Config → Taxas** edits the three reference rates (CDI, IPCA and Selic, % a year). IPCA and
+**Config → Taxas** has the three reference rates (CDI, IPCA and Selic, % a year), read from Banco Central
+or, with "Atualizar pelo Banco Central" off, typed. **`ratesOf` (`lib/invest.ts`) is the only place that
+chooses**: every estimate reads the rates from it, never from the fields. Automatic is the default; each rate
+stays the typed one until Banco Central gives it, and the two are stored apart, so neither overwrites the other.
+- `api/rates.go` updates them at startup, at 06:00 (a cron of its own, `referenceRates`), on saving Taxas and by
+  "Rodar agora" in Rotinas (`POST /api/invest/rates/update`): in the background, one attempt per rate and none for one already read
+  that day. Off asks nothing. It writes only the `bcb_*` columns.
+- `internal/bcb` holds the series (CDI 4389, Selic target 432, IPCA in 12 months 13522) and what it believes: 10 s, 64 KB, no
+  redirect, a value within limits and of the latest days. The Selic target is published up to the next meeting, so it takes the last
+  one **not after today**. Anything else keeps the last good value.
+- The IPCA is what the last 12 months had, not an estimate: "IPCA 12 meses" once fetched, "IPCA est." when typed.
+- `oldSince` says when a rate is old: typed over 90 days ago (no date, no line), or 10 days without Banco Central giving it
+  (`bcb_waiting_since` when it never did), whatever day it refers to. "Taxa antiga" in Pendências only for a rate that a title held and not
+  matured uses, one line each, which leads to Taxas. `ratesToSave`: only what changed gets the date of the day, and saving with nothing
+  changed confirms the three.
+
+Typed, IPCA and
 Selic empty means not informed and a typed 0 is a real 0%; CDI empty or 0 means not informed
-and the estimates fall back to `DEFAULT_CDI`, only in `ratesOf` (`lib/invest.ts`). The
+and the estimates fall back to `DEFAULT_CDI`, only in `ratesOf`. The
 `settings_invest` singleton is shared by Taxas, Cartão, Notificações and the investment modal: all save through `useInvestSettings` (`lib/useInvestSettings.ts`), each
-only its own fields, and the first save creates the record.
+only its own fields, and the first save creates the record. The backend writes just the ones that changed (`keepOtherSettings`), as the
+rates of Banco Central may come in at the same moment.
 
 **Tesouro Direto** (`/pf/tesouro`) is a page of its own for the third `kind` (`tesouro`), split
 from Renda Fixa by `isTesouro`. Same collection, card and form (`Investments.tsx` with the
@@ -432,7 +486,7 @@ a gross/net/IR breakdown out. Rules:
 - **% líquido do CDI** = ganho líquido ÷ ganho de um título a 100% do CDI no mesmo
   prazo. Não é exibido nem ordena a carteira (que segue a data da aplicação).
 - **Um título vencido para de render:** a contagem de dias trava no vencimento, e o
-  card ganha o badge "Vencido".
+  card ganha o badge "Vencido" até o extrato da corretora cobrir o dia.
 - **Liquidez no vencimento:** o valor de hoje é uma estimativa contábil, não um
   valor resgatável hoje. Sem IPCA estimado, a carteira marca o total como pendente.
 - **Avisos** (badges, nunca parágrafos): um título já vencido marca "Vencido" e um
@@ -440,12 +494,21 @@ a gross/net/IR breakdown out. Rules:
 
 **Fundos Imobiliários** (`/pf/fiis`, FIIs below) is the renda variável page. Each holding is a snapshot of
 its ticker, number of cotas, average purchase price and manually entered quote.
-The FII broker field suggests brokers already used in either CPF portfolio.
-Cash distributions are separate dated records, linked to the FII. The page
-shows market value, unrealized price change and received distributions without
-combining distributions into the price change. Both CPF collections are exported
-and imported with backups. Automatic quotes and distribution imports are a
-possible future feature; this version keeps both inputs manual.
+The FII broker field suggests brokers already used in either CPF portfolio. The page
+shows market value, unrealized price change and received dividends without
+combining dividends into the price change. Positions, average price and quote are typed, as the statement's purchase
+lines say none of them. **Dividends come from the broker's statement**, read from its lines on display and never stored:
+- `receivedDividends` (`lib/fiis.ts`, pure) is the only list of them, for the page and for "Proventos recebidos" on Conta
+  investimento. For the days the statements cover the lines are the only source. A record of `fii_dividends_invest`, typed
+  before this, counts only outside them, where the row says "Digitado" and can still be edited or deleted; a covered one is
+  ignored, never deleted. Nothing creates new ones.
+- `statementCover` (`lib/coverage.ts`): not covered are the days before the first line, after the last, inside a jump of the balances
+  (`statementGaps`) and in a month with no line at all. The days at the ends may have been cut partway, so there, and outside, a
+  typed record gives way only to a line of the same payment: same fund and day, or within 5 days and 10% of the amount.
+- `fundIncome` (`lib/account.ts`) tells a line by its text: "Rendimento" and one ticker ending in 11 to 15, or, when it also names
+  another paper (a debenture, a CRI), only if the fund is registered. A reversal (negative, same fund and amount) takes out the
+  payment it undoes. Any other income is asked on Conta investimento, never dropped. The quantity at the end of the line is not checked: it is of the record date, and only today's is known.
+- A fund that pays and is not registered counts in the total and is told, one line per fund, in "Não bate com o extrato", in Pendências and in the list.
 
 **Cartão** (`/pf/cartao`) shows credit card invoices imported from the bank's CSV
 (`Data;Estabelecimento;Portador;Valor;Parcela`). `lib/card.ts` (pure) parses it in the
@@ -497,10 +560,11 @@ broker's statement (XLSX, read by `lib/xlsx.ts` with browser APIs, no library)
 goes through the same endpoint with `account: "broker"` and feeds
 **Conta investimento** (`components/BrokerMovements.tsx`): idle balance, what was applied by kind and what
 was earned. Its period picker affects only "Movimentação" and opens on the latest year. Each page imports only its own file (shared pieces in `components/statements.tsx`); both show the
-transfers paired between the two statements. "Não bate com o extrato" (`lib/assets.ts`, pure, read only; hidden when all matches)
+transfers paired between the two statements. "Não bate com o extrato" (`lib/assets.ts`, `lib/titles.ts` and `lib/origin.ts`, pure; hidden when all matches)
 closes the chain Distribuição de lucros -> Conta -> Conta investimento -> assets: purchases
 against Renda Fixa and Tesouro (exact amount, days apart, or one title bought in parts) and FIIs (cost
-within 0,1%, since the notes carry fees) and distributions per ticker. The page adds the
+within 0,1%, since the notes carry fees), and the funds that pay dividends against the registered ones. A redeemed title still explains its purchase, and
+the purchase of one that was deleted is told until answered "De nenhum". The page adds the
 statement's last balance to "Valor atual". "Distribuição de lucros" pairs `profit_distributions` (net of IRRF) with what
 arrived, read only: whoever sent exactly a registered amount on its day is taken as the
 company, so any other transfer from them shows as "Sem registro no CNPJ". A registered distribution
@@ -569,7 +633,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
     tells it too. A quarter reopened is compared with its old figures; one never locked with 1% of its revenue.
   - Silent on purpose: due over a year ago, under R$10, entered as "a pagar" (Despesas tells it), and a payment
     without a name of about its amount, which may be of another tax.
-  - "Próximos pagamentos" on Geral shows those due in the month of the cards, with what was paid once it was, if known.
+  - "Próximos pagamentos" on Geral shows those due in the month of the cards, with what was paid once it was, if known (`monthBills` in `lib/bills.ts`).
 - **IRRF alta renda (Lei 15.270/2025, from 2026 on):** profit distribution above
   R$50k/month to the same PF is taxed 10% on the **full month's amount** (DARF cód.
   1841), recolhido até o dia 20 do mês seguinte, ou o dia útil anterior.
@@ -624,7 +688,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   the user set to automatic) as paid once its date is reached (`autoPayScheduledAutoExpenses`).
   The same pass also sends **maturity notices** for CPF fixed income
   (`notifyUpcomingMaturities` in `api/notify.go`): when `settings_invest.notification_webhook_url`
-  is set, every position with `amount > 0` and a `maturity` gets a JSON POST
+  is set, every position still held (`pending.Held`, the app's own rule) with `amount > 0` and a `maturity` gets a JSON POST
   (`event: "investment.maturity"`, a ready `text`, `days_until_maturity`, `investment`)
   at 7, 3 and 1 days before and on the day. Each notice is logged in `notifications_invest`
   under `maturity:<id>:<date>:<threshold>`, so it goes out once; a missed day falls into the
@@ -632,6 +696,14 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   next run retries it. Config → Notificações has a "Testar" button that POSTs
   `{event: "test", text}`, a weekly notice with invented numbers, to the URL as typed (saved or not) via
   `POST /api/invest/notifications/test {url, app_url}`; it is not logged.
+  Then the **notice of the company bills about to fall due** (`api/bills.go`, `bills_notice`): from 06:00 on, one
+  `{event: "bills.due", text, total, url, moments: [{days, count}]}` for those due today and in 3 days, **only counts**, with a
+  link to Geral. `billsToAnnounce` (`lib/bills.ts`, run by `internal/pending`) picks them from `monthBills`, the list of
+  "Próximos pagamentos", so both agree, without what is paid automatically; the DARFs get the same preview of the
+  assessment as Geral, which locks nothing. Each bill is logged under `bill:<key>:<due date>:<days>` once delivered: another run tells only what is
+  new, and a changed due date tells it again. After a failed POST or check a timer tries again
+  every hour (`billsRetry`) until it goes out, the notice is turned off or the day ends; without a failure there is no timer. What was delivered but
+  could not be recorded is not sent again. Nothing is told about a day that is over. It takes seconds, so it runs in the background as the weekly one.
   Last comes the **weekly notice of what is pending** (`api/pending.go`): on Mondays from 06:00 on, or at the next run of
   that week when the server was off, `{event: "pending.weekly", text, total, url, pages: [{side, page, count}]}`. It is
   **only counts, never a name, date or amount**. Nothing pending sends nothing. `pending:<ISO week>` in
@@ -641,8 +713,8 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   `{event: "pending.failed", text}` goes out instead, once, and the reason is logged. `internal/pending` has no rule of
   its own: see **Tests**.
   All of it can be triggered manually via `POST /api/maintenance/auto-register` (Config → Rotinas →
-  "Rodar agora"), which always runs every step (`runRoutine`) and returns `{created, skipped, paid, notified, checking, failed}`
-  (`checking`: the weekly check began; `failed`: the steps with an error, as `maturity` when the webhook is down).
+  "Rodar agora"), which always runs every step (`runRoutine`) and returns `{created, skipped, paid, notified, checking, bills, failed}`
+  (`checking`: the weekly check began; `bills`: the one of the bills did; `failed`: the steps with an error, as `maturity` when the webhook is down).
 - **Despesa: recebedor x categoria.** `expenses.payee` ("Recebedor") is who was paid
   ("Unimed"); `category` is what groups it ("Health insurance") and is what the CNPJ Geral
   breakdown and the recurring-service matching aggregate on. Both are free text and the
@@ -809,7 +881,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   days stay native `type="number"` inputs.
 - **What a page flags as needing attention is decided in `src/lib/`**, never in the component, so any
   list of what is pending agrees with the pages: `pendingMatches`/`absentRecords`
-  (`companyAccount.ts`), `assetDifferences` (`assets.ts`), `duePayments` and `irrfDivergences`
+  (`companyAccount.ts`), `assetDifferences` (`assets.ts`), `askedLines` (`origin.ts`), `missingCredits` (`titles.ts`), `duePayments` and `irrfDivergences`
   (`types.ts`), `billUnpaid` and `accountUnidentified` (`account.ts`), `purchaseUnidentified`
   (`card.ts`). They take the whole data, and `today` when it matters.
 - **Pendências** (`/pj/pendencias`, `/pf/pendencias`: the same list, the side of the route first) gathers what
@@ -833,7 +905,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
 - Every delete asks first, naming the item (what it is and its date or amount, never "este registro"): `confirmDelete` in `lib/confirm.ts`.
 - **One standard for every page.** A new page takes these pieces; a rule that does not fit changes here first, not on one page.
   - *Header:* `PageHeader` (`PeriodHeader` with a period). What adds stands beside the title, at the top right, on the
-    phone too: `AddButton` ("+ Adicionar"; only FIIs, with two kinds, names them) or `ImportButton` for a file. What only
+    phone too: `AddButton` ("+ Adicionar") or `ImportButton` for a file. What only
     changes the view (`SortSelect`) is `tools`. The tab says "Conta · CPF · Earnport" (`Shell` in `Layout.tsx`, from `PAGE_NAME`).
   - *Titles by role:* page `text-2xl`, group of cards `text-lg`, card `CardTitle` (`as="h3"` inside a group that has an h2), a record on its own card `text-base`. Figures
     on top of a page are `StatCards`, with an icon each: four in a row, five as two and a last row of three (`inColumns`). Config sections

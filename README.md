@@ -24,6 +24,7 @@ Single-user app (owner only). The UI uses "Earnport · CNPJ" and "Earnport · CP
 │   └── internal/
 │       ├── tax/     # Lucro Presumido engine + tests
 │       ├── fx/      # USD/BRL exchange rate client (AwesomeAPI)
+│       ├── bcb/     # reference rates client (Banco Central)
 │       └── api/     # custom endpoints (/api/tax, /api/fx, /api/export)
 ├── docs/            # database diagrams
 ├── frontend/        # SPA (Vite)
@@ -92,6 +93,9 @@ docker compose pull && docker compose up -d    # the same to update
 - **Backend address:** the frontend looks `EARNPORT_BACKEND_URL` up in DNS while running, so the
   backend can be recreated alone. It has to be a name the container's DNS knows (a Compose service,
   a full name on Kubernetes) or an IP, with no path or trailing slash; `/etc/hosts` and `extra_hosts` are not read.
+- **Outgoing requests:** the backend asks `economia.awesomeapi.com.br` for the USD/BRL rate and, once a day,
+  `api.bcb.gov.br` for the CDI, IPCA and Selic (see **Taxas de referência**), and calls the webhook, if set. Nothing of
+  yours goes to the first two. Without access to them the app works all the same, with the values typed or last read.
 - **HTTPS:** not included. Put a reverse proxy in front before opening it beyond your network.
 
 ### Local (without Docker)
@@ -133,19 +137,40 @@ The old `FABE_MASTER_*` variables remain accepted during migration.
   resultado da carteira por modalidade e por ativo, o que pode ser resgatado e a
   movimentação da corretora. Importe o XLSX do extrato para ver o saldo parado,
   para onde foi o dinheiro e o que não bate com a conta ou com os ativos
-  cadastrados.
+  cadastrados. O que o app não reconhece, como um resgate ou um imposto, vira a
+  pergunta "De qual ativo?": basta um toque no título, no FII ou em "De nenhum", e dá para mudar depois.
 - **Renda Fixa** (`/pf/renda-fixa`): CDB e LCI/LCA com taxa CDI, IPCA + taxa ou prefixada.
   O valor aplicado aparece em destaque. CDI,
-  IPCA e Selic ficam em Config → Taxas; as estimativas de IPCA e Selic também podem ser
-  informadas no modal do investimento.
+  IPCA e Selic ficam em Config → Taxas; informados à mão, IPCA e Selic também podem ser
+  editados no modal do investimento. Os resgates vêm do extrato da corretora, sem digitar
+  nada: depois do vencimento o título fica como "Vencido" até o extrato chegar naquele dia, e
+  então passa para "Resgatados", com o valor recebido e o resultado. Se o crédito caiu
+  em outra conta, um toque dispensa a pergunta.
 - **Tesouro Direto** (`/pf/tesouro`): títulos do Tesouro Direto (Selic, IPCA + taxa ou
   prefixado), separados da renda fixa.
-- **Fundos Imobiliários** (`/pf/fiis`): informe manualmente ticker, cotas, preço médio,
-  cotação e proventos recebidos. A tela mostra o valor atual, a variação de
-  preço e o histórico de proventos.
+- **Fundos Imobiliários** (`/pf/fiis`): informe manualmente ticker, cotas, preço médio
+  e cotação. Os proventos vêm do extrato da corretora, importado em Conta
+  investimento. A tela mostra o valor atual, a variação de preço e o histórico de
+  proventos. Os digitados em versões anteriores só valem nos dias sem extrato.
 
-Uma possível evolução futura é atualizar cotações e importar proventos
-automaticamente. A versão atual usa somente os valores informados pelo usuário.
+Uma possível evolução futura é atualizar as cotações automaticamente.
+
+## Taxas de referência
+
+Em Config → Taxas, "Atualizar pelo Banco Central" vem ligado: o servidor busca as taxas uma vez por dia, às 06:00 e ao
+iniciar, nas séries públicas do Banco Central (SGS). O pedido leva só o número da série e as datas.
+
+| Taxa | Série | Nome no SGS |
+|---|---|---|
+| CDI | 4389 | Taxa de juros - CDI anualizada base 252 (% a.a.) |
+| Selic | 432 | Taxa de juros - Meta Selic definida pelo Copom (% a.a.) |
+| IPCA | 13522 | IPCA - em 12 meses (%), o acumulado até o último mês divulgado, não uma projeção |
+
+- As taxas digitadas ficam guardadas: valem até a primeira busca dar certo e voltam ao desligar.
+- Se o Banco Central não responde, ou responde algo sem sentido, fica o último valor bom.
+- Pendências mostra "Taxa antiga" quando um título em carteira usa uma taxa digitada há mais de 90 dias ou, no automático,
+  sem resposta do Banco Central há mais de 10. Taxa digitada antes desta versão só conta a partir do próximo "Salvar";
+  salvar sem mudar nada confirma as três.
 
 ## Avisos
 
@@ -153,6 +178,9 @@ Em Config → Notificações, informe a URL de um webhook (Slack, Google Chat, u
 
 - **Pendências:** às segundas, às 06:00, quantas há em cada página, sem nomes, datas nem valores. Vem ligado; dá para
   desligar, escolher só CNPJ ou só CPF e informar o endereço do app, que vira o link do aviso. Sem pendências, nada é enviado.
+- **Contas a vencer:** às 06:00, quantas contas da empresa vencem hoje e em 3 dias, sem nomes nem valores: as despesas a
+  pagar, os serviços recorrentes e os DARFs de "Próximos pagamentos", menos o que é automático. Se o webhook não responder, tenta de novo a cada hora até o fim do dia.
+  Vem ligado e dá para desligar.
 - **Títulos a vencer:** 7, 3 e 1 dia antes e no dia.
 
 "Testar" envia um exemplo com números inventados. Sem URL, nada é enviado.

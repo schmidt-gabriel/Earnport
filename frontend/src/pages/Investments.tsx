@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useArrival } from "../lib/useArrival";
 import { useCollection } from "../lib/useCollection";
 import { confirmDelete } from "../lib/confirm";
+import type { BrokerTransaction } from "../lib/account";
 import { localDay } from "../lib/coverage";
 import { loadOf } from "../lib/load";
 import { useSubmit } from "../lib/useSubmit";
@@ -19,7 +20,9 @@ import {
   type Investment,
   type InvestKind,
 } from "../lib/invest";
+import { heldTitles, redemptions, titleStates } from "../lib/titles";
 import { PositionCard, useRates } from "../components/invest";
+import { RedeemedTable } from "../components/titles";
 import { LoadCard } from "../components/loading";
 import {
   AddButton,
@@ -69,14 +72,17 @@ const emptyTesouro = { ...empty, kind: "tesouro", indexer: "selic", rate_pct: ""
 // Renda Fixa and Tesouro are the same collection and form, one page each: Tesouro
 // has a single kind, with its own indexers and daily liquidity by default.
 // Purchased fixed-income positions lead with invested principal.
-// The optional IPCA and Selic references can also be edited in the modal.
+// The optional IPCA and Selic references can also be edited in the modal, unless they
+// come from Banco Central.
 export default function Investments({ tesouro = false }: { tesouro?: boolean }) {
   const { list, create, update, remove } = useCollection<Investment>(
     "investments_invest",
     { sort: "name" },
   );
-  const { list: settings, rates, saveReference } = useRates();
-  // Saving the form, and deleting a row.
+  // What was redeemed, and when, comes from the broker's statement (lib/titles.ts).
+  const { list: broker } = useCollection<BrokerTransaction>("broker_transactions_invest", { sort: "date,position" });
+  const { list: settings, rates, fetched, saveReference } = useRates();
+  // Saving the form, and changing a row.
   const saving = useSubmit();
   const deleting = useSubmit();
   const [open, setOpen] = useState(false);
@@ -94,15 +100,21 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
-  useArrival(!!list.data, (_, id) => {
-    const found = list.data?.find((i) => i.id === id);
-    if (found) openEdit(found);
-    return !!found;
+  const today = localDay(new Date());
+  const titles = (list.data ?? []).filter((i) => isTesouro(i) === tesouro);
+  const states = titleStates(titles, broker.data ?? [], today);
+
+  useArrival(!!list.data && !!broker.data, (_, id) => {
+    const found = states.find((s) => s.investment.id === id);
+    // Nothing in the form settles a title waiting for the statement: its card says what does.
+    if (!found || found.state === "waiting") return false;
+    openEdit(found.investment);
+    return true;
   });
 
   function openNew() {
     setEditing(null);
-    setForm({ ...(tesouro ? emptyTesouro : empty), applied_at: localDay(new Date()) });
+    setForm({ ...(tesouro ? emptyTesouro : empty), applied_at: today });
     saving.reset();
     setOpen(true);
   }
@@ -148,6 +160,8 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
       applied_at: form.applied_at ? fromDateInput(form.applied_at) : "",
       liquidity: form.liquidity,
       maturity: form.maturity ? fromDateInput(form.maturity) : "",
+      // Said of the maturity it had.
+      ...(editing && form.maturity !== toDateInput(editing.maturity) && { credit_elsewhere: false }),
     };
     // The reference first: tried again after a failure, it adds nothing twice.
     const done = await saving.run(async () => {
@@ -166,14 +180,18 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
     deleting.run(() => remove.mutateAsync(inv.id), "Não foi possível excluir o investimento.");
   }
 
+  const findCredit = (inv: Investment) =>
+    deleting.run(() => update.mutateAsync({ id: inv.id, data: { credit_elsewhere: false } }), "Não foi possível salvar.");
+
   // The estimates need the reference rates.
-  const load = loadOf(list, settings);
+  const load = loadOf(list, broker, settings);
   const carteira = positions(
-    (list.data ?? []).filter((i) => isTesouro(i) === tesouro),
+    heldTitles(states),
     rates,
     undefined,
     sort,
   );
+  const redeemed = redemptions(states);
   const total = portfolioTotals(carteira);
   // Corretoras já usadas, para sugerir no formulário.
   const brokers = [
@@ -194,7 +212,7 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
       {load.status !== "ready" ? (
         <LoadCard load={load} what="os investimentos" />
       ) : carteira.length === 0 ? (
-        <EmptyCard message="Nenhum investimento cadastrado.">
+        <EmptyCard message={redeemed.length ? "Nenhum investimento na carteira." : "Nenhum investimento cadastrado."}>
           <AddButton onClick={openNew} />
         </EmptyCard>
       ) : (
@@ -216,6 +234,9 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
             />
           ))}
         </div>
+      )}
+      {load.status === "ready" && redeemed.length > 0 && (
+        <RedeemedTable rows={redeemed} onEdit={openEdit} onRemove={removeOne} onFind={findCredit} />
       )}
 
       {open && (
@@ -279,22 +300,24 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
               />
             </Field>
             {form.indexer === "ipca" && (
-              <Field label="IPCA est. (% a.a.)" optional>
+              <Field label={fetched("ipca") ? "IPCA 12 meses (%)" : "IPCA est. (% a.a.)"} optional={!fetched("ipca")}>
                 <Input
                   type="number"
                   step="0.01"
-                  min={0}
+                  min={fetched("ipca") ? undefined : 0}
+                  readOnly={fetched("ipca")}
                   value={referenceInput("ipca")}
                   onChange={(e) => setForm({ ...form, ipca_rate: e.target.value })}
                 />
               </Field>
             )}
             {form.indexer === "selic" && (
-              <Field label="Selic est. (% a.a.)" optional>
+              <Field label={fetched("selic") ? "Selic meta (% a.a.)" : "Selic est. (% a.a.)"} optional={!fetched("selic")}>
                 <Input
                   type="number"
                   step="0.01"
-                  min={0}
+                  min={fetched("selic") ? undefined : 0}
+                  readOnly={fetched("selic")}
                   value={referenceInput("selic")}
                   onChange={(e) => setForm({ ...form, selic_rate: e.target.value })}
                 />
