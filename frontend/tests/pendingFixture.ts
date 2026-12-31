@@ -103,7 +103,10 @@ const pf: PersonalData = {
     purchase("shop2", "invoiceoct", "2026-08-11", "QWE*ZXC  1", 20),
   ],
   cardRules: [{ id: id("rulecard"), merchant: "ZZZ", category: "Casa" }],
-  settings: [{ card_closing_day: 3, card_due_day: 10 }],
+  settings: [{
+    card_closing_day: 3, card_due_day: 10,
+    cdi_rate: 14.9, bcb_cdi: 13.65, bcb_cdi_date: noon("2026-09-30"), bcb_cdi_at: noon("2026-10-01"),
+  }],
   broker: [
     broker("cdbdiff", "2026-08-20", "COMPRA | CDB UM", -90),
     broker("arrived", "2026-09-10", "TED RECEBIDA", 40),

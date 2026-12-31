@@ -439,7 +439,11 @@
    "settings": [
     {
      "card_closing_day": 3,
-     "card_due_day": 10
+     "card_due_day": 10,
+     "cdi_rate": 14.9,
+     "bcb_cdi": 13.65,
+     "bcb_cdi_date": "2026-09-30 12:00:00.000Z",
+     "bcb_cdi_at": "2026-10-01 12:00:00.000Z"
     }
    ],
    "broker": [
@@ -1061,6 +1065,15 @@
      "to": "/pf/renda-fixa?t=cdbundated00000"
     },
     {
+     "page": "/pf/renda-fixa",
+     "kind": "Taxa antiga",
+     "label": "CDI de 13,65%",
+     "detail": "Atualizada em 01/10/2026",
+     "key": "/pf/renda-fixa:Taxa antiga::cdi",
+     "side": "pf",
+     "to": "/config/taxas"
+    },
+    {
      "page": "/pf/tesouro",
      "label": "Tesouro IPCA",
      "kind": "Sem data de aplicação",
@@ -1111,7 +1124,7 @@
      },
      {
       "page": "Renda Fixa",
-      "count": 3
+      "count": 4
      },
      {
       "page": "Tesouro Direto",
@@ -1629,6 +1642,15 @@
      "to": "/pf/renda-fixa?t=cdbundated00000"
     },
     {
+     "page": "/pf/renda-fixa",
+     "kind": "Taxa antiga",
+     "label": "CDI de 13,65%",
+     "detail": "Atualizada em 01/10/2026",
+     "key": "/pf/renda-fixa:Taxa antiga::cdi",
+     "side": "pf",
+     "to": "/config/taxas"
+    },
+    {
      "page": "/pf/tesouro",
      "label": "Tesouro IPCA",
      "kind": "Sem data de aplicação",
@@ -1679,7 +1701,7 @@
      },
      {
       "page": "Renda Fixa",
-      "count": 3
+      "count": 4
      },
      {
       "page": "Tesouro Direto",
@@ -2179,6 +2201,15 @@
      "to": "/pf/renda-fixa?t=cdbundated00000"
     },
     {
+     "page": "/pf/renda-fixa",
+     "kind": "Taxa antiga",
+     "label": "CDI de 13,65%",
+     "detail": "Atualizada em 01/10/2026",
+     "key": "/pf/renda-fixa:Taxa antiga::cdi",
+     "side": "pf",
+     "to": "/config/taxas"
+    },
+    {
      "page": "/pf/tesouro",
      "label": "Tesouro IPCA",
      "kind": "Sem data de aplicação",
@@ -2229,7 +2260,7 @@
      },
      {
       "page": "Renda Fixa",
-      "count": 3
+      "count": 4
      },
      {
       "page": "Tesouro Direto",
@@ -2759,6 +2790,15 @@
      "to": "/pf/renda-fixa?t=cdbundated00000"
     },
     {
+     "page": "/pf/renda-fixa",
+     "kind": "Taxa antiga",
+     "label": "CDI de 13,65%",
+     "detail": "Atualizada em 01/10/2026",
+     "key": "/pf/renda-fixa:Taxa antiga::cdi",
+     "side": "pf",
+     "to": "/config/taxas"
+    },
+    {
      "page": "/pf/tesouro",
      "label": "Tesouro IPCA",
      "kind": "Sem data de aplicação",
@@ -2809,7 +2849,7 @@
      },
      {
       "page": "Renda Fixa",
-      "count": 3
+      "count": 4
      },
      {
       "page": "Tesouro Direto",

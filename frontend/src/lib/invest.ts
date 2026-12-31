@@ -213,8 +213,8 @@ function settle(
 }
 
 /**
- * Reference rates the carteira is estimated with, as typed (% a.a.). IPCA and
- * Selic are optional estimates: null leaves positions indexed to them pending.
+ * Reference rates the carteira is estimated with (% a.a.). IPCA and Selic may be
+ * missing: null leaves positions indexed to them pending.
  */
 export interface Rates {
   cdi: number;
@@ -222,14 +222,24 @@ export interface Rates {
   selic: number | null;
 }
 
-/** How `settings_invest` stores the rates. */
-export interface StoredRates {
+export type RateKey = keyof Rates;
+export const RATE_KEYS: RateKey[] = ["cdi", "ipca", "selic"];
+
+/**
+ * How `settings_invest` stores the rates: what was typed beside what the backend read
+ * from Banco Central (`api/rates.go`), so that neither ever replaces the other.
+ */
+export type StoredRates = {
   cdi_rate?: number; // 0 or missing = not informed
   ipca_rate?: number;
   ipca_rate_set?: boolean; // tells "not informed" from a real 0%
   selic_rate?: number;
   selic_rate_set?: boolean;
-}
+  rates_mode?: "auto" | "manual" | ""; // "" counts as auto
+  bcb_waiting_since?: string; // Banco Central is tried since then for a rate it never gave
+} & { [K in RateKey as `${K}_typed_at`]?: string } & // empty = not known
+  { [K in RateKey as `bcb_${K}`]?: number } &
+  { [K in RateKey as `bcb_${K}_date` | `bcb_${K}_at`]?: string }; // the day it refers to, and the last one it was read
 
 /** The rates as informed by the user, null for the ones that were not. */
 export const storedRates = (s?: StoredRates) => ({
@@ -238,11 +248,69 @@ export const storedRates = (s?: StoredRates) => ({
   selic: s?.selic_rate_set ? (s.selic_rate ?? 0) : null,
 });
 
-/** The rates to estimate with: the CDI always has one. */
+export const automaticRates = (s?: StoredRates) => s?.rates_mode !== "manual";
+
+/** Whether the rate in use is the one of Banco Central: until it gives one, the typed stays. */
+export const isFetched = (key: RateKey, s?: StoredRates) => automaticRates(s) && !!s?.[`bcb_${key}_at`];
+
+/**
+ * The rates to estimate with, the only place that chooses between the typed ones and
+ * those of Banco Central. The CDI always has one.
+ */
 export const ratesOf = (s?: StoredRates): Rates => {
-  const stored = storedRates(s);
-  return { ...stored, cdi: stored.cdi ?? DEFAULT_CDI };
+  const typed = storedRates(s);
+  const inUse = (key: RateKey) => (isFetched(key, s) ? (s![`bcb_${key}`] ?? 0) : typed[key]);
+  return { cdi: inUse("cdi") ?? DEFAULT_CDI, ipca: inUse("ipca"), selic: inUse("selic") };
 };
+
+export const RATES_FAILED = "O Banco Central não informou todas as taxas. As que faltaram seguem como estavam.";
+
+const TYPED_DAYS = 90;
+const FETCHED_DAYS = 10;
+
+/**
+ * Since when a rate is old, "" when it is not. A typed one counts from the day it was
+ * typed, if known. An automatic one from the last time Banco Central gave it, whatever
+ * day it refers to: the IPCA is always of a past month.
+ */
+export function oldSince(key: RateKey, s: StoredRates | undefined, today: string): string {
+  const [since, limit] = automaticRates(s)
+    ? [s?.[`bcb_${key}_at`] || s?.bcb_waiting_since, FETCHED_DAYS]
+    : [s?.[`${key}_typed_at`], TYPED_DAYS];
+  return since && daysBetween(parseDate(since)!, parseDate(today)!) > limit ? since.slice(0, 10) : "";
+}
+
+/** "há 8 meses" */
+export const monthsAgo = (since: string, today: string) =>
+  `há ${Math.floor(daysBetween(parseDate(since)!, parseDate(today)!) / 30)} meses`;
+
+/** What to store of a rate typed on a day; null when the field was emptied. */
+export const typedRate = (key: RateKey, value: number | null, today: string): StoredRates => ({
+  [`${key}_rate`]: value ?? 0,
+  ...(key !== "cdi" && { [`${key}_rate_set`]: value !== null }),
+  [`${key}_typed_at`]: value === null || (key === "cdi" && !value) ? "" : `${today} 12:00:00.000Z`,
+});
+
+export type TypedRates = Partial<Record<RateKey, number | null>>;
+
+/**
+ * What saving Config > Taxas stores. Only what was typed gets the date of the day, and
+ * what had none; saving with nothing changed says that every rate still holds. In
+ * automatic mode the typed rates left alone stay as they are.
+ */
+export function ratesToSave(s: StoredRates | undefined, automatic: boolean, typed: TypedRates, today: string): StoredRates {
+  const switched = automatic !== automaticRates(s);
+  const data: StoredRates = switched ? { rates_mode: automatic ? "auto" : "manual", bcb_waiting_since: "" } : {};
+  const stored = storedRates(s);
+  const confirmed = !switched && !Object.keys(typed).length;
+  for (const key of RATE_KEYS) {
+    const value = typed[key];
+    if (value !== undefined) Object.assign(data, typedRate(key, value, today));
+    else if (!automatic && stored[key] !== null && (confirmed || !s?.[`${key}_typed_at`]))
+      data[`${key}_typed_at`] = `${today} 12:00:00.000Z`;
+  }
+  return data;
+}
 
 /**
  * Estimate for any indexer. Prefixado, IPCA + spread and Selic + spread use a

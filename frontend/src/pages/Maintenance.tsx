@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { pb } from "../lib/pb";
 import { counted } from "../lib/numberFormat";
 import { isUnreachable } from "../lib/errors";
+import { RATES_FAILED } from "../lib/invest";
 import { unsureReason } from "../lib/importFile";
 import { useSubmit } from "../lib/useSubmit";
 import { Button, Card, CardTitle, ErrorText } from "../components/ui";
@@ -22,6 +23,12 @@ const FAILED: Record<string, string> = {
   maturity: "O webhook não recebeu os avisos de vencimento. Eles serão enviados de novo na próxima rotina.",
   pending: "Não foi possível iniciar a conferência das pendências.",
 };
+
+interface RatesResult {
+  off: boolean;
+  updated: string[];
+  failed: string[];
+}
 
 // Manual trigger for the background routines that also run on the daily cron
 // (06:00) and at startup. Handy to post auto-debited service expenses right
@@ -61,6 +68,19 @@ export default function Maintenance() {
     });
   }
 
+  function runRates() {
+    setMsg("");
+    setProblems([]);
+    run(async () => {
+      const { off, updated, failed } = await pb.send<RatesResult>("/api/invest/rates/update", { method: "POST" });
+      qc.invalidateQueries({ queryKey: ["settings_invest"] });
+      if (failed.length) setProblems([RATES_FAILED]);
+      if (updated.length) setMsg(`${counted(updated.length, "taxa atualizada", "taxas atualizadas")}.`);
+      else if (off) setMsg("Nada a fazer: as taxas são informadas em Config → Taxas.");
+      else if (!failed.length) setMsg("Nada a fazer: as taxas já foram atualizadas hoje.");
+    }, "Não foi possível atualizar as taxas.");
+  }
+
   return (
     <div className="space-y-4">
       <p className="text-sm text-neutral-500 dark:text-neutral-400">
@@ -78,6 +98,18 @@ export default function Maintenance() {
           </p>
         </div>
         <Button className="shrink-0" onClick={runAutoRegister} disabled={running}>
+          {running ? "Rodando..." : "Rodar agora"}
+        </Button>
+      </Card>
+
+      <Card className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <CardTitle>Taxas do Banco Central</CardTitle>
+          <p className="mt-0.5 text-sm text-neutral-500 dark:text-neutral-400">
+            Busca CDI, IPCA e Selic uma vez por dia. Dá para desligar em Config → Taxas.
+          </p>
+        </div>
+        <Button className="shrink-0" onClick={runRates} disabled={running}>
           {running ? "Rodando..." : "Rodar agora"}
         </Button>
       </Card>

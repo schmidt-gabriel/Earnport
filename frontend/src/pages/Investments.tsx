@@ -69,13 +69,14 @@ const emptyTesouro = { ...empty, kind: "tesouro", indexer: "selic", rate_pct: ""
 // Renda Fixa and Tesouro are the same collection and form, one page each: Tesouro
 // has a single kind, with its own indexers and daily liquidity by default.
 // Purchased fixed-income positions lead with invested principal.
-// The optional IPCA and Selic references can also be edited in the modal.
+// The optional IPCA and Selic references can also be edited in the modal, unless they
+// come from Banco Central.
 export default function Investments({ tesouro = false }: { tesouro?: boolean }) {
   const { list, create, update, remove } = useCollection<Investment>(
     "investments_invest",
     { sort: "name" },
   );
-  const { list: settings, rates, saveReference } = useRates();
+  const { list: settings, rates, fetched, saveReference } = useRates();
   // Saving the form, and deleting a row.
   const saving = useSubmit();
   const deleting = useSubmit();
@@ -279,22 +280,24 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
               />
             </Field>
             {form.indexer === "ipca" && (
-              <Field label="IPCA est. (% a.a.)" optional>
+              <Field label={fetched("ipca") ? "IPCA 12 meses (%)" : "IPCA est. (% a.a.)"} optional={!fetched("ipca")}>
                 <Input
                   type="number"
                   step="0.01"
-                  min={0}
+                  min={fetched("ipca") ? undefined : 0}
+                  readOnly={fetched("ipca")}
                   value={referenceInput("ipca")}
                   onChange={(e) => setForm({ ...form, ipca_rate: e.target.value })}
                 />
               </Field>
             )}
             {form.indexer === "selic" && (
-              <Field label="Selic est. (% a.a.)" optional>
+              <Field label={fetched("selic") ? "Selic meta (% a.a.)" : "Selic est. (% a.a.)"} optional={!fetched("selic")}>
                 <Input
                   type="number"
                   step="0.01"
-                  min={0}
+                  min={fetched("selic") ? undefined : 0}
+                  readOnly={fetched("selic")}
                   value={referenceInput("selic")}
                   onChange={(e) => setForm({ ...form, selic_rate: e.target.value })}
                 />

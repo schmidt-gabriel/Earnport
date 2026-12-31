@@ -28,6 +28,7 @@ test("the data the backend is checked with has every kind of line", () => {
     "/pf/geral Falta importar",
     "/pf/renda-fixa Estimativa pendente",
     "/pf/renda-fixa Sem data de aplicação",
+    "/pf/renda-fixa Taxa antiga",
     "/pf/renda-fixa Vencido",
     "/pf/tesouro Estimativa pendente",
     "/pf/tesouro Sem data de aplicação",
