@@ -417,16 +417,21 @@ export function matchProfits(
 
 export interface BrokerTransaction extends StatementRow {
   id: string;
+  /** Chosen by hand: the id of the title it redeems or taxes, or "none" (lib/titles.ts). */
+  link?: string;
 }
 
-const TRANSFER = "Transferências";
-const EARNINGS = "Rendimentos";
+export const TRANSFER = "Transferências";
+export const EARNINGS = "Rendimentos";
+export const TESOURO = "Tesouro Direto";
+export const FIXED_INCOME = "Renda Fixa";
+export const FUND_NOTES = "Bolsa";
 
 const BROKER_KINDS: [kind: string, pattern: RegExp][] = [
   [TRANSFER, /^TRANSFERENCIA|\bTED\b|\bPIX\b/],
-  ["Tesouro Direto", /TESOURO/],
-  ["Bolsa", /BOLSA/],
-  ["Renda Fixa", /\b(CDB|LCI|LCA|CRI|CRA|LF|DEBENTURE)/],
+  [TESOURO, /TESOURO/],
+  [FUND_NOTES, /BOLSA/],
+  [FIXED_INCOME, /\b(CDB|LCI|LCA|CRI|CRA|LF|DEBENTURE)/],
   [EARNINGS, /RENDIMENTO|DIVIDENDO|JUROS|PROVENTO/],
 ];
 
