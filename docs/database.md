@@ -317,7 +317,7 @@ erDiagram
     fii_dividends_invest |o..o| broker_transactions_invest : "ticker, amount and date"
     fiis_invest |o..o{ broker_transactions_invest : "purchase"
     account_transactions_invest |o..o| broker_transactions_invest : "transfer"
-    investments_invest |o..o{ broker_transactions_invest : "purchase"
+    investments_invest |o..o{ broker_transactions_invest : "purchase, or link"
     investments_invest ||..o{ notifications_invest : "id inside key"
     settings_invest ||..o{ investments_invest : "reference rates"
 
@@ -350,6 +350,7 @@ erDiagram
         text description
         number amount
         number balance
+        text link
         autodate created
         autodate updated
     }
@@ -411,8 +412,13 @@ Links made only in code:
   (`applied_at` within 5 days) and with the cost of each fund (within 0.1%), one to one or one asset
   bought in parts. Dividends are paired by ticker and amount, within 5 days. Worked out on display, never
   stored.
+- **Broker to redeemed title:** `broker_transactions_invest.link` is empty, `none` or the id of the
+  `investments_invest` a redemption or tax line belongs to, picked by hand and carried over a reimport.
+  `titleStates` (`frontend/src/lib/titles.ts`) works out from it and from the maturity which titles were
+  redeemed, when and for how much: none of that is stored. Deleting the title leaves its id in the line,
+  which is then asked again.
 - **Position to notice:** `notifyUpcomingMaturities` (`backend/internal/api/notify.go`) stores the key
-  `maturity:<investment id>:<maturity>:<days>`, so each notice goes out once. Deleting the position leaves
+  `maturity:<investment id>:<maturity>:<days>`, so each notice goes out once, and only while the title is held. Deleting the position leaves
   its notices behind.
 - **Weekly notice of pending items:** `pendingNotifier` (`backend/internal/api/pending.go`) stores the key
   `pending:<ISO week>`, as in `pending:2026-W45`, and drops the one before. It ties to no record.
