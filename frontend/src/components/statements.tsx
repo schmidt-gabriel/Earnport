@@ -220,7 +220,7 @@ export function ImportModal({
         <Field label={ACCOUNTS[account].file}>
           <Input type="file" accept={ACCOUNTS[account].accept} disabled={saving} onChange={(e) => readFile(e.target.files?.[0])} />
         </Field>
-        {!parsed && <ImportExample csv={ACCOUNTS[account].example}>{ACCOUNTS[account].hint}</ImportExample>}
+        {!parsed && <ImportExample csv={ACCOUNTS[account].example} refused={!!error}>{ACCOUNTS[account].hint}</ImportExample>}
         {parsed && first && last && (
           <div className="space-y-1 text-sm tabular-nums text-neutral-500 dark:text-neutral-400">
             <p>

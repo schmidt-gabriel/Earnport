@@ -142,7 +142,7 @@ function ImportModal({
         <Field label="Arquivo CSV">
           <Input type="file" accept=".csv,text/csv" disabled={saving} onChange={(e) => readFile(e.target.files?.[0])} />
         </Field>
-        {!parsed && <ImportExample csv={CARD_EXAMPLE}>Estornos com sinal de menos.</ImportExample>}
+        {!parsed && <ImportExample csv={CARD_EXAMPLE} refused={!!error}>Estornos com sinal de menos.</ImportExample>}
         {parsed && (
           <>
             <Field label="Mês da fatura">

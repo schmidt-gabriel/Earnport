@@ -843,7 +843,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   `file.text()`; `decodeBackup` for the JSON), the checks of what the database would refuse (`calendarDay`, `checkLength`), told with the line of the file, and
   `failureReason`. The backend answers 400 and 422 in Portuguese (`saveReason`), and only those messages are shown.
 - **An import dialog shows the file it expects** (`ImportExample`): a CSV of two invented rows, or the columns of the
-  broker's spreadsheet. Each lives beside its parser in `lib/` and a test feeds it to the parser, so they change together.
+  broker's spreadsheet. It is closed on every opening, and opens by itself when a file is refused. Each lives beside its parser in `lib/` and a test feeds it to the parser, so they change together.
 - **Config → Dados** holds everything about the data itself: backup JSON, the automatic copies, CSV per
   collection (`GET /api/export/collections`) and the link to the PocketBase Admin (`/_/`).
 - **Charts** are hand-rolled SVG in `components/charts.tsx` (columns grouped/stacked,
