@@ -50,6 +50,7 @@ import {
   type CardDays,
   type CoverageAlert,
 } from "./coverage";
+import { askedLines, heldTitles, titleProblems, titleStates, type TitleStatus } from "./titles";
 import type { FiiDividend, FiiHolding } from "./fiis";
 import { indexerOf, isTesouro, positionOf, ratesOf, type Investment, type StoredRates } from "./invest";
 import type { Mode } from "./mode";
@@ -90,7 +91,8 @@ export const anchor = {
   bill: (b: Pick<BillMatch, "month">) => `bill:${b.month}`,
   profit: (p: ProfitMatch) => `profit:${p.date}:${cents(p.received)}`,
   transfer: (t: TransferMatch) => `transfer:${t.date}:${cents(t.amount)}`,
-  asset: (m: AssetMatch) => `asset:${m.group}:${m.name}:${m.date}:${cents(m.statement || m.registered)}`,
+  title: (inv: Pick<Investment, "id">) => `title:${inv.id}`,
+  asset: (m: Pick<AssetMatch, "group" | "name" | "date" | "statement" | "registered">) => `asset:${m.group}:${m.name}:${m.date}:${cents(m.statement || m.registered)}`,
 };
 
 type Line = Omit<PendingItem, "key" | "side" | "to"> & { period?: string; item: string };
@@ -273,16 +275,18 @@ export function personalPending(data: PersonalData, today: string): PendingItem[
     ...invoiceAlerts(invoicePeriods(data.invoices, data.purchases, settings, today)),
   ];
 
+  const states = titleStates(data.investments, data.broker, today);
+
   return finish("pf", [
     ...toImport(alerts, ROUTES.pf.overview, today),
     ...accountLines(data, settings),
     ...cardLines(data),
-    ...brokerLines(data),
-    ...titleLines(data.investments, settings, today),
+    ...brokerLines(data, states),
+    ...titleLines(heldTitles(states), settings, today),
   ]);
 }
 
-function brokerLines({ broker, investments: titles, fiis, dividends }: PersonalData): Line[] {
+function brokerLines({ broker, investments: titles, fiis, dividends }: PersonalData, states: TitleStatus[]): Line[] {
   const page = ROUTES.pf.investmentAccount;
   return [
     ...gapLines(broker, page),
@@ -293,6 +297,22 @@ function brokerLines({ broker, investments: titles, fiis, dividends }: PersonalD
       detail: [m.group, fmtDate(m.date)].filter(Boolean).join(" · "),
       amount: m.status === "different" ? (cents(m.statement) - cents(m.registered)) / 100 : m.statement || m.registered,
       item: anchor.asset(m),
+    })),
+    ...askedLines(broker, titles).map((t): Line => ({
+      page,
+      kind: "De qual título?",
+      label: t.description,
+      detail: fmtDate(t.date),
+      amount: t.amount,
+      item: t.id,
+    })),
+    ...titleProblems(states).map((p): Line => ({
+      page,
+      kind: p.note,
+      label: p.investment.name,
+      detail: fmtDate(p.date),
+      amount: p.amount || undefined,
+      item: anchor.title(p.investment),
     })),
   ];
 }
@@ -381,13 +401,14 @@ function cardLines({ invoices, purchases, cardRules }: PersonalData): Line[] {
 
 const titlePage = (inv: Investment) => (isTesouro(inv) ? ROUTES.pf.tesouro : ROUTES.pf.fixedIncome);
 
+// `investments` are the titles held: what is past its maturity waits for the statement.
 function titleLines(investments: Investment[], settings: StoredRates, today: string): Line[] {
   const rates = ratesOf(settings);
   const all = investments.map((inv) => positionOf(inv, rates, new Date(`${today}T12:00:00`)));
   const lines = all.flatMap(({ investment: inv, amount, matured }): Line[] => {
     const line = { page: titlePage(inv), label: inv.name, amount: amount || undefined, item: inv.id };
     return [
-      ...(matured ? [{ ...line, kind: "Vencido", detail: fmtDate(inv.maturity) }] : []),
+      ...(matured ? [{ ...line, kind: "Vencido", detail: `${fmtDate(inv.maturity)} · Importe o extrato` }] : []),
       ...(inv.applied_at ? [] : [{ ...line, kind: "Sem data de aplicação", detail: "" }]),
     ];
   });

@@ -1,5 +1,5 @@
-// Package pending counts what the Pendências page of the app lists. It has no rule of
-// its own: it runs the TypeScript of the frontend, bundled in bundle.js by
+// Package pending counts what the Pendências page of the app lists and tells which titles
+// are still held. It has no rule of its own: it runs the TypeScript of the frontend, bundled in bundle.js by
 // `npm run bundle:pending` (entry: frontend/src/lib/pendingBundle.ts).
 package pending
 
@@ -33,6 +33,22 @@ type Page struct {
 // Check counts what is pending on a side, "pj" or "pf", on a day ("YYYY-MM-DD", local).
 // It takes seconds and stops when ctx is done.
 func Check(ctx context.Context, app core.App, side, today string) (result Side, err error) {
+	err = ask(ctx, app, side, func(r rules, data string) error {
+		return r.call(&result, "count", side, data, today)
+	})
+	return result, err
+}
+
+// Held returns the ids of the titles of Renda Fixa and Tesouro not redeemed yet on a day.
+func Held(ctx context.Context, app core.App, today string) (ids []string, err error) {
+	err = ask(ctx, app, "pf", func(r rules, data string) error {
+		return r.call(&ids, "held", data, today)
+	})
+	return ids, err
+}
+
+// ask runs the rules over everything stored of a side.
+func ask(ctx context.Context, app core.App, side string, question func(r rules, data string) error) (err error) {
 	// A panic would take the server down, as this runs in the background.
 	defer func() {
 		if r := recover(); r != nil {
@@ -41,32 +57,31 @@ func Check(ctx context.Context, app core.App, side, today string) (result Side, 
 	}()
 	rules, stop, err := load(ctx)
 	if err != nil {
-		return result, err
+		return err
 	}
 	defer stop()
 
 	var lists []struct{ Name, Collection, Sort string }
 	if err := rules.call(&lists, "lists", side); err != nil {
-		return result, err
+		return err
 	}
 	stored := make(map[string][]*core.Record, len(lists))
 	for _, l := range lists {
 		if err := ctx.Err(); err != nil {
-			return result, err
+			return err
 		}
 		records, err := app.FindRecordsByFilter(l.Collection, "", l.Sort, 0, 0)
 		if err != nil {
-			return result, fmt.Errorf("%s: %w", l.Collection, err)
+			return fmt.Errorf("%s: %w", l.Collection, err)
 		}
 		stored[l.Name] = records
 	}
 	// As JSON, the way the browser gets them: as Go values the dates would not be text.
 	data, err := json.Marshal(stored)
 	if err != nil {
-		return result, err
+		return err
 	}
-	err = rules.call(&result, "count", side, string(data), today)
-	return result, err
+	return question(rules, string(data))
 }
 
 type rules struct{ vm *goja.Runtime }

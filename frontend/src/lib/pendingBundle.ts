@@ -7,8 +7,9 @@
 // regular expression, which goja gets wrong without an error.
 import { groupBy } from "./coverage";
 import { MODULE_NAME, type Mode } from "./mode";
-import { companyPending, personalPending, type PendingItem } from "./pending";
+import { companyPending, personalPending, type PendingItem, type PersonalData } from "./pending";
 import { LISTS } from "./pendingLists";
+import { heldTitles, titleStates } from "./titles";
 import { PAGE_NAME, ROUTES } from "./routes";
 
 export const lists = (side: Mode) => Object.entries(LISTS[side]).map(([name, stored]) => ({ name, ...stored }));
@@ -26,3 +27,10 @@ export const count = (side: Mode, data: string, today: string) => ({
     count: lines.length,
   })),
 });
+
+// Ids of the titles still held, the only ones with a maturity to announce. `data` is the
+// JSON of the CPF lists.
+export const held = (data: string, today: string): string[] => {
+  const { investments, broker }: PersonalData = JSON.parse(data);
+  return heldTitles(titleStates(investments, broker, today)).map((inv) => inv.id);
+};

@@ -9,10 +9,13 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/pocketbase/pocketbase/core"
+
+	"earnport/backend/internal/pending"
 )
 
 // maturityNoticeDays are how many calendar days before maturity a fixed-income
@@ -86,7 +89,7 @@ func maturityText(inv noticeInvestment, days int) string {
 }
 
 // notifyUpcomingMaturities POSTs a notice to the investment webhook for every
-// position whose maturity falls inside a notice window, once per window. An
+// position still held whose maturity falls inside a notice window, once per window. An
 // empty webhook URL disables it. A failed delivery is not recorded, so the next
 // run retries it. Returns how many notices were delivered.
 func notifyUpcomingMaturities(app core.App, client *http.Client, today time.Time) (int, error) {
@@ -108,6 +111,8 @@ func notifyUpcomingMaturities(app core.App, client *http.Client, today time.Time
 		return 0, err
 	}
 
+	// Asked only when there is something to send, as it reads the whole statement.
+	var held []string
 	sent := 0
 	for _, inv := range investments {
 		maturity := inv.GetString("maturity")
@@ -125,6 +130,17 @@ func notifyUpcomingMaturities(app core.App, client *http.Client, today time.Time
 			continue // already delivered
 		} else if !errors.Is(err, sql.ErrNoRows) {
 			return sent, err
+		}
+		if held == nil {
+			ctx, cancel := context.WithTimeout(context.Background(), pendingTimeout)
+			held, err = pending.Held(ctx, app, today.Format("2006-01-02"))
+			cancel()
+			if err != nil {
+				return sent, fmt.Errorf("titles still held: %w", err)
+			}
+		}
+		if !slices.Contains(held, inv.Id) {
+			continue // redeemed early, as the broker's statement tells
 		}
 
 		info := noticeInvestment{
