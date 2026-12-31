@@ -25,6 +25,10 @@ export const monthLabel = (month: string) =>
 export const monthInText = (month: string) => monthLabel(month).toLowerCase();
 export const monthYear = (date: string) => `${MONTHS[Number(date.slice(5, 7)) - 1]}/${date.slice(0, 4)}`;
 
+// The date a new record starts with: today, or none when the period on screen does not hold
+// it, as the record would then be saved out of sight.
+export const newDate = (period: string, today: string) => (today.startsWith(period) ? today : "");
+
 // "2026-06-26 ..." -> "26/06/2026" for display.
 export const fmtDate = (pbDate?: string) => {
   if (!pbDate) return "";

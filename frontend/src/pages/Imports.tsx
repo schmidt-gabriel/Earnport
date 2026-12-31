@@ -7,6 +7,8 @@ import { loadOf } from "../lib/load";
 import { useSubmit } from "../lib/useSubmit";
 import { useYear } from "../lib/year";
 import type { ImportRecord } from "../lib/types";
+import { LISTS } from "../lib/pendingLists";
+import { newDate, newestFirst } from "../lib/period";
 import { brl, usd, usdQuote, fmtDate, quote, toDateInput, fromDateInput } from "../lib/pb";
 import CompanyHeader from "../components/CompanyHeader";
 import { LoadCard } from "../components/loading";
@@ -28,7 +30,7 @@ const empty = { platform: "", amount_usd: "", convert_day: "", amount_brl: "", n
 
 export default function Imports() {
   const { list, create, update, remove } = useCollection<ImportRecord>("imports", {
-    sort: "-convert_day",
+    sort: LISTS.pj.imports.sort, // the list Pendências and Conta load too
   });
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<ImportRecord | null>(null);
@@ -61,7 +63,7 @@ export default function Imports() {
 
   function openNew() {
     setEditing(null);
-    setForm({ ...empty, convert_day: localDay(new Date()) });
+    setForm({ ...empty, convert_day: newDate(period, localDay(new Date())) });
     setFxError("");
     saving.reset();
     setOpen(true);
@@ -114,7 +116,7 @@ export default function Imports() {
   }
 
   const { period, periodName } = useYear();
-  const rows = (list.data ?? []).filter((i) => i.convert_day.startsWith(period));
+  const rows = newestFirst((list.data ?? []).filter((i) => i.convert_day.startsWith(period)), (i) => i.convert_day);
   const totalUsd = rows.reduce((s, i) => s + i.amount_usd, 0);
   const totalBrl = rows.reduce((s, i) => s + i.amount_brl, 0);
 

@@ -96,7 +96,7 @@ export default function Account() {
           <ErrorText>{emailForm.error}</ErrorText>
           <div className="flex items-center gap-3">
             <Button type="submit" disabled={email === currentEmail || emailForm.saving}>
-              {emailForm.saving ? "Salvando..." : "Salvar"}
+              {emailForm.saving ? "Salvando..." : "Salvar email"}
             </Button>
             <SaveStatus status={emailSaved ? { ok: true, text: "Email atualizado." } : null} />
           </div>
@@ -138,7 +138,7 @@ export default function Account() {
           <ErrorText>{passwordForm.error}</ErrorText>
           <div className="flex items-center gap-3">
             <Button type="submit" disabled={passwordForm.saving}>
-              {passwordForm.saving ? "Salvando..." : "Salvar"}
+              {passwordForm.saving ? "Salvando..." : "Salvar senha"}
             </Button>
             <SaveStatus status={passwordSaved ? { ok: true, text: "Senha alterada." } : null} />
           </div>

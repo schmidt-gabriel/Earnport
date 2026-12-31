@@ -9,6 +9,7 @@ import {
   TAX_CATEGORY,
   expenseIsUsd,
   expenseLabel,
+  expenseName,
   expensePaid,
   isPersonalDistribution,
   isTaxExpense,
@@ -142,6 +143,7 @@ export interface CompanyRecord {
   date: string;
   wholeMonth: boolean; // dated on the 1st: registered for the month, not the day
   label: string;
+  name?: string; // what matching compares, when not the label: a note never ties a payment
   amounts: number[]; // signed as in the statement; any of them settles it
   personal?: boolean; // the distribution of its month's personal expenses
   tax?: boolean; // an expense under a tax category
@@ -166,6 +168,7 @@ export function companyRecords(
       .filter((e) => !expenseIsUsd(e))
       .map((e) => ({
         ...make("expenses", e.id, e.date, expenseLabel(e), -e.amount),
+        name: expenseName(e),
         tax: isTaxExpense(e),
         elsewhere: !!e.paid_elsewhere,
       })),
@@ -210,7 +213,7 @@ const words = (text: string) =>
       .filter((w) => w.length >= 4),
   );
 const sameName = (t: CompanyTransaction, r: CompanyRecord) => {
-  const name = words(r.label);
+  const name = words(r.name ?? r.label);
   return [...words(t.description)].some((w) => name.has(w));
 };
 
@@ -392,7 +395,7 @@ export function matchCompany(
         e.kind === "expenses" &&
         !used.has(e.key) &&
         !e.elsewhere &&
-        e.label === PRO_LABORE &&
+        (e.name ?? e.label) === PRO_LABORE &&
         e.date.slice(0, 7) === r.date.slice(0, 7) &&
         cents(e.amounts[0]) === extra,
     );

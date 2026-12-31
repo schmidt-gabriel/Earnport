@@ -104,11 +104,12 @@ export function AddButton({ children = "+ Adicionar", ...props }: ButtonHTMLAttr
 }
 
 // Heads a card. What heads a group of cards is a PageHeader with `section` or an h2 of
-// text-lg, and the name of a record on its own card is text-base.
-export function CardTitle({ children, note }: { children: ReactNode; note?: ReactNode }) {
+// text-lg, and the name of a record on its own card is text-base. `as` is h3 inside a group
+// that has an h2.
+export function CardTitle({ children, note, as: Heading = "h2" }: { children: ReactNode; note?: ReactNode; as?: "h2" | "h3" }) {
   return (
     <div>
-      <h2 className="text-sm font-semibold text-neutral-700 dark:text-neutral-300">{children}</h2>
+      <Heading className="text-sm font-semibold text-neutral-700 dark:text-neutral-300">{children}</Heading>
       {note && <p className="mt-0.5 text-[11px] text-neutral-400 dark:text-neutral-500">{note}</p>}
     </div>
   );

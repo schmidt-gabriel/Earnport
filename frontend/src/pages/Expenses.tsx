@@ -19,6 +19,7 @@ import {
   paymentDate,
   paymentLabel,
 } from "../lib/types";
+import { newDate } from "../lib/period";
 import { brl, usd, fmtDate, toDateInput, fromDateInput } from "../lib/pb";
 import CompanyHeader from "../components/CompanyHeader";
 import { LoadCard } from "../components/loading";
@@ -93,7 +94,7 @@ export default function Expenses() {
 
   function openNew() {
     setEditing(null);
-    setForm({ ...empty, date: today });
+    setForm({ ...empty, date: newDate(period, today) });
     setPaga(true);
     setElsewhere(false);
     setRegistering(false);
@@ -291,32 +292,36 @@ export default function Expenses() {
                 </td>
               </tr>
             ))}
-            {rows.map((x) => (
-              <tr key={x.id} className="border-t border-neutral-100 dark:border-neutral-800">
-                <td className="px-4 py-3">{fmtDate(x.date)}</td>
-                <td data-cell="main" className="px-4 py-3 font-medium">
-                  {expenseLabel(x)}
-                  {!expensePaid(x) && <DueBadge late={isOverdue(x.date, today)} />}
-                  {x.paid_elsewhere && <Badge className="ml-2">Outra conta</Badge>}
-                </td>
-                <td className="px-4 py-3 text-neutral-500 dark:text-neutral-400">{x.category}</td>
-                <td className={`px-4 py-3 text-neutral-500 dark:text-neutral-400 ${x.notes ? "" : "max-lg:hidden"}`}>
-                  {x.notes || "—"}
-                </td>
-                <td className="px-4 py-3 text-neutral-600 dark:text-neutral-400">
-                  {paymentLabel(x.payment_type)}
-                </td>
-                <td data-cell="value" className="px-4 py-3 text-right">{fmtAmount(x)}</td>
-                <td data-cell="actions" className="px-4 py-3 text-right whitespace-nowrap">
-                  <Button variant="ghost" onClick={() => openEdit(x)}>
-                    Editar
-                  </Button>
-                  <Button variant="danger" onClick={() => removeOne(x)}>
-                    Excluir
-                  </Button>
-                </td>
-              </tr>
-            ))}
+            {rows.map((x) => {
+              // The note that names the row is not told twice.
+              const note = expenseLabel(x) === x.notes?.trim() && !x.payee?.trim() ? "" : x.notes;
+              return (
+                <tr key={x.id} className="border-t border-neutral-100 dark:border-neutral-800">
+                  <td className="px-4 py-3">{fmtDate(x.date)}</td>
+                  <td data-cell="main" className="px-4 py-3 font-medium">
+                    {expenseLabel(x)}
+                    {!expensePaid(x) && <DueBadge late={isOverdue(x.date, today)} />}
+                    {x.paid_elsewhere && <Badge className="ml-2">Outra conta</Badge>}
+                  </td>
+                  <td className="px-4 py-3 text-neutral-500 dark:text-neutral-400">{x.category}</td>
+                  <td className={`px-4 py-3 text-neutral-500 dark:text-neutral-400 ${note ? "" : "max-lg:hidden"}`}>
+                    {note || "—"}
+                  </td>
+                  <td className="px-4 py-3 text-neutral-600 dark:text-neutral-400">
+                    {paymentLabel(x.payment_type)}
+                  </td>
+                  <td data-cell="value" className="px-4 py-3 text-right">{fmtAmount(x)}</td>
+                  <td data-cell="actions" className="px-4 py-3 text-right whitespace-nowrap">
+                    <Button variant="ghost" onClick={() => openEdit(x)}>
+                      Editar
+                    </Button>
+                    <Button variant="danger" onClick={() => removeOne(x)}>
+                      Excluir
+                    </Button>
+                  </td>
+                </tr>
+              );
+            })}
             {rows.length === 0 && upcoming.length === 0 && (
               <EmptyRow columns={7} message={`Nenhuma despesa registrada em ${periodName}.`}>
                 <AddButton onClick={openNew} />
@@ -381,7 +386,7 @@ export default function Expenses() {
               <Input
                 list="expense-payees"
                 maxLength={100}
-                placeholder="Ex.: Unimed"
+                placeholder="Ex.: Saúde Sol"
                 value={form.payee}
                 onChange={(e) => setForm({ ...form, payee: e.target.value })}
               />

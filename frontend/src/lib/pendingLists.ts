@@ -1,6 +1,7 @@
 // What Pendências reads, one list per name in CompanyData and PersonalData. The app and
-// the backend's weekly notice both load it from here. The sorts are the pages' own, so
-// the app shares their lists.
+// the backend's weekly notice both load it from here. Conta and the CPF pages ask
+// for the same sorts, so the app shares their lists; the checks depend on this order, and a
+// page that shows the newest first turns it on display (`newestFirst`).
 import type { CompanyData, PersonalData } from "./pending";
 
 export interface StoredList {

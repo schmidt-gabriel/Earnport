@@ -780,7 +780,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   and were validated for colorblind separation and contrast against the card surfaces,
   so add a series by taking the next slot, never by inventing a hue. A chart is drawn in the pixels it has (`useBox`
   measures its box): the text is 11px on the axes and 12px on the marks at any width, and never scales. Values on an
-  axis go through `brlTick`/`usdTick` ("R$ 20k") and months through `monthTicks` ("Jan", or "Jan/26" across two
+  axis go through `brlTick`/`usdTick` ("R$ 20k", or "R$ 1.450" when the step asks for it: two ticks never read the same) and months through `monthTicks` ("Jan", or "Jan/26" across two
   years), in `lib/labels.ts`. The legend has the order of the stack, from the bottom.
 - **Small screens:** below Tailwind's `lg` the sidebar is a drawer (a native `<dialog>` in `Layout`)
   opened from a top bar; from `lg` up nothing of this applies, so write phone styles as `max-lg:` or
@@ -835,7 +835,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   - *Header:* `PageHeader` (`PeriodHeader` with a period). What adds stands beside the title, at the top right, on the
     phone too: `AddButton` ("+ Adicionar"; only FIIs, with two kinds, names them) or `ImportButton` for a file. What only
     changes the view (`SortSelect`) is `tools`. The tab says "Conta · CPF · Earnport" (`Shell` in `Layout.tsx`, from `PAGE_NAME`).
-  - *Titles by role:* page `text-2xl`, group of cards `text-lg`, card `CardTitle`, a record on its own card `text-base`. Figures
+  - *Titles by role:* page `text-2xl`, group of cards `text-lg`, card `CardTitle` (`as="h3"` inside a group that has an h2), a record on its own card `text-base`. Figures
     on top of a page are `StatCards`, with an icon each: four in a row, five as two and a last row of three (`inColumns`). Config sections
     have one width (`max-w-xl`), except the lists.
   - *Colour* (`lib/tone.ts`): red is late, an error or a loss; amber is to check, still to pay or over a limit (both R$ 50k
@@ -849,7 +849,9 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
     first), and the carteira, which has its own "Ordenar".
   - *Forms:* `Field optional` adds "(opcional)", and nothing else says so; a placeholder is only an example ("Ex.: ..."). The button says "Salvar" for a
     record, "Registrar" for a payment, "Importar" for a file (a backup has two ways, so two buttons). The required date of a new record starts at today, except a
-    maturity; an optional one starts empty. Free text of a record is "Observação".
+    maturity, and empty when the period on screen does not hold today (`newDate`), as the record would be saved out of sight; an optional one starts empty. Free text of a record is "Observação".
+  - *An expense* goes by its payee, else its note, else its category (`expenseLabel`); what compares it with others uses `expenseName`,
+    which leaves the note out. A paid service shows what was paid (`settled` in `duePayments`), never its usual amount.
   - *Words:* a Nota Fiscal is "nota", and "importar" is only for files. Money in labels is "(R$)" and "(USD)". "R$ 50k", with a space. Months are
     capitalised alone and lower case inside a sentence (`monthInText`). "..." with three dots, except what is cut short. Plurals through `counted`, never "(s)".
     "Email". Percentages through `pct()`, one decimal.

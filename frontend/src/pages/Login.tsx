@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { loginError } from "../lib/errors";
 import { pb } from "../lib/pb";
 import { clearNotice, sessionNotice } from "../lib/useSession";
@@ -9,6 +9,10 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const { saving, error, run } = useSubmit();
+  // The page left behind named the tab.
+  useEffect(() => {
+    document.title = "Earnport";
+  }, []);
 
   // Single-user app: the PocketBase superuser (created on first run at
   // :8090/_/) is also the app login. App notices the new session.

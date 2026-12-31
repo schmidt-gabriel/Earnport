@@ -22,6 +22,7 @@ import {
   isPersonalDistribution,
   notesAfterEdit,
 } from "../lib/types";
+import { newDate } from "../lib/period";
 import { brl, fmtDate, pb, toDateInput, fromDateInput } from "../lib/pb";
 import CompanyHeader from "../components/CompanyHeader";
 import { LoadCard } from "../components/loading";
@@ -95,7 +96,7 @@ export default function ProfitDistributions() {
 
   function openNew() {
     setEditing(null);
-    setForm({ ...empty, month: localDay(new Date()) });
+    setForm({ ...empty, month: newDate(period.slice(0, 4), localDay(new Date())) });
     saving.reset();
     setOpen(true);
   }

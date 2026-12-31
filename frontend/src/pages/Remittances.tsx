@@ -7,6 +7,7 @@ import { loadOf } from "../lib/load";
 import { useSubmit } from "../lib/useSubmit";
 import { useYear } from "../lib/year";
 import type { Client, Remittance } from "../lib/types";
+import { newDate } from "../lib/period";
 import { usd, fmtDate, toDateInput, fromDateInput } from "../lib/pb";
 import CompanyHeader from "../components/CompanyHeader";
 import { LoadCard } from "../components/loading";
@@ -79,7 +80,7 @@ export default function Remittances() {
 
   function openNew() {
     setEditing(null);
-    setForm({ ...empty, pay_day: localDay(new Date()) });
+    setForm({ ...empty, pay_day: newDate(period, localDay(new Date())) });
     saving.reset();
     setOpen(true);
   }

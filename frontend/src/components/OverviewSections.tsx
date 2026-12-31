@@ -335,12 +335,13 @@ export function UpcomingPayments() {
   // The recurring services and the one-off future expenses (despesas a pagar) of
   // the selected month; they keep showing here as "pago" once paid.
   const payments = duePayments(services.list.data ?? [], expenses.list.data ?? [], ym, today).map(
-    ({ date, paid, overdue, service, expense: e }) => ({
+    ({ date, paid, overdue, service, expense: e, settled }) => ({
       key: service?.id ?? e?.id ?? "",
       name: e ? expenseLabel(e) : service!.name,
       day: Number(date.slice(8)),
-      amount: e?.amount ?? service?.default_amount ?? 0,
-      usd: !!e && expenseIsUsd(e),
+      // Once paid, what was paid and not the usual amount.
+      amount: e?.amount ?? settled?.amount ?? service?.default_amount ?? 0,
+      usd: e ? expenseIsUsd(e) : !!settled?.usd,
       paid,
       overdue,
       auto: service?.payment_type === "auto",

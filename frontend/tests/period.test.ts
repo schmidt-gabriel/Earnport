@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { currentMonth, currentOrLatestMonth, dateLimits, invoicesLabel, latestMonth, latestYear, monthOf, monthOptions, periodLabel, periodOf, periodOptions, yearOptions } from "../src/lib/period";
+import { currentMonth, currentOrLatestMonth, dateLimits, invoicesLabel, latestMonth, latestYear, monthOf, monthOptions, newDate, periodLabel, periodOf, periodOptions, yearOptions } from "../src/lib/period";
 
 const months = ["2025-11", "2025-12", "2026-01", "2026-02"];
 const on = (y: number, m: number, d = 1) => new Date(y, m - 1, d);
@@ -60,4 +60,11 @@ test("date and month fields take the years 2000 to 2099", () => {
   assert.deepEqual(dateLimits("date"), { min: "2000-01-01", max: "2099-12-31" });
   assert.deepEqual(dateLimits("month"), { min: "2000-01", max: "2099-12" });
   assert.equal(dateLimits("text"), undefined);
+});
+
+test("a new record starts at today only where the list on screen shows it", () => {
+  assert.equal(newDate("2026-10", "2026-10-15"), "2026-10-15");
+  assert.equal(newDate("2026", "2026-10-15"), "2026-10-15");
+  assert.equal(newDate("2026-09", "2026-10-15"), "");
+  assert.equal(newDate("2025", "2026-10-15"), "");
 });

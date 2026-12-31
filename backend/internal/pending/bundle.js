@@ -210,7 +210,8 @@ var pending = (() => {
   // src/lib/types.ts
   var expensePaid = (e) => !e.scheduled || !!e.paid;
   var expenseIsUsd = (e) => e.currency === "USD";
-  var expenseLabel = (e) => e.payee?.trim() || e.category;
+  var expenseName = (e) => e.payee?.trim() || e.category;
+  var expenseLabel = (e) => e.payee?.trim() || e.notes?.trim() || e.category;
   var expenseMatchesService = (e, service) => {
     const s = service.trim().toUpperCase();
     return (e.payee ?? "").trim().toUpperCase() === s || e.category.trim().toUpperCase() === s;
@@ -222,15 +223,26 @@ var pending = (() => {
     const last = addDays(`${addMonths(month, 1)}-01`, -1);
     return date < last ? date : last;
   }
+  function settledBy(own, service) {
+    const named = own.filter((e) => expenseMatchesService({ ...e, category: "" }, service));
+    const paid = named.length ? named : own;
+    const inBrl = paid.filter((e) => !expenseIsUsd(e));
+    const counted = inBrl.length ? inBrl : paid;
+    return { amount: Math.round(counted.reduce((sum2, e) => sum2 + e.amount, 0) * 100) / 100, usd: !inBrl.length };
+  }
   function duePayments(services, expenses, period, today) {
     const ym = isMonth(period) ? period : today.slice(0, 7);
     const entry = (date, paid) => ({ date, paid, overdue: !paid && isOverdue(date, today) });
     return [
       ...(ym.startsWith(period) ? services : []).filter((s) => serviceStarted(s, expenses, ym)).map((service) => {
-        const paid = expenses.some(
+        const own = expenses.filter(
           (e) => expensePaid(e) && expenseMatchesService(e, service.name) && e.date.startsWith(ym)
         );
-        return { ...entry(dayInMonth(ym, service.exp_day), paid), service };
+        return {
+          ...entry(dayInMonth(ym, service.exp_day), own.length > 0),
+          service,
+          ...own.length && { settled: settledBy(own, service.name) }
+        };
       }),
       ...expenses.filter((e) => e.scheduled && e.date.startsWith(period)).map((expense) => ({ ...entry(expense.date.slice(0, 10), expensePaid(expense)), expense }))
     ];
@@ -708,6 +720,7 @@ var pending = (() => {
       ...imports.map((i) => make("imports", i.id, i.convert_day, `Nota ${platformName(i.platform)}`.trim(), i.amount_brl)),
       ...expenses.filter((e) => !expenseIsUsd(e)).map((e) => ({
         ...make("expenses", e.id, e.date, expenseLabel(e), -e.amount),
+        name: expenseName(e),
         tax: isTaxExpense(e),
         elsewhere: !!e.paid_elsewhere
       })),
@@ -738,7 +751,7 @@ var pending = (() => {
     merchantKey(text.replace(/minist[eé]rio da fazenda/i, "DARF")).split(/[^A-Z0-9]+/).filter((w) => w.length >= 4)
   );
   var sameName = (t, r) => {
-    const name = words(r.label);
+    const name = words(r.name ?? r.label);
     return [...words(t.description)].some((w) => name.has(w));
   };
   var isTaxPayment = (t) => t.amount < 0 && /MINISTERIO DA FAZENDA|RECEITA FEDERAL|\b(DARF|IRPJ|CSLL)\b/.test(merchantKey(t.description));
@@ -840,7 +853,7 @@ var pending = (() => {
       if (r.kind !== "profit_distributions" || r.personal || !paid.has(r.key)) continue;
       const extra = cents(differenceOf(r));
       const salary = records.find(
-        (e) => e.kind === "expenses" && !used.has(e.key) && !e.elsewhere && e.label === PRO_LABORE && e.date.slice(0, 7) === r.date.slice(0, 7) && cents(e.amounts[0]) === extra
+        (e) => e.kind === "expenses" && !used.has(e.key) && !e.elsewhere && (e.name ?? e.label) === PRO_LABORE && e.date.slice(0, 7) === r.date.slice(0, 7) && cents(e.amounts[0]) === extra
       );
       if (!salary) continue;
       used.add(salary.key);

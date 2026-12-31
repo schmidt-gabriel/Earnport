@@ -49,7 +49,7 @@ export interface ImportRecord extends BaseRecord {
 
 export interface Expense extends BaseRecord {
   date: string; // for scheduled expenses this is the due date
-  // Who was paid ("Unimed"); the category groups it ("Health insurance").
+  // Who was paid ("Saúde Sol"); the category groups it ("Health insurance").
   // Optional: records created before the field existed only carry a category.
   payee?: string;
   category: string;
@@ -87,9 +87,12 @@ export const expenseIsUsd = (e: Expense) => e.currency === "USD";
 // A paid expense that belongs in the BRL totals (meters, KPIs, charts).
 export const expenseCountsInBrl = (e: Expense) => expensePaid(e) && !expenseIsUsd(e);
 
-// How an expense is labelled: its payee, or the category for records saved
-// before expenses had a payee of their own.
-export const expenseLabel = (e: Expense) => e.payee?.trim() || e.category;
+// The name an expense goes by when compared with others: its payee, or the category for
+// records saved before expenses had a payee of their own.
+export const expenseName = (e: Expense) => e.payee?.trim() || e.category;
+
+// How an expense is labelled on every page: its payee, else its note, else its category.
+export const expenseLabel = (e: Expense) => e.payee?.trim() || e.notes?.trim() || e.category;
 
 // A recurring service is marked paid by an expense whose payee is the service.
 // The category still counts because that is how they matched before the payee
@@ -123,6 +126,17 @@ export interface DuePayment {
   overdue: boolean;
   service?: RecurringService; // one of the two
   expense?: Expense;
+  settled?: { amount: number; usd: boolean }; // what a paid service really cost
+}
+
+// What the expenses of a service add up to: those naming it as payee, or else those under
+// its category. The ones in BRL, or in USD when there is no other.
+function settledBy(own: Expense[], service: string) {
+  const named = own.filter((e) => expenseMatchesService({ ...e, category: "" }, service));
+  const paid = named.length ? named : own;
+  const inBrl = paid.filter((e) => !expenseIsUsd(e));
+  const counted = inBrl.length ? inBrl : paid;
+  return { amount: Math.round(counted.reduce((sum, e) => sum + e.amount, 0) * 100) / 100, usd: !inBrl.length };
 }
 
 // What is or was to be paid in a period: a month, a year or, with "", any time.
@@ -140,10 +154,14 @@ export function duePayments(
     ...(ym.startsWith(period) ? services : [])
       .filter((s) => serviceStarted(s, expenses, ym))
       .map((service) => {
-        const paid = expenses.some(
+        const own = expenses.filter(
           (e) => expensePaid(e) && expenseMatchesService(e, service.name) && e.date.startsWith(ym),
         );
-        return { ...entry(dayInMonth(ym, service.exp_day), paid), service };
+        return {
+          ...entry(dayInMonth(ym, service.exp_day), own.length > 0),
+          service,
+          ...(own.length && { settled: settledBy(own, service.name) }),
+        };
       }),
     ...expenses
       .filter((e) => e.scheduled && e.date.startsWith(period))

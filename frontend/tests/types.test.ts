@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   duePayments,
+  expenseLabel,
   expenseCategories,
   expenseCountsInBrl,
   irrfApplies,
@@ -249,4 +250,22 @@ test("a month above the limit is not exempt because nothing was stored", () => {
   assert.ok(!irrfApplies(50_000, 0, 2026));
   assert.ok(!irrfApplies(0, 0, 2026));
   assert.ok(!irrfApplies(90_000, 9000, 2025));
+});
+
+test("an expense goes by its payee, then its note, then its category", () => {
+  const label = (more: Partial<Expense>) => expenseLabel(expense("2026-10-01", more));
+  assert.equal(label({ payee: "Provedor Sol", notes: "Fibra" }), "Provedor Sol");
+  assert.equal(label({ payee: " ", notes: "Fibra" }), "Fibra");
+  assert.equal(label({ notes: "  " }), "Internet");
+});
+
+test("a paid service tells what was paid, not its usual amount", () => {
+  const service = { id: "s", name: "Internet", exp_day: 5, default_amount: 100, created: "2026-01-01 12:00:00.000Z" };
+  const settled = (...list: Expense[]) => duePayments([service], list, "2026-10", "2026-10-15")[0].settled;
+  assert.equal(settled(), undefined);
+  assert.deepEqual(settled(expense("2026-10-04", { payee: "Internet", amount: 119.9 })), { amount: 119.9, usd: false });
+  // Another payment under the same category is not part of the service's.
+  assert.deepEqual(settled(expense("2026-10-04", { payee: "Internet", amount: 119.9 }), expense("2026-10-09", { payee: "Outra", amount: 30 })), { amount: 119.9, usd: false });
+  assert.deepEqual(settled(expense("2026-10-04", { amount: 10.1 }), expense("2026-10-09", { amount: 0.2 })), { amount: 10.3, usd: false });
+  assert.deepEqual(settled(expense("2026-10-04", { currency: "USD", amount: 20 })), { amount: 20, usd: true });
 });

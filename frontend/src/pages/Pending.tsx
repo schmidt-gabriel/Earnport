@@ -24,7 +24,7 @@ function PageItems({ page, items, assessed }: { page: string; items: PendingItem
   return (
     <Card className="p-4">
       <div className="flex items-baseline justify-between gap-4 text-sm">
-        <CardTitle>{pageName(page)}</CardTitle>
+        <CardTitle as="h3">{pageName(page)}</CardTitle>
         <span className="tabular-nums text-neutral-500 dark:text-neutral-400">{num(items.length)}</span>
       </div>
       <ul className="mt-2 divide-y divide-neutral-100 dark:divide-neutral-800">
