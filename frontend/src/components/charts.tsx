@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
-import { niceTicks, spreadLabels, textWidth } from "../lib/labels";
+import { endLabelY, niceTicks, rangeTicks, spreadLabels, textWidth } from "../lib/labels";
 import type { Client } from "../lib/types";
 import { Card, CardTitle } from "./ui";
 
@@ -281,7 +281,7 @@ export function ColumnChart({
   data: Datum[];
   series: Series[];
   format: (v: number) => string;
-  tick: (v: number) => string;
+  tick: (v: number, step?: number) => string;
   stacked?: boolean;
   threshold?: { value: number; label: string };
   // Writes each column's value above it and drops the axis it replaces.
@@ -303,10 +303,11 @@ export function ColumnChart({
   const peak = Math.max(...totals, threshold?.value ?? 0, 0);
   const ticks = directLabels ? [] : niceTicks(peak, plotH);
   const top = directLabels ? peak || 1 : ticks[ticks.length - 1];
+  const step = ticks[1] - ticks[0];
   const y = (v: number) => padTop + plotH - (v / top) * plotH;
 
   // Without an axis there is no gutter to reserve.
-  const axisLabels = [...ticks.map(tick), threshold?.label ?? ""];
+  const axisLabels = [...ticks.map((t) => tick(t, step)), threshold?.label ?? ""];
   const padLeft = directLabels ? PAD.right : Math.max(...axisLabels.map((t) => textWidth(t, AXIS))) + GUTTER;
   const plotW = W - padLeft - PAD.right;
   // The label of the threshold takes the place of a tick it would touch.
@@ -356,7 +357,7 @@ export function ColumnChart({
                 />
                 {!besideThreshold(t) && (
                   <text x={padLeft - GUTTER} y={y(t) + 4} textAnchor="end" className={axisText}>
-                    {tick(t)}
+                    {tick(t, step)}
                   </text>
                 )}
               </g>
@@ -623,7 +624,7 @@ export function LineChart({
   label?: string;
   lines?: Line[];
   format: (v: number) => string;
-  tick: (v: number) => string;
+  tick: (v: number, step?: number) => string;
   height?: number;
   grow?: boolean;
   // A rule across the plot (the current market quote, next to the effective
@@ -640,18 +641,13 @@ export function LineChart({
   const values = data.flatMap((d) => d.values.map((v) => v ?? 0));
   const max = Math.max(...values, reference?.value ?? 0);
   const min = Math.min(...values, reference?.value ?? max, max);
-  // A rate never starts at zero: frame the actual range with a little air.
-  // A flat line gets air too: equal ticks would share a React key.
-  const spread = max - min;
-  const below = min - (spread ? spread * 0.25 : Math.abs(min) * 0.02);
-  // No negative axis for values that never go below zero.
-  const round = lines ? niceTicks(max, plotH) : null;
-  const lo = round ? 0 : min >= 0 ? Math.max(0, below) : below;
-  const hi = round ? round[round.length - 1] : max + (spread ? spread * 0.15 : Math.abs(max) * 0.02 || 1);
-  const ticks = round ?? [lo, (lo + hi) / 2, hi];
+  // A rate never starts at zero: frame the actual range.
+  const ticks = !data.length ? [0, 1] : lines ? niceTicks(max, plotH) : rangeTicks(min, max, plotH);
+  const step = ticks[1] - ticks[0];
+  const [lo, hi] = [ticks[0], ticks[ticks.length - 1]];
   const pad = {
     ...PAD,
-    left: Math.max(...ticks.map((t) => textWidth(tick(t), AXIS))) + GUTTER,
+    left: Math.max(...ticks.map((t) => textWidth(tick(t, step), AXIS))) + GUTTER,
     right: lines
       ? Math.max(0, ...series.map((s) => textWidth(s.label, MARK))) + 12
       : Math.max(PAD.right, textWidth(data.at(-1)?.label ?? "", AXIS) / 2),
@@ -680,9 +676,12 @@ export function LineChart({
     const p = m.points.find((q) => q.i === hover);
     return p ? [{ ...m, v: p.v }] : [];
   });
-  // The value of the last point goes over it, clear of the line that leads to it.
-  const endFrom = W - pad.right - textWidth(format(values.at(-1) ?? 0), MARK);
-  const endY = Math.max(12, Math.min(...values.filter((_, i) => x(i + 1) > endFrom).map(y)) - 10);
+  // A single point stands in the middle, with its value right over it.
+  const alone = data.length === 1;
+  const endY = endLabelY(
+    values.map((v, i) => ({ x: x(i), y: y(v) })),
+    W - pad.right - textWidth(format(values.at(-1) ?? 0), MARK),
+  );
   // Thin the x labels so they never collide.
   const every = Math.ceil((data.length * (Math.max(0, ...data.map((d) => textWidth(d.label, AXIS))) + 12)) / plotW) || 1;
 
@@ -715,7 +714,7 @@ export function LineChart({
                   strokeWidth="1"
                 />
                 <text x={pad.left - GUTTER} y={y(t) + 4} textAnchor="end" className={axisText}>
-                  {tick(t)}
+                  {tick(t, step)}
                 </text>
               </g>
             ))}
@@ -759,9 +758,9 @@ export function LineChart({
             ))}
             {!lines && (
               <text
-                x={W - pad.right}
+                x={alone ? x(0) : W - pad.right}
                 y={endY}
-                textAnchor="end"
+                textAnchor={alone ? "middle" : "end"}
                 className={`${markText} font-semibold`}
               >
                 {format(values[values.length - 1])}
