@@ -781,8 +781,8 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   repeats it.
   The cards live in `components/OverviewSections.tsx`, one component each so the page
   can interleave them. Creating records is not a button row on the page: each sidebar
-  entry that owns a collection carries a "+" that only shows while the pointer is on
-  that row (or the button has keyboard focus; always on a touch screen) and opens the page with `?new=1`.
+  entry that owns a collection carries a faint "+" while it is the page on screen, not rendered on the others, which opens
+  the page with `?new=1`. With a mouse, beside a count or a long name, it only shows while the pointer is on the row or it has the keyboard focus.
   Where that opens an import (both Conta, Cartão, Conta investimento) it is the `fileUp` icon instead, as in the page's own
   `ImportButton` (`components/importing.tsx`): `imports` instead of `creates` in `NAV`.
   It is kept dense on purpose: a number that needs a paragraph of context (the R$600k

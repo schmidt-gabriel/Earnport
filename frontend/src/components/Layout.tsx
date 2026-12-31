@@ -158,26 +158,33 @@ function PendingRow({ mode, collapsed }: { mode: Module; collapsed: boolean }) {
   );
 }
 
-// Each row that can create a record carries a "+" at its right edge, or the icon of the
-// import buttons where records come from a file. It is
-// hidden until the pointer is over the row (or the button takes keyboard
-// focus, so it stays reachable without a mouse) and goes solid on hover; a touch
-// screen always shows it. The count of what is pending gives it its place, or stands
-// beside it where it always shows. With a mouse, a name that needs its place is cut
-// only while it shows. It sits beside the link, not inside it, so the two targets stay separate.
+// The row of the page on screen carries, at its right edge, a faint "+" to create a record
+// or the icon of the import buttons where records come from a file. It stands beside the
+// count of what is pending. With a mouse there is no room for both, nor beside a long name:
+// it then takes the place while the pointer is over the row (or the button has the keyboard
+// focus). On a touch screen the other rows keep its place, so nothing moves with the
+// selection. It is beside the link, not inside it, so the two targets stay separate.
 // Collapsed, there is none.
 function NavRow({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const active = pathname === item.to;
   const count = usePending().countOf(item.to);
-  const create = (item.creates || item.imports) && !collapsed;
+  const place = (item.creates || item.imports) && !collapsed;
+  const create = place && active;
   const createName = item.imports ? `Importar ${item.imports} em ${item.label}` : `Novo registro em ${item.label}`;
+  const long = item.label.length > 20;
   const space = count
-    ? `pr-2 ${create ? "max-lg:pr-12 pointer-coarse:pr-9" : ""}`
-    : create
-      ? "pr-8 max-lg:pr-12 lg:pointer-fine:pr-2 lg:pointer-fine:group-hover:pr-8 lg:pointer-fine:group-has-[button:focus-visible]:pr-8 lg:pointer-fine:[&>span]:truncate"
-      : "pr-2";
+    ? `pr-2 ${place ? "max-lg:pr-12 pointer-coarse:pr-9" : ""}`
+    : !place
+      ? "pr-2"
+      : !create
+        ? "pr-8 max-lg:pr-12 lg:pointer-fine:pr-2"
+        : `pr-8 max-lg:pr-12 lg:pointer-fine:[&>span]:truncate ${
+            long
+              ? "lg:pointer-fine:pr-2 lg:pointer-fine:group-hover:pr-8 lg:pointer-fine:group-has-[button:focus-visible]:pr-8"
+              : ""
+          }`;
   return (
     <div className="group relative">
       <NavLink
@@ -204,10 +211,10 @@ function NavRow({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
           onClick={() => navigate(`${item.to}?new=1`)}
           aria-label={createName}
           title={createName}
-          className={`absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md p-1 opacity-0 transition max-lg:right-0 max-lg:p-3.25 pointer-coarse:opacity-60 group-hover:opacity-50 hover:opacity-100 focus-visible:opacity-100 ${
-            active
-              ? "text-white hover:bg-white/20 dark:text-neutral-900 dark:hover:bg-black/15"
-              : "text-neutral-500 hover:bg-neutral-200 dark:text-neutral-400 dark:hover:bg-neutral-700"
+          className={`absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-white opacity-30 transition hover:bg-white/20 hover:opacity-100 focus-visible:opacity-100 max-lg:right-0 max-lg:p-3.25 dark:text-neutral-900 dark:hover:bg-black/15 ${
+            count || long
+              ? "lg:pointer-fine:opacity-0 lg:pointer-fine:group-hover:opacity-30 lg:pointer-fine:hover:opacity-100 lg:pointer-fine:focus-visible:opacity-100"
+              : ""
           }`}
         >
           {item.imports ? (
