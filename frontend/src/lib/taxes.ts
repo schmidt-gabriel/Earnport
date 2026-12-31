@@ -3,7 +3,14 @@
 // was paid comes from the statement and the expenses. Pure, no React/IO.
 import { cents } from "./account";
 import { addMonths, merchantKey } from "./card";
-import { daysApart, isTaxPayment, type CompanyMatch } from "./companyAccount";
+import {
+  daysApart,
+  isTaxPayment,
+  relateCompany,
+  type CompanyMatch,
+  type CompanyRule,
+  type CompanyTransaction,
+} from "./companyAccount";
 import { addDays, createdDay, groupBy } from "./coverage";
 import { MONTHS, monthYear } from "./period";
 import {
@@ -482,6 +489,21 @@ export function taxProblems({ taxes, imports, transactions }: TaxData, darfs: Da
       .map((d): TaxProblem => ({ item: `darf:${d.key}`, kind: "Sem pagamento", year: d.year, label: d.label, due: d.due, amount: d.amount })),
     ...quarters,
   ];
+}
+
+// The year with the quarter that closed last, whose amounts are not stored until it is due:
+// `checkDarfs` wants its assessment, or it cannot tell a DARF of it paid early.
+export const forecastYear = (today: string) => Number(today.slice(0, 4)) - (today.slice(5, 7) === "01" ? 1 : 0);
+
+// Every DARF with whether it was paid, and what Impostos asks to be checked.
+export function checkDarfs(
+  data: TaxData & { transactions: CompanyTransaction[]; rules: CompanyRule[] },
+  today: string,
+  forecast?: TaxYear,
+) {
+  const { matches } = relateCompany({ ...data, platformName: () => "" });
+  const darfs = companyDarfs(data, matches, today, forecast);
+  return { darfs, problems: taxProblems(data, darfs, today) };
 }
 
 // Beside an amount that is not what was assessed.

@@ -13,7 +13,8 @@ interface RoutineResult {
   skipped: string[]; // automatic services without an amount
   paid: number;
   notified: number;
-  checking: boolean;
+  checking: boolean; // what is pending
+  bills: boolean; // the bills about to fall due are being checked
   failed: string[]; // steps
 }
 
@@ -21,6 +22,7 @@ const FAILED: Record<string, string> = {
   register: "Não foi possível lançar todas as despesas dos serviços automáticos.",
   pay: "Não foi possível quitar todos os pagamentos automáticos.",
   maturity: "O webhook não recebeu os avisos de vencimento. Eles serão enviados de novo na próxima rotina.",
+  bills: "Não foi possível iniciar a conferência das contas a vencer.",
   pending: "Não foi possível iniciar a conferência das pendências.",
 };
 
@@ -53,7 +55,8 @@ export default function Maintenance() {
       if (data.created > 0) parts.push(counted(data.created, "despesa lançada", "despesas lançadas"));
       if (data.paid > 0) parts.push(counted(data.paid, "pagamento automático quitado", "pagamentos automáticos quitados"));
       if (data.notified > 0) parts.push(counted(data.notified, "aviso de vencimento enviado", "avisos de vencimento enviados"));
-      // It takes a while, so it goes on after the answer.
+      // These take a while, so they go on after the answer.
+      if (data.bills) parts.push("conferência das contas a vencer iniciada");
       if (data.checking) parts.push("conferência das pendências iniciada");
       const problems = [
         ...data.skipped.map((name) => `${name}: serviço automático sem valor, nada foi lançado. Informe o valor em Vencimentos.`),
@@ -94,7 +97,8 @@ export default function Maintenance() {
           <p className="mt-0.5 text-sm text-neutral-500 dark:text-neutral-400">
             Lança as despesas dos serviços marcados como automáticos, quita as despesas a
             pagar automáticas cujo vencimento já chegou e envia os avisos ao webhook:
-            vencimentos dos investimentos e, uma vez por semana, o total de pendências.
+            vencimentos dos investimentos, contas a vencer e, uma vez por semana, o total
+            de pendências.
           </p>
         </div>
         <Button className="shrink-0" onClick={runAutoRegister} disabled={running}>

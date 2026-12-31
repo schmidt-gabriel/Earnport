@@ -21,6 +21,7 @@ export default function Notifications() {
   const [url, setUrl] = useState("");
   const [weekly, setWeekly] = useState(true);
   const [side, setSide] = useState<Side>("both");
+  const [bills, setBills] = useState(true);
   const [address, setAddress] = useState("");
   const [testing, setTesting] = useState(false);
   // Outcome of the last save or test, shown beside the buttons.
@@ -33,6 +34,9 @@ export default function Notifications() {
     setWeekly(record?.pending_notice !== "off");
     setSide(record?.pending_notice_side || "both");
   }, [record?.id, record?.pending_notice, record?.pending_notice_side]);
+  useEffect(() => {
+    setBills(record?.bills_notice !== "off");
+  }, [record?.id, record?.bills_notice]);
   // The address in use is a good guess, only stored once saved.
   useEffect(() => {
     setAddress(record?.app_url || location.origin);
@@ -47,6 +51,7 @@ export default function Notifications() {
       notification_webhook_url: url.trim(),
       pending_notice: weekly ? ("on" as const) : ("off" as const),
       pending_notice_side: side,
+      bills_notice: bills ? ("on" as const) : ("off" as const),
       app_url,
     };
     let failure = "";
@@ -120,16 +125,7 @@ export default function Notifications() {
             <p className="text-xs text-neutral-500 dark:text-neutral-400">Salve o endereço para o aviso levar um link.</p>
           )}
 
-          <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-neutral-700 dark:text-neutral-300">
-            <input
-              type="checkbox"
-              checked={weekly}
-              onChange={(event) => setWeekly(event.target.checked)}
-              disabled={busy}
-              className="cursor-pointer"
-            />
-            Avisar pendências toda semana
-          </label>
+          <Check label="Avisar pendências toda semana" checked={weekly} onChange={setWeekly} disabled={busy} />
           <Field label="Pendências de">
             <Select value={side} onChange={(event) => setSide(event.target.value as Side)} disabled={busy || !weekly}>
               <option value="both">{`${MODULE_NAME.pj} e ${MODULE_NAME.pf}`}</option>
@@ -137,6 +133,7 @@ export default function Notifications() {
               <option value="pf">{MODULE_NAME.pf}</option>
             </Select>
           </Field>
+          <Check label="Avisar contas a vencer" checked={bills} onChange={setBills} disabled={busy} />
 
           <div className="flex flex-wrap items-center gap-3">
             <Button type="submit" disabled={busy}>
@@ -152,8 +149,24 @@ export default function Notifications() {
 
       <ul className="space-y-1 text-sm text-neutral-500 dark:text-neutral-400">
         <li>Pendências: segundas às 06:00, só o total de cada página.</li>
+        <li>Contas: 3 dias antes do vencimento e no dia, às 06:00, só a quantidade.</li>
         <li>Títulos: 7, 3 e 1 dia antes do vencimento e no dia, às 06:00.</li>
       </ul>
     </div>
+  );
+}
+
+function Check({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (checked: boolean) => void; disabled: boolean }) {
+  return (
+    <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-neutral-700 dark:text-neutral-300">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+        disabled={disabled}
+        className="cursor-pointer"
+      />
+      {label}
+    </label>
   );
 }

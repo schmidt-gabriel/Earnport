@@ -2858,5 +2858,211 @@
     ]
    }
   }
+ ],
+ "assessed": {
+  "year": 2026,
+  "year_total": 58.13,
+  "quarters": [
+   {
+    "quarter": 1,
+    "revenue": 0,
+    "live_revenue": 0,
+    "base_irpj": 0,
+    "irpj": 0,
+    "irpj_adicional": 0,
+    "csll": 0,
+    "total": 0,
+    "status": "forecast",
+    "due_date": "",
+    "reopened": false
+   },
+   {
+    "quarter": 2,
+    "revenue": 0,
+    "live_revenue": 0,
+    "base_irpj": 0,
+    "irpj": 0,
+    "irpj_adicional": 0,
+    "csll": 0,
+    "total": 0,
+    "status": "forecast",
+    "due_date": "",
+    "reopened": false
+   },
+   {
+    "quarter": 3,
+    "revenue": 1101,
+    "live_revenue": 1101,
+    "base_irpj": 0,
+    "irpj": 26.42,
+    "irpj_adicional": 0,
+    "csll": 31.71,
+    "total": 58.13,
+    "status": "forecast",
+    "due_date": "",
+    "reopened": false
+   },
+   {
+    "quarter": 4,
+    "revenue": 0,
+    "live_revenue": 0,
+    "base_irpj": 0,
+    "irpj": 0,
+    "irpj_adicional": 0,
+    "csll": 0,
+    "total": 0,
+    "status": "forecast",
+    "due_date": "",
+    "reopened": false
+   }
+  ]
+ },
+ "bills": [
+  {
+   "zone": "UTC",
+   "today": "2026-07-03",
+   "due": {
+    "route": "/pj/geral",
+    "bills": [
+     {
+      "key": "expense:overdue00000000",
+      "date": "2026-07-06",
+      "days": 3
+     }
+    ]
+   }
+  },
+  {
+   "zone": "UTC",
+   "today": "2026-09-27",
+   "due": {
+    "route": "/pj/geral",
+    "bills": []
+   }
+  },
+  {
+   "zone": "UTC",
+   "today": "2026-10-27",
+   "due": {
+    "route": "/pj/geral",
+    "bills": [
+     {
+      "key": "service:service00000000",
+      "date": "2026-10-30",
+      "days": 3
+     },
+     {
+      "key": "darf:2026-3:CSLL",
+      "date": "2026-10-30",
+      "days": 3
+     },
+     {
+      "key": "darf:2026-3:IRPJ",
+      "date": "2026-10-30",
+      "days": 3
+     }
+    ]
+   }
+  },
+  {
+   "zone": "UTC",
+   "today": "2026-10-30",
+   "due": {
+    "route": "/pj/geral",
+    "bills": [
+     {
+      "key": "service:service00000000",
+      "date": "2026-10-30",
+      "days": 0
+     },
+     {
+      "key": "darf:2026-3:CSLL",
+      "date": "2026-10-30",
+      "days": 0
+     },
+     {
+      "key": "darf:2026-3:IRPJ",
+      "date": "2026-10-30",
+      "days": 0
+     }
+    ]
+   }
+  },
+  {
+   "zone": "America/Sao_Paulo",
+   "today": "2026-07-03",
+   "due": {
+    "route": "/pj/geral",
+    "bills": [
+     {
+      "key": "expense:overdue00000000",
+      "date": "2026-07-06",
+      "days": 3
+     }
+    ]
+   }
+  },
+  {
+   "zone": "America/Sao_Paulo",
+   "today": "2026-09-27",
+   "due": {
+    "route": "/pj/geral",
+    "bills": [
+     {
+      "key": "service:service00000000",
+      "date": "2026-09-30",
+      "days": 3
+     }
+    ]
+   }
+  },
+  {
+   "zone": "America/Sao_Paulo",
+   "today": "2026-10-27",
+   "due": {
+    "route": "/pj/geral",
+    "bills": [
+     {
+      "key": "service:service00000000",
+      "date": "2026-10-30",
+      "days": 3
+     },
+     {
+      "key": "darf:2026-3:CSLL",
+      "date": "2026-10-30",
+      "days": 3
+     },
+     {
+      "key": "darf:2026-3:IRPJ",
+      "date": "2026-10-30",
+      "days": 3
+     }
+    ]
+   }
+  },
+  {
+   "zone": "America/Sao_Paulo",
+   "today": "2026-10-30",
+   "due": {
+    "route": "/pj/geral",
+    "bills": [
+     {
+      "key": "service:service00000000",
+      "date": "2026-10-30",
+      "days": 0
+     },
+     {
+      "key": "darf:2026-3:CSLL",
+      "date": "2026-10-30",
+      "days": 0
+     },
+     {
+      "key": "darf:2026-3:IRPJ",
+      "date": "2026-10-30",
+      "days": 0
+     }
+    ]
+   }
+  }
  ]
 }

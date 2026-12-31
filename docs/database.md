@@ -382,6 +382,7 @@ erDiagram
         number bcb_selic
         date bcb_selic_date
         date bcb_selic_at
+        select bills_notice "on, off"
     }
     investments_invest {
         text id PK
@@ -414,8 +415,8 @@ erDiagram
 | `fiis_invest` | Real estate funds (FIIs) held | `ticker` | Deletes its dividends (cascade) |
 | `fii_dividends_invest` | Distributions received from a fund | | |
 | `broker_transactions_invest` | The broker's statement | | |
-| `notifications_invest` | Maturity notices already sent and the last week whose pending count was dealt with. Left out of exports and backups | `key` | |
-| `settings_invest` | Reference rates, card days, webhook address and what the weekly notice of pending items covers (`pending_notice` empty is on, `pending_notice_side` empty is both), in a single record. `cash_balance` is no longer used | None: the code reads one record | |
+| `notifications_invest` | Maturity and bill notices already sent and the last week whose pending count was dealt with. Left out of exports and backups | `key` | |
+| `settings_invest` | Reference rates, card days, webhook address and what the weekly notice of pending items covers (`pending_notice` empty is on, `pending_notice_side` empty is both), whether the bills about to fall due are announced (`bills_notice` empty is on), in a single record. `cash_balance` is no longer used | None: the code reads one record | |
 
 Links made only in code:
 
@@ -428,6 +429,9 @@ Links made only in code:
 - **Position to notice:** `notifyUpcomingMaturities` (`backend/internal/api/notify.go`) stores the key
   `maturity:<investment id>:<maturity>:<days>`, so each notice goes out once. Deleting the position leaves
   its notices behind.
+- **Bill to notice:** `billsNotifier` (`backend/internal/api/bills.go`) stores the key `bill:<bill>:<due date>:<days>`,
+  where the bill is `service:<id>`, `expense:<id>` or a DARF, as in `bill:darf:2026-3:IRPJ:2026-10-30:3`. A bill that
+  is deleted leaves its notices behind.
 - **Weekly notice of pending items:** `pendingNotifier` (`backend/internal/api/pending.go`) stores the key
   `pending:<ISO week>`, as in `pending:2026-W45`, and drops the one before. It ties to no record.
 - **Rates to positions:** the estimates use the CDI, IPCA and Selic of `settings_invest`, read by

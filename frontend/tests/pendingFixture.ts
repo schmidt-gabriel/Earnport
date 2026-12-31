@@ -4,7 +4,8 @@
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { CompanyData, PersonalData } from "../src/lib/pending";
-import { count, items } from "../src/lib/pendingBundle";
+import { bills, count, items } from "../src/lib/pendingBundle";
+import type { TaxYear } from "../src/lib/taxes";
 import { TAX_CATEGORY } from "../src/lib/types";
 
 // The names carry what an address has to escape, and each list comes in the order of LISTS.
@@ -130,6 +131,21 @@ const pf: PersonalData = {
 export const DATA = { pj, pf };
 export const DAYS = ["2026-10-15", "2026-11-01"];
 
+// Days with a bill due then or in 3 days: the course, the rent and the DARFs of the third
+// quarter, which only the assessment has.
+export const BILL_DAYS = ["2026-07-03", "2026-09-27", "2026-10-27", "2026-10-30"];
+export const ASSESSED: TaxYear = {
+  year: 2026,
+  year_total: 58.13,
+  quarters: [1, 2, 3, 4].map((quarter) => {
+    const third = quarter === 3;
+    return {
+      quarter, revenue: third ? 1101 : 0, live_revenue: third ? 1101 : 0, base_irpj: 0, irpj: third ? 26.42 : 0, irpj_adicional: 0,
+      csll: third ? 31.71 : 0, total: third ? 58.13 : 0, status: "forecast", due_date: "", reopened: false,
+    };
+  }),
+};
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const cases = ["UTC", "America/Sao_Paulo"].flatMap((zone) => {
     process.env.TZ = zone; // which node follows from here on
@@ -140,6 +156,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       }),
     );
   });
+  const due = ["UTC", "America/Sao_Paulo"].flatMap((zone) => {
+    process.env.TZ = zone;
+    return BILL_DAYS.map((today) => ({ zone, today, due: bills(JSON.stringify(pj), today, JSON.stringify(ASSESSED)) }));
+  });
   const file = new URL("../../backend/internal/pending/testdata/pending.json", import.meta.url);
-  writeFileSync(file, `${JSON.stringify({ data: DATA, cases }, null, 1)}\n`);
+  writeFileSync(file, `${JSON.stringify({ data: DATA, cases, assessed: ASSESSED, bills: due }, null, 1)}\n`);
 }

@@ -18,12 +18,13 @@ type routineResult struct {
 	Paid     int      `json:"paid"`     // automatic expenses marked as paid
 	Notified int      `json:"notified"` // maturity notices delivered
 	Checking bool     `json:"checking"` // the weekly check of what is pending began
-	Failed   []string `json:"failed"`   // steps with an error: register, pay, maturity, pending
+	Bills    bool     `json:"bills"`    // the check of the bills about to fall due began
+	Failed   []string `json:"failed"`   // steps with an error: register, pay, maturity, bills, pending
 }
 
-// runRoutine runs every step, whatever happens to the ones before it. The weekly
-// check comes last, so that it sees what was just registered.
-func runRoutine(app core.App, client *http.Client, weekly *pendingNotifier, now time.Time) routineResult {
+// runRoutine runs every step, whatever happens to the ones before it. The bills
+// and the weekly check come last, so that they see what was just registered.
+func runRoutine(app core.App, client *http.Client, weekly *pendingNotifier, bills *billsNotifier, now time.Time) routineResult {
 	result := routineResult{Skipped: []string{}, Failed: []string{}}
 	done := func(step string, err error) {
 		if err != nil {
@@ -40,6 +41,8 @@ func runRoutine(app core.App, client *http.Client, weekly *pendingNotifier, now 
 	done("pay", err)
 	result.Notified, err = notifyUpcomingMaturities(app, client, now)
 	done("maturity", err)
+	result.Bills, err = bills.start(now)
+	done("bills", err)
 	result.Checking, err = weekly.start(now)
 	done("pending", err)
 	return result

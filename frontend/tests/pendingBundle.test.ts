@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { formEncode } from "../src/lib/pending";
-import { count, items, lists } from "../src/lib/pendingBundle";
-import { DATA, DAYS } from "./pendingFixture";
+import { bills, count, items, lists } from "../src/lib/pendingBundle";
+import { ASSESSED, BILL_DAYS, DATA, DAYS } from "./pendingFixture";
 
 const run = <T>(answer: (side: "pj" | "pf", data: string, today: string) => T, side: "pj" | "pf") =>
   answer(side, JSON.stringify(DATA[side]), DAYS[0]);
@@ -56,6 +56,15 @@ test("the notice gets the lines of each page and nothing about them", () => {
   assert.equal(run(count, "pf").route, "/pf/pendencias");
   const nothing = Object.fromEntries(lists("pf").map((l) => [l.name, []]));
   assert.deepEqual(count("pf", JSON.stringify(nothing), DAYS[0]).pages, []);
+});
+
+test("a bill is told by its id, day and nothing else", () => {
+  const on = (today: string) => bills(JSON.stringify(DATA.pj), today, JSON.stringify(ASSESSED));
+  assert.deepEqual(on(BILL_DAYS[0]), {
+    route: "/pj/geral",
+    bills: [{ key: "expense:overdue00000000", date: "2026-07-06", days: 3 }],
+  });
+  assert.deepEqual(on(BILL_DAYS[3]).bills.map((b) => b.key), ["service:service00000000", "darf:2026-3:CSLL", "darf:2026-3:IRPJ"]);
 });
 
 test("an address is written as URLSearchParams does", () => {

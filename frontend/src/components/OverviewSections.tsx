@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCollection, usePlatforms } from "../lib/useCollection";
+import { monthBills } from "../lib/bills";
 import { localDay } from "../lib/coverage";
 import { MONTHS } from "../lib/period";
 import { useYear } from "../lib/year";
 import { averageRate, usdToBring, yearFigures } from "../lib/yearFigures";
 import type { Client, Expense, ImportRecord, ProfitDistribution, RecurringService, Remittance } from "../lib/types";
 import {
-  duePayments,
   expenseCountsInBrl,
   expenseIsUsd,
   expenseLabel,
@@ -332,42 +332,31 @@ export function UpcomingPayments() {
   const today = localDay(new Date());
   const day = Number(today.slice(8));
 
-  // The recurring services and the one-off future expenses (despesas a pagar) of
-  // the selected month; they keep showing here as "pago" once paid.
-  const payments = duePayments(services.list.data ?? [], expenses.list.data ?? [], ym, today).map(
-    ({ date, paid, overdue, service, expense: e, settled }) => ({
-      key: service?.id ?? e?.id ?? "",
-      name: e ? expenseLabel(e) : service!.name,
-      day: Number(date.slice(8)),
-      // Once paid, what was paid and not the usual amount.
-      amount: e?.amount ?? settled?.amount ?? service?.default_amount ?? 0,
-      usd: e ? expenseIsUsd(e) : !!settled?.usd,
-      paid,
-      overdue,
-      auto: service?.payment_type === "auto",
-    }),
-  );
-  // January pays the last quarter of the year before.
+  // The recurring services, the one-off future expenses (despesas a pagar) and the DARFs
+  // of the selected month; they keep showing here as "pago" once paid.
   const { darfs = [], problems = [] } = useDarfs(today).data ?? {};
+  // January pays the last quarter of the year before.
   const taxYear = Number(ym.slice(0, 4)) - (ym.endsWith("-01") ? 1 : 0);
   const assessed = useTaxYear(taxYear, { preview: taxYear !== year }).data;
-  const taxes = darfs
-    .filter((d) => d.due.startsWith(ym) && !d.listed)
-    .map((d) => {
-      const paid = d.state === "settled";
-      return {
-        key: d.key,
-        name: d.label,
-        day: Number(d.due.slice(8)),
-        // Once paid, what was paid and never the forecast.
-        amount: (paid ? d.paid : (d.amount ?? forecastOf(`darf:${d.key}`, assessed))) ?? 0,
-        usd: false,
-        paid,
-        overdue: problems.some((p) => p.item === `darf:${d.key}`),
-        auto: false,
-      };
-    });
-  const items = [...payments, ...taxes];
+  const items = monthBills(
+    { services: services.list.data ?? [], expenses: expenses.list.data ?? [] },
+    { darfs, problems },
+    ym,
+    today,
+  ).map(({ key, date, paid, overdue, service, expense: e, settled, darf }) => ({
+    key,
+    name: darf?.label ?? (e ? expenseLabel(e) : service!.name),
+    day: Number(date.slice(8)),
+    // Once paid, what was paid and not the usual amount, nor the forecast of a DARF.
+    amount:
+      (darf
+        ? paid ? darf.paid : (darf.amount ?? forecastOf(key, assessed))
+        : (e?.amount ?? settled?.amount ?? service?.default_amount)) ?? 0,
+    usd: e ? expenseIsUsd(e) : !!settled?.usd,
+    paid,
+    overdue,
+    auto: service?.payment_type === "auto",
+  }));
   type Item = (typeof items)[number];
 
   // Nearest due date first: overdue on top (most urgent), then upcoming by

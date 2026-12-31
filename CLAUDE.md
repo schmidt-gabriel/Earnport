@@ -35,7 +35,7 @@ backend/
     tax/                        # Lucro Presumido engine (pure) + tests
     fx/                         # USD/BRL rate client (AwesomeAPI) + tests
     bcb/                        # CDI, IPCA and Selic client (Banco Central, SGS) + tests
-    pending/                    # counts what Pendências lists: runs the frontend's rules (bundle.js) in goja
+    pending/                    # counts what Pendências lists and finds the bills due: runs the frontend's rules (bundle.js) in goja
     api/                        # custom endpoints + record hooks
       tax.go                    # /api/tax/compute, /api/tax/lock|unlock, /api/fx, Register()
       tax_periods.go            # quarterly assessment + auto-lock state machine
@@ -46,6 +46,7 @@ backend/
       autoregister.go           # auto-debited recurring services post their expense
       notify.go                 # webhook: maturity notices and the test
       pending.go                # webhook: weekly count of what is pending
+      bills.go                  # webhook: how many company bills are due today and in 3 days
       rates.go                  # reads the reference rates from Banco Central, daily
       card.go                   # /api/card/import (replaces a month's card invoice)
       account.go                # /api/account/import (replaces the period a statement covers)
@@ -66,6 +67,7 @@ frontend/
                                 # assessment of a year and the DARFs, the only place that asks for them),
                                 # pending (what every page flags, one list), pendingLists (what it reads),
                                 # pendingBundle (the same rules for the backend),
+                                # bills (what the company has to pay in a month, for Geral and the webhook notice),
                                 # labels (the axes of a chart and the names at the end of its lines), tone (what each colour says), limits (a total against a limit), confirm (before deleting),
                                 # distributions (IRRF of a month when one of its records changes),
                                 # useSubmit (saving and deleting; its rules in submit, pure), errors (what went wrong, in words),
@@ -107,8 +109,8 @@ no dependence on today's date or the time zone. `tsc` does not check them, as th
 itself on each PR and, on main, called by `docker-publish.yml`, which publishes the images only if it passes,
 as `:latest` and as the commit's full sha.
 
-**The rules of Pendências run in two places**: the browser and, for the weekly notice, the backend. After changing
-anything `lib/pending.ts` reaches, run `npm run bundle:pending` in `frontend/` and commit what it writes: `bundle.js`
+**The rules of Pendências and of the bills due run in two places**: the browser and, for the webhook notices, the backend. After changing
+anything `lib/pending.ts` or `lib/bills.ts` reaches, run `npm run bundle:pending` in `frontend/` and commit what it writes: `bundle.js`
 (embedded in the binary, never edited by hand) and `testdata/pending.json`, node's answers to the invented data of
 `tests/pendingFixture.ts`, which `go test` compares with goja's. A new kind of line gets a record there. CI fails when either
 is out of date. goja is not a browser: `lib/pendingBundle.ts` lists what those modules must not use. Without Node:
@@ -173,7 +175,7 @@ A backup from before the company's CNPJ number was dropped still carries `settin
 typed account balance was dropped `settings_invest.account_balance` and `account_balance_at`: the import ignores them,
 like any field the schema does not have. One from before the automatic rates turns them on, with the typed ones in use until
 the next update. One from before the weekly notice of what is pending has none of its fields:
-overwriting with it leaves the notice on, for both sides and without a link, even if it was off.
+overwriting with it leaves the notice on, for both sides and without a link, even if it was off. The same goes for `bills_notice`.
 
 A backup exported **before** platforms became relations stores platform names and is
 refused by the import (422). Convert it first; names missing from the platform list
@@ -232,9 +234,9 @@ daily|maturity|market, maturity; `selic` only pairs with `tesouro`, `cdi` never 
 each with its `*_set` flag, all as typed, with the day in `cdi_typed_at`... (empty = not known); rates_mode auto|manual (empty = auto);
 of each rate `bcb_cdi`, `bcb_cdi_date` (the day it refers to) and `bcb_cdi_at` (last read; empty = never), and bcb_waiting_since, cash_balance (no longer used), card_closing_day and
 card_due_day (1 to 31, 0 = not set), notification_webhook_url, pending_notice on|off (empty = on),
-pending_notice_side both|pj|pf (empty = both), app_url (origin only, for the link)),
+pending_notice_side both|pj|pf (empty = both), app_url (origin only, for the link), bills_notice on|off (empty = on)),
 `notifications_invest` (key unique, event, sent_at: log of webhook notices
-already delivered and of the last week whose pending count was dealt with; operational, left out of exports),
+already delivered (titles and bills) and of the last week whose pending count was dealt with; operational, left out of exports),
 `fiis_invest` (ticker, quantity, average_price, current_price, quoted_at,
 broker), `fii_dividends_invest` (fii relation, payment_date, amount),
 `card_invoices_invest` (month "YYYY-MM", unique, paid_elsewhere), `card_transactions_invest` (invoice
@@ -589,7 +591,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
     tells it too. A quarter reopened is compared with its old figures; one never locked with 1% of its revenue.
   - Silent on purpose: due over a year ago, under R$10, entered as "a pagar" (Despesas tells it), and a payment
     without a name of about its amount, which may be of another tax.
-  - "Próximos pagamentos" on Geral shows those due in the month of the cards, with what was paid once it was, if known.
+  - "Próximos pagamentos" on Geral shows those due in the month of the cards, with what was paid once it was, if known (`monthBills` in `lib/bills.ts`).
 - **IRRF alta renda (Lei 15.270/2025, from 2026 on):** profit distribution above
   R$50k/month to the same PF is taxed 10% on the **full month's amount** (DARF cód.
   1841), recolhido até o dia 20 do mês seguinte, ou o dia útil anterior.
@@ -652,6 +654,13 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   next run retries it. Config → Notificações has a "Testar" button that POSTs
   `{event: "test", text}`, a weekly notice with invented numbers, to the URL as typed (saved or not) via
   `POST /api/invest/notifications/test {url, app_url}`; it is not logged.
+  Then the **notice of the company bills about to fall due** (`api/bills.go`, `bills_notice`): from 06:00 on, one
+  `{event: "bills.due", text, total, url, moments: [{days, count}]}` for those due today and in 3 days, **only counts**, with a
+  link to Geral. `billsToAnnounce` (`lib/bills.ts`, run by `internal/pending`) picks them from `monthBills`, the list of
+  "Próximos pagamentos", so both agree, without what is paid automatically; the DARFs get the same preview of the
+  assessment as Geral, which locks nothing. Each bill is logged under `bill:<key>:<due date>:<days>` once delivered: another run tells only what is
+  new, and a changed due date tells it again. A failed POST is tried again by the next run of the same day;
+  nothing is told about a day that is over. It takes seconds, so it runs in the background as the weekly one.
   Last comes the **weekly notice of what is pending** (`api/pending.go`): on Mondays from 06:00 on, or at the next run of
   that week when the server was off, `{event: "pending.weekly", text, total, url, pages: [{side, page, count}]}`. It is
   **only counts, never a name, date or amount**. Nothing pending sends nothing. `pending:<ISO week>` in
@@ -661,8 +670,8 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   `{event: "pending.failed", text}` goes out instead, once, and the reason is logged. `internal/pending` has no rule of
   its own: see **Tests**.
   All of it can be triggered manually via `POST /api/maintenance/auto-register` (Config → Rotinas →
-  "Rodar agora"), which always runs every step (`runRoutine`) and returns `{created, skipped, paid, notified, checking, failed}`
-  (`checking`: the weekly check began; `failed`: the steps with an error, as `maturity` when the webhook is down).
+  "Rodar agora"), which always runs every step (`runRoutine`) and returns `{created, skipped, paid, notified, checking, bills, failed}`
+  (`checking`: the weekly check began; `bills`: the one of the bills did; `failed`: the steps with an error, as `maturity` when the webhook is down).
 - **Despesa: recebedor x categoria.** `expenses.payee` ("Recebedor") is who was paid
   ("Unimed"); `category` is what groups it ("Health insurance") and is what the CNPJ Geral
   breakdown and the recurring-service matching aggregate on. Both are free text and the

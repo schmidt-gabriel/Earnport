@@ -174,6 +174,8 @@ Em Config → Notificações, informe a URL de um webhook (Slack, Google Chat, u
 
 - **Pendências:** às segundas, às 06:00, quantas há em cada página, sem nomes, datas nem valores. Vem ligado; dá para
   desligar, escolher só CNPJ ou só CPF e informar o endereço do app, que vira o link do aviso. Sem pendências, nada é enviado.
+- **Contas a vencer:** às 06:00, quantas contas da empresa vencem hoje e em 3 dias, sem nomes nem valores: as despesas a
+  pagar, os serviços recorrentes e os DARFs de "Próximos pagamentos", menos o que é automático. Vem ligado e dá para desligar.
 - **Títulos a vencer:** 7, 3 e 1 dia antes e no dia.
 
 "Testar" envia um exemplo com números inventados. Sem URL, nada é enviado.
