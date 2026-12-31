@@ -38,6 +38,7 @@ func TestBrokerLinkMigration(t *testing.T) {
 	line := newRecord(t, app, "broker_transactions_invest", map[string]any{
 		"date": "2026-10-05 12:00:00.000Z", "position": 3, "description": "CREDITO", "amount": 12.34, "balance": 56.78,
 	})
+	title := newRecord(t, app, "investments_invest", map[string]any{"name": "CDB", "kind": "cdb", "amount": 100})
 	check := func(when string, hasField bool) {
 		t.Helper()
 		r, err := app.FindRecordById("broker_transactions_invest", line.Id)
@@ -46,6 +47,16 @@ func TestBrokerLinkMigration(t *testing.T) {
 		}
 		if got := r.Collection().Fields.GetByName("link") != nil; got != hasField {
 			t.Errorf("%s: field present = %v", when, got)
+		}
+		inv, err := app.FindRecordById("investments_invest", title.Id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := inv.Collection().Fields.GetByName("credit_elsewhere") != nil; got != hasField {
+			t.Errorf("%s: field of the title present = %v", when, got)
+		}
+		if inv.GetBool("credit_elsewhere") || inv.GetString("updated") != title.GetString("updated") {
+			t.Errorf("%s: the title changed", when)
 		}
 		if r.GetString("link") != "" {
 			t.Errorf("%s: the line is tied", when)

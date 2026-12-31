@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cents, type BrokerTransaction } from "../src/lib/account";
-import { assetDifferences, linkOf, matchAssets } from "../src/lib/assets";
+import { brokerSummary, cents, type BrokerTransaction } from "../src/lib/account";
+import { assetDifferences, matchAssets } from "../src/lib/assets";
 import { readDividends, receivedDividends, type FiiHolding } from "../src/lib/fiis";
 import type { Investment } from "../src/lib/invest";
-import { answerLabel, askedLines, candidatesFor, likeliest, lineOrigins, type Origin } from "../src/lib/origin";
+import { answersOf } from "../src/lib/links";
+import { answerLabel, askedLines, candidatesFor, doubtOf, lineKinds, lineOrigins, type Origin } from "../src/lib/origin";
 import { personalPending } from "../src/lib/pending";
 import { titleStates } from "../src/lib/titles";
 
@@ -44,11 +45,10 @@ test("each line has one origin, and what nothing explains is asked", () => {
     [["2026-10-05", "RENDIMENTO ABCD11 10", 2], "dividend"],
     [["2026-10-06", "ESTORNO RENDIMENTO ABCD11 10", -2], "dividend"],
     [["2026-10-06", "ESTORNO RENDIMENTO ABCD11 10", -3], "asked"], // undoes nothing
-    [["2026-10-06", "ESTORNO RENDIMENTO ABCD11 10", 3], "asked"],
     [["2026-10-06", "RENDIMENTO", 4], "asked"],
     [["2026-10-06", "RENDIMENTO ABCD 10", 4], "asked"],
     [["2026-10-06", "RENDIMENTO ABCD11 E WXYZ11", 4], "asked"],
-    [["2026-10-06", "IRRF S/ RENDIMENTO ABCD11", -1], "asked"],
+    [["2026-10-06", "IRRF S/ RENDIMENTO ABCD11", -0.5], "asked"],
     [["2026-10-06", "AMORTIZACAO ABCD11", 5], "asked"],
     [["2026-10-06", "JUROS SOBRE CAPITAL PROPRIO EFGH3", 5], "asked"],
     [["2026-10-06", "TAXA DE CUSTODIA", -1], "asked"],
@@ -59,6 +59,8 @@ test("each line has one origin, and what nothing explains is asked", () => {
     [["2026-10-07", "QUALQUER COISA", 1, "f1"], "answered"],
     [["2026-10-07", "QUALQUER COISA", 1, "none"], "answered"],
     [["2026-10-07", "QUALQUER COISA", 1, "gone"], "asked"],
+    [["2026-10-07", "RENDIMENTO DEBENTURE ABCD11", 6], "dividend"], // its fund is registered
+    [["2026-10-07", "ESTORNO RENDIMENTO DEBENTURE ABCD11", -6], "dividend"], // no purchase, as the word would say
     [["2026-10-08", "SALDO", 0], "empty"],
   ];
   const broker = statement(...rows.map(([row]) => row));
@@ -73,7 +75,11 @@ test("after a sale of funds the purchases it leaves unexplained are asked, not s
   assert.deepEqual(asked(broker), ["l0", "l1"]);
   assert.deepEqual(asked(broker.map((t) => ({ ...t, link: "none" }))), []);
   // Buying or selling is no dividend: no fund is one tap away.
-  assert.deepEqual(likeliest(broker[1], candidatesFor(broker[1], [], [ABCD], RATES)), []);
+  assert.deepEqual(broker.map((t) => candidatesFor(t, [], [ABCD])), [[], []]);
+  // Nor does an answer make it one.
+  const tied = broker.map((t) => ({ ...t, link: "f1" }));
+  assert.deepEqual(receivedDividends(tied, [ABCD], []), []);
+  assert.deepEqual(asked(tied), ["l0", "l1"]);
 });
 
 test("a line answered with a fund is a dividend of it, whatever its sign", () => {
@@ -99,6 +105,7 @@ test("the likeliest asset comes first", () => {
   const titles = [
     title("far", { maturity: noon("2027-10-07") }),
     title("small", { amount: 300 }),
+    title("early", { amount: 5000, maturity: noon("2029-03-01") }),
     title("tesouro", { kind: "tesouro", indexer: "fixed", rate_pct: 12 }),
     title("right"),
     title("later", { applied_at: noon("2026-10-08"), maturity: noon("2028-10-07") }),
@@ -106,27 +113,69 @@ test("the likeliest asset comes first", () => {
   const fiis = [ABCD, fund("f2", "WXYZ11", 1000)];
   const order = (line: Row, ...more: Row[]) => {
     const rows = statement(line, ...more);
-    return candidatesFor(rows[0], titleStates(titles, rows, TODAY), fiis, RATES).map((c) => c.name);
+    return candidatesFor(rows[0], titleStates(titles, rows, TODAY), fiis).map((c) => c.name);
   };
   assert.equal(order(["2026-10-07", "CREDITO CDB", 1130])[0], "right");
   assert.equal(order(["2026-10-07", "CREDITO TESOURO", 1100])[0], "tesouro");
   assert.equal(order(["2026-10-07", "CREDITO", 330])[0], "small");
   assert.ok(!order(["2026-10-07", "CREDITO", 330]).includes("later"));
-  assert.equal(order(["2026-10-07", "CREDITO", 330]).length, 6);
+  assert.equal(order(["2026-10-07", "CREDITO", 330]).length, 7);
+  // Redeemed early: by the amount, though others mature that day.
+  assert.equal(order(["2026-10-07", "CREDITO", 5480])[0], "early");
+  // Nor one that would have grown 37% in a year.
+  const young = [title("ripe", { amount: 4000 }), title("early", { amount: 5000, applied_at: noon("2026-02-10"), maturity: noon("2029-03-01") })];
+  const credit = statement(["2026-10-07", "CREDITO", 5480]);
+  assert.equal(candidatesFor(credit[0], titleStates(young, credit, TODAY), [])[0].name, "early");
   // The one already credited gives way.
   assert.notEqual(order(["2026-10-07", "CREDITO CDB", 330], ["2026-10-07", "CREDITO CDB", 330, "small"])[0], "small");
   // A tax goes with the title credited around that day.
   assert.equal(order(["2026-10-08", "IMPOSTO", -20], ["2026-10-07", "CREDITO", 330, "small"])[0], "small");
-  // A fund by its ticker, by the start of it, or by what it could pay.
+  // One worded as a purchase has that title only, and none without the credit.
+  assert.deepEqual(order(["2026-10-08", "IR CDB", -20], ["2026-10-07", "CREDITO", 330, "small"]), ["small"]);
+  assert.deepEqual(order(["2026-10-08", "IR CDB", -20]), []);
+  assert.deepEqual(order(["2026-10-08", "COMPRA CDB", -20], ["2026-10-07", "CREDITO", 330, "small"]), []);
+  // A fund by its ticker, by the start of it, or by the word.
   assert.equal(order(["2026-10-07", "AMORTIZACAO ABCD11", 330])[0], "ABCD11");
   assert.equal(order(["2026-10-07", "RENDIMENTO WXYZ12B", 30])[0], "WXYZ11");
-  assert.equal(order(["2026-09-15", "RENDIMENTO", 90])[0], "WXYZ11");
+  assert.match(order(["2026-09-15", "RENDIMENTO", 90])[0], /11$/);
 });
 
 test("an answer is shown by its name, and the question while there is none", () => {
   const assets = { titles: [title("CDB A")], fiis: [ABCD] };
   assert.deepEqual(["CDB A", "f1", "none", "", "gone"].map((l) => answerLabel(l, assets)),
     ["CDB A", "ABCD11", "De nenhum", "De qual ativo?", "De qual ativo?"]);
+});
+
+test("a credit that is not like a full redemption is confirmed first", () => {
+  const doubt = (amount: number, more: Partial<Investment> = {}, day = "2026-10-01") =>
+    doubtOf(statement([day, "CREDITO", amount])[0], title("a", { amount: 10000, ...more }), RATES);
+  assert.equal(doubt(31700), "above");
+  assert.equal(doubt(11300), null);
+  // Part of one worth twice what was applied would take the whole title out of the carteira.
+  assert.equal(doubt(8000), "part");
+  assert.equal(doubt(12000, { current_value: 20000 }), "part");
+  assert.equal(doubt(12000, { current_value: 20000 }, "2026-10-07"), null); // matured
+  assert.equal(doubt(300), null); // income
+  assert.equal(doubt(-300), null);
+  assert.equal(doubt(24000, { applied_at: noon("2019-10-01") }), null); // seven years
+});
+
+test("the answer decides where a line is summed, and Rendimentos is what the funds paid", () => {
+  const titles = [title("a"), title("t", { kind: "tesouro" })];
+  const broker = statement(
+    ["2026-09-05", "RENDIMENTO ABCD11 10", 7],
+    ["2026-10-07", "RENDIMENTO RESGATE", 1100, "a"],
+    ["2026-10-07", "RENDIMENTO RESGATE", 1200, "t"],
+    ["2026-10-07", "IRRF RENDIMENTO", -20, "a"],
+    ["2026-10-08", "CREDITO", 5, "f1"],
+    ["2026-10-08", "JUROS", 3, "none"],
+    ["2026-10-08", "JUROS", 4],
+    ["2026-10-08", "COMPRA | CDB X", -50, "none"],
+  );
+  const { kinds, earnings } = brokerSummary(broker, lineKinds(broker, { titles, fiis: [ABCD] }));
+  assert.equal(earnings, 12);
+  assert.deepEqual(Object.fromEntries(kinds.map((k) => [k.kind, k.total])),
+    { Rendimentos: 12, "Renda Fixa": 1030, "Tesouro Direto": 1200, Outros: 7 });
 });
 
 // Thousands of lines with every wording, sign, order and answer at random (the same ones
@@ -158,13 +207,14 @@ test("no line of the statement can vanish", () => {
     const inPending = new Set(pending(broker, titles, fiis).map((i) => new URL(i.to, "http://x").searchParams.get("t")));
     const told = new Set(assetDifferences(matches).flatMap((m) => m.lines));
     const { paid, undone } = readDividends(broker, fiis);
+    const links = answersOf(broker, { titles, fiis });
     for (const t of broker) {
       const origin = origins.get(t.id)!;
       met.add(origin);
       const why = `${round} ${t.description} ${t.amount} ${t.link}: ${origin}`;
       if (origin === "asked") assert.ok(inPending.has(t.id), why);
       else if (origin === "listed") assert.ok(told.has(t.id), why);
-      else if (origin === "answered") assert.ok(linkOf(t, [...titles, ...fiis]), why);
+      else if (origin === "answered") assert.ok(links.has(t.id), why);
       else if (origin === "dividend") assert.ok(undone.includes(t.id) || paid.some((d) => d.id === t.id), why);
       else if (origin === "purchase") assert.ok(t.amount < 0 && matches.some((m) => m.status === "ok" && m.lines.includes(t.id)), why);
       else if (origin === "transfer") assert.match(t.description, /TED|TRANSFERENCIA/, why);
@@ -172,11 +222,11 @@ test("no line of the statement can vanish", () => {
     }
     // What the funds received is the same seen from the lines and from the list of dividends.
     const total = (list: { amount: number }[]) => list.reduce((sum, { amount }) => sum + cents(amount), 0);
-    const ofFunds = broker.filter(
-      (t) => fiis.some((f) => f.id === t.link) ||
-        ["dividend", "listed"].includes(origins.get(t.id)!) && paid.some((d) => d.id === t.id));
-    const listed = receivedDividends(broker, fiis, []);
-    assert.equal(total(listed) , total(ofFunds.filter((t) => !undone.includes(t.id))), `${round}`);
+    const { earnings, kinds, received } = brokerSummary(broker, lineKinds(broker, { titles, fiis }));
+    assert.equal(cents(earnings), total(receivedDividends(broker, fiis, [])), `${round}`);
+    assert.equal(cents(received + kinds.reduce((sum, k) => sum + k.total, 0)), total(broker), `${round}`);
+    // And nothing bought or sold is money received.
+    assert.ok(paid.every((d) => !/COMPRA|BOLSA/.test(broker.find((t) => t.id === d.id)!.description)), `${round}`);
   }
   assert.equal(met.size, 7);
 });

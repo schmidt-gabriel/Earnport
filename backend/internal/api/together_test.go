@@ -42,7 +42,7 @@ var changed = []string{"settings_invest", "investments_invest", "broker_transact
 // newFields are those that came after the version of main at 1274016.
 func newFields(name string) bool {
 	return strings.HasPrefix(name, "bcb_") || strings.HasSuffix(name, "_typed_at") ||
-		slices.Contains([]string{"rates_mode", "bills_notice", "link"}, name)
+		slices.Contains([]string{"rates_mode", "bills_notice", "link", "credit_elsewhere"}, name)
 }
 
 func TestBackupCarriesTheNewFields(t *testing.T) {
@@ -53,6 +53,10 @@ func TestBackupCarriesTheNewFields(t *testing.T) {
 	set(t, app, everyInvestSetting)
 	set(t, app, centralSettings)
 	title := addInvestment(t, app, "CDB Exemplo", 1000, "2026-10-12 12:00:00.000Z")
+	title.Set("credit_elsewhere", true)
+	if err := app.Save(title); err != nil {
+		t.Fatal(err)
+	}
 	brokerLine(t, app, "2026-10-13", 1100.55, 1200.55, title.Id)
 
 	// As /api/export/backup writes it, with every field.
@@ -89,14 +93,14 @@ func TestBackupCarriesTheNewFields(t *testing.T) {
 		for name, value := range before[c][0] {
 			if newFields(name) {
 				seen++
-				if value == "" || value == 0.0 {
+				if value == "" || value == 0.0 || value == false {
 					t.Errorf("%s.%s has no value to follow", c, name)
 				}
 			}
 		}
 	}
-	if seen != 16 { // rates 14, bills 1, broker line 1
-		t.Errorf("%d new fields, want 16", seen)
+	if seen != 17 { // rates 14, bills 1, broker line 1, title 1
+		t.Errorf("%d new fields, want 17", seen)
 	}
 
 	other := newTestApp(t)
@@ -129,7 +133,7 @@ func TestBackupCarriesTheNewFields(t *testing.T) {
 			for name, value := range got[c][0] {
 				if want, had := old[c][0][name]; had && value != want {
 					t.Errorf("old %s.%s = %v, want %v", c, name, value, want)
-				} else if !had && value != "" && value != 0.0 {
+				} else if !had && value != "" && value != 0.0 && value != false {
 					t.Errorf("old %s.%s = %v, want empty", c, name, value)
 				}
 			}

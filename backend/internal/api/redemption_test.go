@@ -89,3 +89,35 @@ func TestBackupCarriesTheTitleOfALine(t *testing.T) {
 	mustImport(t, app, "overwrite", string(backup))
 	check("overwrite with a new one", "title0000000001")
 }
+
+// So does a credit that fell in another account. A title from before it has it off.
+func TestBackupCarriesACreditElsewhere(t *testing.T) {
+	const old = `{"investments_invest": [{"id": "title0000000001", "name": "CDB", "kind": "cdb", "amount": 100}]}`
+	app := newTestApp(t)
+	title := func() *core.Record {
+		t.Helper()
+		r, err := app.FindRecordById("investments_invest", "title0000000001")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	mustImport(t, app, "overwrite", old)
+	stored := title()
+	if stored.GetBool("credit_elsewhere") {
+		t.Error("an old backup came with it on")
+	}
+	stored.Set("credit_elsewhere", true)
+	if err := app.Save(stored); err != nil {
+		t.Fatal(err)
+	}
+	backup, err := json.Marshal(map[string]any{"investments_invest": []*core.Record{stored}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustImport(t, app, "overwrite", old)
+	mustImport(t, app, "overwrite", string(backup))
+	if !title().GetBool("credit_elsewhere") {
+		t.Error("the backup lost it")
+	}
+}

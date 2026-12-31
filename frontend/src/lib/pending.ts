@@ -51,7 +51,7 @@ import {
   type CoverageAlert,
 } from "./coverage";
 import { QUESTION, askedLines } from "./origin";
-import { heldTitles, titleProblems, titleStates, type TitleStatus } from "./titles";
+import { heldTitles, NO_CREDIT, missingCredits, titleStates, type TitleStatus } from "./titles";
 import type { FiiHolding } from "./fiis";
 import {
   RATE_KEYS,
@@ -324,13 +324,13 @@ function brokerLines({ broker, investments: titles, fiis }: PersonalData, states
       amount: t.amount,
       item: t.id,
     })),
-    ...titleProblems(states).map((p): Line => ({
+    ...missingCredits(states).map(({ investment, date }): Line => ({
       page,
-      kind: p.note,
-      label: p.investment.name,
-      detail: fmtDate(p.date),
-      amount: p.amount || undefined,
-      item: anchor.title(p.investment),
+      kind: NO_CREDIT,
+      label: investment.name,
+      detail: fmtDate(date),
+      amount: investment.amount || undefined,
+      item: anchor.title(investment),
     })),
   ];
 }

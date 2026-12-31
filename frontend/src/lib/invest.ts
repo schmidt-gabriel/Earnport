@@ -35,6 +35,8 @@ export interface Investment extends BaseRecord {
   broker?: string;
   /** Valor atual informado à mão (extrato da corretora), R$. 0/vazio = não informado. */
   current_value?: number;
+  /** Matured, and its credit fell in another account: no longer looked for in the statement. */
+  credit_elsewhere?: boolean;
   notes?: string;
 }
 

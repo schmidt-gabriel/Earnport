@@ -1,26 +1,43 @@
 import { useState, type ButtonHTMLAttributes } from "react";
 import type { BrokerTransaction } from "../lib/account";
-import { NO_ASSET } from "../lib/assets";
-import { NO_ANSWER, QUESTION, likeliest, type Candidate } from "../lib/origin";
+import type { Investment, Rates } from "../lib/invest";
+import { NO_ASSET } from "../lib/links";
+import { NO_ANSWER, QUESTION, doubtOf, type Candidate } from "../lib/origin";
 import { brl, fmtDate } from "../lib/pb";
 import { useSubmit } from "../lib/useSubmit";
 import { Button, ErrorText, Modal } from "./ui";
 
 // The answer to which title or fund a line of the broker's statement is of (lib/origin.ts).
 
-/** Saves the link of a line. */
-export type Tie = (line: BrokerTransaction, link: string) => Promise<unknown>;
-
-/** Ties in one tap; `last` is what was just answered, to be undone. */
-export function useTie(onTie: Tie) {
+/** Answers in one tap; `last` tells what was just answered, to be undone. */
+export function useAnswer() {
   const { saving, error, run } = useSubmit();
-  const [last, setLast] = useState<{ line: BrokerTransaction; link: string } | null>(null);
-  async function tie(line: BrokerTransaction, link: string) {
-    const undoing = last?.line === line;
-    if (await run(() => onTie(line, link), "Não foi possível salvar.")) setLast(undoing ? null : { line, link });
-  }
-  return { tie, saving, error, last };
+  const [last, setLast] = useState<{ text: string; undo: () => Promise<unknown> } | null>(null);
+  const save = (write: () => Promise<unknown>) => run(write, "Não foi possível salvar.");
+  return {
+    saving,
+    error,
+    last,
+    async answer(text: string, write: () => Promise<unknown>, undo: () => Promise<unknown>) {
+      if (await save(write)) setLast({ text, undo });
+    },
+    async undo() {
+      if (last && (await save(last.undo))) setLast(null);
+    },
+  };
 }
+
+const DOUBT = {
+  above: (value: string, name: string) => `${value} é bem mais do que ${name} valeria. Ligar mesmo assim?`,
+  part: (value: string, name: string) =>
+    `${name} sai da carteira como resgatado por ${value}, menos do que vale. Se foi só uma parte, cancele e responda "${NO_ANSWER}". Ligar?`,
+};
+
+/** Asks first when the credit does not look like the redemption of the whole title. */
+export const confirmTie = (line: BrokerTransaction, inv: Investment | undefined, rates: Rates) => {
+  const doubt = inv && doubtOf(line, inv, rates);
+  return !doubt || window.confirm(DOUBT[doubt](brl(line.amount), inv.name));
+};
 
 export function TieButton(props: ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
@@ -32,24 +49,22 @@ export function TieButton(props: ButtonHTMLAttributes<HTMLButtonElement>) {
   );
 }
 
-const chip =
+export const chip =
   "rounded-full border border-neutral-300 px-3 py-1 text-left text-xs font-medium text-neutral-700 hover:bg-neutral-100 disabled:opacity-50 max-lg:min-h-10 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800";
 
 /** The likeliest assets of a line, one tap each. */
 export function OriginChips({
-  line,
   candidates,
   disabled,
   onTie,
   onMore,
 }: {
-  line: BrokerTransaction;
   candidates: Candidate[];
   disabled: boolean;
   onTie: (link: string) => void;
   onMore: () => void;
 }) {
-  const few = likeliest(line, candidates);
+  const few = candidates.slice(0, 3);
   return (
     <div className="mt-2 flex flex-wrap gap-2">
       {few.map((c) => (
@@ -71,17 +86,20 @@ export function OriginModal({
   line,
   candidates,
   current,
+  confirmed,
   onTie,
   onClose,
 }: {
   line: BrokerTransaction;
   candidates: Candidate[];
   current: string; // "" while nobody answered
-  onTie: Tie;
+  confirmed: (line: BrokerTransaction, link: string) => boolean;
+  onTie: (line: BrokerTransaction, link: string) => Promise<unknown>;
   onClose: () => void;
 }) {
   const { saving, error, run } = useSubmit();
   async function pick(link: string) {
+    if (link !== current && !confirmed(line, link)) return;
     if (link === current || (await run(() => onTie(line, link), "Não foi possível salvar."))) onClose();
   }
   const option = (link: string, name: string, detail?: string) => (

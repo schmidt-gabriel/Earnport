@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { AssetDifferences, BrokerMovements } from "../components/BrokerMovements";
-import { OriginModal } from "../components/origin";
+import { OriginModal, confirmTie } from "../components/origin";
 import { ImportButton } from "../components/importing";
 import { GapWarnings, ImportModal, dayMonth } from "../components/statements";
 import { LoadCard } from "../components/loading";
@@ -9,8 +9,9 @@ import { loadOf } from "../lib/load";
 import { Card, CardTitle, EmptyCard, PageHeader } from "../components/ui";
 import { useRates } from "../components/invest";
 import type { AccountRule, AccountTransaction, BrokerTransaction } from "../lib/account";
-import { linkOf, matchAssets } from "../lib/assets";
-import { answerLabel, candidatesFor, lineOrigins } from "../lib/origin";
+import { matchAssets } from "../lib/assets";
+import { answersOf } from "../lib/links";
+import { answerLabel, candidatesFor, lineKinds, lineOrigins } from "../lib/origin";
 import { localDay } from "../lib/coverage";
 import { fiiTotals, holdingChange, receivedDividends, sortFiis, type FiiDividend, type FiiHolding } from "../lib/fiis";
 import {
@@ -153,10 +154,12 @@ export default function InvestmentAccount() {
   });
   const answers = {
     origins: lineOrigins(statement, { titles, fiis: funds }, matches),
+    links: answersOf(statement, { titles, fiis: funds }),
     labelOf: (link: string) => answerLabel(link, { titles, fiis: funds }),
     onPick: setTying,
   };
-  const candidates = (t: BrokerTransaction) => candidatesFor(t, states, funds, rates);
+  const candidates = (t: BrokerTransaction) => candidatesFor(t, states, funds);
+  const confirmed = (t: BrokerTransaction, link: string) => confirmTie(t, titles.find((i) => i.id === link), rates);
   const tie = (t: BrokerTransaction, link: string) => broker.update.mutateAsync({ id: t.id, data: { link } });
 
   if (!ready) {
@@ -205,7 +208,9 @@ export default function InvestmentAccount() {
         broker={statement}
         states={states}
         candidates={candidates}
+        confirmed={confirmed}
         onTie={tie}
+        onElsewhere={(inv, credit_elsewhere) => investments.update.mutateAsync({ id: inv.id, data: { credit_elsewhere } })}
         {...answers}
       />
 
@@ -311,6 +316,7 @@ export default function InvestmentAccount() {
           broker={statement}
           bank={bank.list.data ?? []}
           rules={new Map(rules.list.data?.map((r) => [r.party, r.category]))}
+          kindOf={lineKinds(statement, { titles, fiis: funds })}
           {...answers}
         />
       ) : (
@@ -323,7 +329,8 @@ export default function InvestmentAccount() {
         <OriginModal
           line={tying}
           candidates={candidates(tying)}
-          current={linkOf(tying, [...titles, ...funds])}
+          current={answers.links.get(tying.id) ?? ""}
+          confirmed={confirmed}
           onTie={tie}
           onClose={() => setTying(null)}
         />

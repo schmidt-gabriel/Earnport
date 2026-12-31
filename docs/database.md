@@ -401,6 +401,7 @@ erDiagram
         select indexer "cdi, ipca, fixed, selic"
         number rate_pct
         number current_value
+        bool credit_elsewhere
     }
     notifications_invest {
         text id PK
@@ -432,7 +433,8 @@ Links made only in code:
   (`frontend/src/lib/origin.ts`) and carried over a reimport. Tied to a fund it is a dividend; tied to a title,
   `titleStates` (`titles.ts`) works out from it and from the maturity which were
   redeemed, when and for how much: none of that is stored. Deleting the asset leaves its id in the line,
-  which is then asked again.
+  which is then asked again, as is one that bought or sold something: it is never money received (`answersOf` in `links.ts`).
+  `investments_invest.credit_elsewhere` says the redemption was credited in another account, so its credit is not looked for.
 - **Broker to funds:** the dividends are the lines of `broker_transactions_invest` whose text carries the ticker of a fund
   (`fundIncome` in `account.ts`), read by `receivedDividends` (`fiis.ts`) and never stored. A record of `fii_dividends_invest` counts
   only on days no statement covers.

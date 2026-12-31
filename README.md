@@ -144,7 +144,8 @@ The old `FABE_MASTER_*` variables remain accepted during migration.
   IPCA e Selic ficam em Config → Taxas; informados à mão, IPCA e Selic também podem ser
   editados no modal do investimento. Os resgates vêm do extrato da corretora, sem digitar
   nada: depois do vencimento o título fica como "Vencido" até o extrato chegar naquele dia, e
-  então passa para "Resgatados", com o valor recebido e o resultado.
+  então passa para "Resgatados", com o valor recebido e o resultado. Se o crédito caiu
+  em outra conta, um toque dispensa a pergunta.
 - **Tesouro Direto** (`/pf/tesouro`): títulos do Tesouro Direto (Selic, IPCA + taxa ou
   prefixado), separados da renda fixa.
 - **Fundos Imobiliários** (`/pf/fiis`): informe manualmente ticker, cotas, preço médio

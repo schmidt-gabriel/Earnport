@@ -12,8 +12,9 @@ import {
 import { assetDifferences, assetNote, type AssetMatch } from "../lib/assets";
 import { anchor } from "../lib/pending";
 import { QUESTION, answerable, type Candidate, type Origin } from "../lib/origin";
-import { titleProblems, type TitleStatus } from "../lib/titles";
-import { OriginChips, TieButton, useTie, type Tie } from "./origin";
+import type { Investment } from "../lib/invest";
+import { NO_CREDIT, missingCredits, type TitleStatus } from "../lib/titles";
+import { OriginChips, TieButton, chip, useAnswer } from "./origin";
 import { isMonth, latestYear, newestFirst, periodOf } from "../lib/period";
 import { usePicked } from "../lib/usePicked";
 import { ColumnChart, LineChart } from "./charts";
@@ -21,6 +22,7 @@ import { brlTick, monthTicks } from "../lib/labels";
 import { WARN } from "../lib/tone";
 import { PeriodHeader } from "./spending";
 import { InvestmentTransfers, dayMonth } from "./statements";
+import { ELSEWHERE } from "./titles";
 import { Card, CardTitle, ErrorText } from "./ui";
 
 // The parts of Conta investimento that come from the broker's statement.
@@ -39,13 +41,14 @@ interface Row {
   detail: string;
   amount: number;
   note: string;
-  asked?: BrokerTransaction;
-  line?: BrokerTransaction; // told as a purchase, may be something else all the same
+  line?: BrokerTransaction; // to be answered; a purchase not registered may be a tax
+  missing?: Investment; // whose credit was not found
 }
 
 /** What the answers need: the origin of each line, how an answer reads and where to pick one. */
 export interface Answers {
   origins: Map<string, Origin>;
+  links: Map<string, string>; // the answers that count
   labelOf: (link: string) => string;
   onPick: (line: BrokerTransaction) => void;
 }
@@ -57,8 +60,11 @@ export function AssetDifferences({
   broker,
   states,
   candidates,
+  confirmed,
   onTie,
+  onElsewhere,
   origins,
+  links,
   labelOf,
   onPick,
 }: {
@@ -66,9 +72,14 @@ export function AssetDifferences({
   broker: BrokerTransaction[];
   states: TitleStatus[];
   candidates: (line: BrokerTransaction) => Candidate[];
-  onTie: Tie;
+  confirmed: (line: BrokerTransaction, link: string) => boolean;
+  onTie: (line: BrokerTransaction, link: string) => Promise<unknown>;
+  onElsewhere: (inv: Investment, elsewhere: boolean) => Promise<unknown>;
 } & Answers) {
-  const { tie, saving, error, last } = useTie(onTie);
+  const { answer, undo, saving, error, last } = useAnswer();
+  const tie = (line: BrokerTransaction, link: string) =>
+    confirmed(line, link) &&
+    answer(`${line.description}: ${labelOf(link)}`, () => onTie(line, link), () => onTie(line, links.get(line.id) ?? ""));
   const wrong: Row[] = [
     ...assetDifferences(matches).map((m): Row => {
       const line = m.status === "not-registered" && m.group !== "Rendimentos" ? broker.find((t) => t.id === m.lines[0]) : undefined;
@@ -89,15 +100,16 @@ export function AssetDifferences({
       detail: fmtDate(t.date),
       amount: t.amount,
       note: QUESTION,
-      asked: t,
+      line: t,
     })),
-    ...titleProblems(states).map((p): Row => ({
-      key: anchor.title(p.investment),
-      date: p.date,
-      name: p.investment.name,
-      detail: fmtDate(p.date),
-      amount: p.amount,
-      note: p.note,
+    ...missingCredits(states).map(({ investment, date }): Row => ({
+      key: anchor.title(investment),
+      date,
+      name: investment.name,
+      detail: fmtDate(date),
+      amount: investment.amount ?? 0,
+      note: NO_CREDIT,
+      missing: investment,
     })),
   ];
   if (!wrong.length && !last) return null;
@@ -107,9 +119,9 @@ export function AssetDifferences({
       {last && (
         <p role="status" className="mt-2 flex flex-wrap items-center gap-x-1 text-sm text-neutral-600 dark:text-neutral-400">
           <span className="min-w-0 break-words">
-            {last.line.description}: {labelOf(last.link)}
+            {last.text}
           </span>
-          <TieButton disabled={saving} onClick={() => tie(last.line, last.line.link ?? "")}>Desfazer</TieButton>
+          <TieButton disabled={saving} onClick={undo}>Desfazer</TieButton>
         </p>
       )}
       <ErrorText className="mt-2">{error}</ErrorText>
@@ -126,16 +138,24 @@ export function AssetDifferences({
                 <p className={`text-xs ${WARN}`}>{m.note}</p>
               </div>
             </div>
-            {m.asked && (
+            {m.line && (
               <OriginChips
-                line={m.asked}
-                candidates={candidates(m.asked)}
+                candidates={candidates(m.line)}
                 disabled={saving}
-                onTie={(link) => tie(m.asked!, link)}
-                onMore={() => onPick(m.asked!)}
+                onTie={(link) => tie(m.line!, link)}
+                onMore={() => onPick(m.line!)}
               />
             )}
-            {m.line && <TieButton onClick={() => onPick(m.line!)}>{QUESTION}</TieButton>}
+            {m.missing && (
+              <button
+                type="button"
+                className={`mt-2 ${chip}`}
+                disabled={saving}
+                onClick={() => answer(`${m.name}: ${ELSEWHERE}`, () => onElsewhere(m.missing!, true), () => onElsewhere(m.missing!, false))}
+              >
+                {ELSEWHERE}
+              </button>
+            )}
           </li>
         ))}
       </ul>
@@ -147,6 +167,7 @@ export function AssetDifferences({
 function Purchases({
   kinds,
   origins,
+  links,
   labelOf,
   onPick,
 }: { kinds: ReturnType<typeof brokerSummary>["kinds"] } & Answers) {
@@ -173,7 +194,7 @@ function Purchases({
                     {answerable(origins.get(t.id)) && (
                       <span className="block">
                         <TieButton onClick={() => onPick(t)}>
-                          {labelOf(t.link ?? "")}
+                          {labelOf(links.get(t.id) ?? "")}
                         </TieButton>
                       </span>
                     )}
@@ -193,11 +214,13 @@ export function BrokerMovements({
   broker,
   bank,
   rules,
+  kindOf,
   ...answers
 }: {
   broker: BrokerTransaction[];
   bank: AccountTransaction[];
   rules: Map<string, string>;
+  kindOf: (t: BrokerTransaction) => string;
 } & Answers) {
   const [picked, setPicked] = usePicked();
 
@@ -212,7 +235,7 @@ export function BrokerMovements({
       : months.filter((m) => m.startsWith(period));
   const flowLabels = monthTicks(chartMonths);
   const flows = chartMonths.map((m, i) => {
-    const s = brokerSummary(broker.filter((t) => t.date.startsWith(m)));
+    const s = brokerSummary(broker.filter((t) => t.date.startsWith(m)), kindOf);
     // A month that took out more than it put in has no column to draw.
     return { label: flowLabels[i], values: [Math.max(0, s.received), Math.max(0, s.applied)] };
   });
@@ -267,7 +290,7 @@ export function BrokerMovements({
           totals={accountSummary(sentNow, rules).investments}
           transfers={matchTransfers(sent, bank, broker).filter((t) => t.date.startsWith(period))}
         />
-        <Purchases kinds={brokerSummary(current).kinds} {...answers} />
+        <Purchases kinds={brokerSummary(current, kindOf).kinds} {...answers} />
       </div>
     </section>
   );

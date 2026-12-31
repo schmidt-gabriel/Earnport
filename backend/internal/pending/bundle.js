@@ -333,16 +333,13 @@ var pending = (() => {
     [FIXED_INCOME, /\b(CDB|LCI|LCA|CRI|CRA|LF|DEBENTURE)/],
     [EARNINGS, /RENDIMENTO|DIVIDENDO|JUROS|PROVENTO/]
   ];
-  var NOT_INCOME = /\b(JUROS|JCP|JSCP|CAPITAL PROPRIO|TESOURO|CUPOM|IR|IRRF|IMPOSTO|TAXA|COMPRA|VENDA|SUBSCRICAO|BONIFICACAO|AMORTIZACAO)\b/;
-  var REVERSAL = /\b(ESTORN|DEVOL|CANCEL|CORRECAO|CORRIG|AJUSTE)/;
-  var OTHER_PAPER = /\b(CDB|LCI|LCA|LF|CRI|CRA|DEBENTURES?)\b/;
   function fundIncome(description) {
     const text = merchantKey(description);
-    if (!/\b(RENDIMENTO|DIVIDENDO|PROVENTO)S?\b/.test(text) || NOT_INCOME.test(text)) return null;
-    const tickers = new Set(text.match(/\b[A-Z][A-Z0-9]{3}1[1-5]\b/g));
-    if (tickers.size !== 1) return null;
-    const sure = /\bFII\b/.test(text) || /\bRENDIMENTOS?\b/.test(text) && !OTHER_PAPER.test(text);
-    return { ticker: [...tickers][0], sure, reversal: REVERSAL.test(text) };
+    const tickers = [...new Set(text.match(/\b[A-Z][A-Z0-9]{3}1[1-5]\b/g))];
+    if (tickers.length !== 1 || !/\bRENDIMENTOS?\b/.test(text)) return null;
+    const rest = text.replaceAll(tickers[0], "");
+    const other = BROKER_KINDS.some(([kind, pattern]) => kind !== EARNINGS && pattern.test(rest));
+    return { ticker: tickers[0], sure: /\bFII\b/.test(text) || !other };
   }
   var brokerKind = (t) => fundIncome(t.description)?.sure ? EARNINGS : BROKER_KINDS.find(([, pattern]) => pattern.test(merchantKey(t.description)))?.[0] ?? OTHER;
   var TRANSFER_STATUS = {
@@ -974,6 +971,28 @@ var pending = (() => {
   // src/lib/mode.ts
   var MODULE_NAME = { pj: "CNPJ", pf: "CPF", config: "Config" };
 
+  // src/lib/links.ts
+  var NO_ASSET = "none";
+  var TAX_DAYS = 7;
+  var isTrade = (t) => brokerKind(t) === FUND_NOTES || /\bCOMPRA/i.test(t.description);
+  var looksBought = (t) => isTrade(t) || t.amount < 0 && [TESOURO, FIXED_INCOME].includes(brokerKind(t));
+  var creditsOf = (id, broker) => broker.filter((t) => t.link === id && t.amount > 0 && !isTrade(t));
+  var isTaxOf = (t, credits) => t.amount < 0 && !isTrade(t) && credits.some((c) => {
+    const days = dayOf(t.date) - dayOf(c.date);
+    return days >= 0 && days <= TAX_DAYS && cents(-t.amount) < cents(c.amount);
+  });
+  function answersOf(broker, { titles, fiis }) {
+    const credits = new Map(titles.map((i) => [i.id, creditsOf(i.id, broker)]));
+    const funds = new Set(fiis.map((f) => f.id));
+    const counts = (t, link) => {
+      if (link === NO_ASSET) return true;
+      if (funds.has(link)) return !looksBought(t);
+      const paid = credits.get(link);
+      return !!paid && (!looksBought(t) || isTaxOf(t, paid));
+    };
+    return new Map(broker.flatMap((t) => t.link && counts(t, t.link) ? [[t.id, t.link]] : []));
+  }
+
   // src/lib/fiis.ts
   var tickerKey = (ticker) => ticker.trim().toUpperCase();
   function readDividends(broker, fiis) {
@@ -982,17 +1001,18 @@ var pending = (() => {
     let paid = [];
     const reversed = [];
     const undone = [];
-    for (const { id, date, amount, description, link } of broker) {
+    for (const t of broker) {
+      const { id, date, amount, description, link } = t;
       if (link) {
         const ticker = tickers.get(link);
-        if (ticker !== void 0 && cents(amount)) paid.push({ id, ticker, date, amount });
+        if (ticker !== void 0 && cents(amount) && !looksBought(t)) paid.push({ id, ticker, date, amount });
         continue;
       }
       const income = fundIncome(description);
       if (!income || !(income.sure || registered.has(income.ticker))) continue;
       const line = { id, ticker: income.ticker, date, amount };
       if (amount < 0) reversed.push(line);
-      else if (amount > 0 && !income.reversal) paid.push(line);
+      else if (amount > 0) paid.push(line);
     }
     for (const r of reversed) {
       const payment = paid.filter((d) => d.ticker === r.ticker && cents(d.amount) === -cents(r.amount) && dayOf(d.date) <= dayOf(r.date)).at(-1);
@@ -1125,8 +1145,6 @@ var pending = (() => {
   }
 
   // src/lib/assets.ts
-  var NO_ASSET = "none";
-  var linkOf = (t, assets) => t.link === NO_ASSET || assets.some((a) => a.id === t.link) ? t.link ?? "" : "";
   var assetDifferences = (matches) => matches.filter((m) => m.status !== "ok" && m.status !== "unknown");
   var assetNote = (m) => {
     if (m.status === "not-in-statement") return "Não está no extrato";
@@ -1221,7 +1239,8 @@ var pending = (() => {
     const from = broker[0].date;
     const income = readDividends(broker, assets.fiis);
     const dividends = /* @__PURE__ */ new Set([...income.paid.map((d) => d.id), ...income.undone]);
-    const rows = (kind) => broker.filter((t) => brokerKind(t) === kind && !dividends.has(t.id) && !linkOf(t, [...assets.titles, ...assets.fiis]));
+    const answers = answersOf(broker, assets);
+    const rows = (kind) => broker.filter((t) => brokerKind(t) === kind && !dividends.has(t.id) && !answers.has(t.id));
     const compare = (group, records, tolerance = 0) => {
       const all = rows(group);
       return pair(
@@ -1257,13 +1276,13 @@ var pending = (() => {
   // src/lib/origin.ts
   var QUESTION = "De qual ativo?";
   function lineOrigins(broker, { titles, fiis }, matches = matchAssets(broker, { titles, fiis })) {
-    const assets = [...titles, ...fiis];
+    const answers = answersOf(broker, { titles, fiis });
     const { paid, undone } = readDividends(broker, fiis);
     const dividends = /* @__PURE__ */ new Set([...paid.map((d) => d.id), ...undone]);
     const inMatch = new Map(matches.flatMap((m) => m.lines.map((id) => [id, m.status])));
     const originOf = (t) => {
       const match = inMatch.get(t.id);
-      if (linkOf(t, assets)) return "answered";
+      if (answers.has(t.id)) return "answered";
       if (!cents(t.amount)) return "empty";
       if (match === "ok") return "purchase";
       if (match) return match === "unknown" ? "asked" : "listed";
@@ -1278,44 +1297,40 @@ var pending = (() => {
   }
 
   // src/lib/titles.ts
-  var FULL = 0.7;
-  function payday(maturity) {
-    const day = dayOf(maturity);
+  var FULL = 7;
+  var isoDay = (day) => new Date(day * 864e5).toISOString().slice(0, 10);
+  function businessDay(day) {
     const weekday = ((day + 4) % 7 + 7) % 7;
-    const paid = day + (weekday === 6 ? 2 : weekday === 0 ? 1 : 0);
-    return new Date(paid * 864e5).toISOString().slice(0, 10);
+    return day + (weekday === 6 ? 2 : weekday === 0 ? 1 : 0);
   }
   function titleStates(titles, broker, today) {
     const cover = statementCover(broker);
+    const paid = (maturity) => {
+      const due = businessDay(dayOf(maturity));
+      return [due, businessDay(due + 1)].every((day) => cover(isoDay(day)) === "full");
+    };
     return titles.map((investment) => {
-      const lines = broker.filter((t) => t.link === investment.id);
-      const total = lines.reduce((sum2, t) => sum2 + cents(t.amount), 0);
+      const credits = creditsOf(investment.id, broker);
+      const taxes = broker.filter((t) => t.link === investment.id && isTaxOf(t, credits));
       const maturity = investment.maturity?.slice(0, 10) ?? "";
       const matured = !!maturity && maturity < today;
-      const over = matured && cover(payday(maturity)) === "full";
-      const full = total > 0 && total >= cents(investment.amount ?? 0) * FULL;
-      const redeemed = over || full;
-      const largest = lines.reduce((a, b) => a && a.amount >= b.amount ? a : b, null);
+      const over = matured && paid(maturity);
+      const full = credits.filter((t) => cents(t.amount) * 10 >= cents(investment.amount ?? 0) * FULL);
+      const redemption = full.length || !over ? full : credits.filter((t) => t.date.slice(0, 10) >= maturity);
+      const [largest] = [...redemption].sort((a, b) => b.amount - a.amount);
+      const total = [...credits, ...taxes].reduce((sum2, t) => sum2 + cents(t.amount), 0);
       return {
         investment,
-        state: redeemed ? "redeemed" : matured ? "waiting" : "held",
-        lines,
-        received: total > 0 ? total / 100 : null,
-        date: !redeemed ? "" : total > 0 ? largest.date.slice(0, 10) : maturity,
-        problem: redeemed ? total > 0 ? null : "missing" : lines.length ? "below" : null
+        state: largest || over ? "redeemed" : matured ? "waiting" : "held",
+        credits,
+        received: largest ? total / 100 : null,
+        date: largest ? largest.date.slice(0, 10) : over ? maturity : ""
       };
     });
   }
   var heldTitles = (states) => states.filter((s) => s.state !== "redeemed").map((s) => s.investment);
-  var PROBLEM_NOTE = { missing: "Crédito não encontrado", below: "Abaixo do aplicado" };
-  var titleProblems = (states) => states.flatMap(
-    (s) => s.problem ? [{
-      investment: s.investment,
-      note: PROBLEM_NOTE[s.problem],
-      date: s.date || s.lines[s.lines.length - 1].date,
-      amount: s.problem === "missing" ? s.investment.amount ?? 0 : s.lines.reduce((sum2, t) => sum2 + cents(t.amount), 0) / 100
-    }] : []
-  );
+  var NO_CREDIT = "Crédito não encontrado";
+  var missingCredits = (states) => states.filter((s) => s.state === "redeemed" && s.received === null && !s.investment.credit_elsewhere);
 
   // src/lib/routes.ts
   var ROUTES = {
@@ -1533,13 +1548,13 @@ var pending = (() => {
         amount: t.amount,
         item: t.id
       })),
-      ...titleProblems(states).map((p) => ({
+      ...missingCredits(states).map(({ investment, date }) => ({
         page,
-        kind: p.note,
-        label: p.investment.name,
-        detail: fmtDate(p.date),
-        amount: p.amount || void 0,
-        item: anchor.title(p.investment)
+        kind: NO_CREDIT,
+        label: investment.name,
+        detail: fmtDate(date),
+        amount: investment.amount || void 0,
+        item: anchor.title(investment)
       }))
     ];
   }

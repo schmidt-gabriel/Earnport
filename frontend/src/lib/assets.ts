@@ -1,6 +1,7 @@
 import { brokerKind, cents, dayOf, type BrokerTransaction } from "./account";
 import { holdingCost, readDividends, tickerKey, type FiiHolding } from "./fiis";
 import { isTesouro, type Investment } from "./invest";
+import { answersOf } from "./links";
 
 // The last link of Distribuição de lucros -> Conta -> Conta investimento ->
 // Ativos: what the broker's statement shows as bought or received against what is
@@ -9,13 +10,6 @@ import { isTesouro, type Investment } from "./invest";
 // fund is looked for. Read only.
 
 export type AssetGroup = "Tesouro Direto" | "Renda Fixa" | "Bolsa" | "Rendimentos";
-
-/** `link` of a line that is of no asset. */
-export const NO_ASSET = "none";
-
-/** The answer given for a line, "" when nobody did or when the asset it names is gone. */
-export const linkOf = (t: BrokerTransaction, assets: { id: string }[]) =>
-  t.link === NO_ASSET || assets.some((a) => a.id === t.link) ? (t.link ?? "") : "";
 
 export interface AssetMatch {
   group: AssetGroup;
@@ -160,8 +154,8 @@ export function matchAssets(
   // What somebody answered for is no purchase to look for, nor is a dividend.
   const income = readDividends(broker, assets.fiis);
   const dividends = new Set([...income.paid.map((d) => d.id), ...income.undone]);
-  const rows = (kind: string) =>
-    broker.filter((t) => brokerKind(t) === kind && !dividends.has(t.id) && !linkOf(t, [...assets.titles, ...assets.fiis]));
+  const answers = answersOf(broker, assets);
+  const rows = (kind: string) => broker.filter((t) => brokerKind(t) === kind && !dividends.has(t.id) && !answers.has(t.id));
   const compare = (group: AssetGroup, records: Side[], tolerance = 0) => {
     const all = rows(group);
     return pair(

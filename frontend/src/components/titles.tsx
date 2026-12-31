@@ -2,7 +2,11 @@ import type { Investment } from "../lib/invest";
 import { brl, fmtDate } from "../lib/pb";
 import { redemptionTotals, type Redemption } from "../lib/titles";
 import { resultTone } from "../lib/tone";
+import { TieButton } from "./origin";
 import { Button, TableCard } from "./ui";
+
+/** Dismisses a credit that will never be in the statement. */
+export const ELSEWHERE = "Caiu em outra conta";
 
 const orDash = (value: number | null) => (value === null ? "—" : brl(value));
 
@@ -11,10 +15,12 @@ export function RedeemedTable({
   rows,
   onEdit,
   onRemove,
+  onFind,
 }: {
   rows: Redemption[];
   onEdit: (inv: Investment) => void;
   onRemove: (inv: Investment) => void;
+  onFind: (inv: Investment) => void; // looks for its credit again
 }) {
   const total = redemptionTotals(rows);
   return (
@@ -32,7 +38,14 @@ export function RedeemedTable({
       <tbody className="tabular-nums">
         {rows.map(({ investment: inv, date, amount, received, result }) => (
           <tr key={inv.id} className="border-t border-neutral-100 dark:border-neutral-800">
-            <td data-cell="main" className="px-4 py-3 font-medium">{inv.name}</td>
+            <td data-cell="main" className="px-4 py-3 font-medium">
+              {inv.name}
+              {inv.credit_elsewhere && received === null && (
+                <span className="block text-xs font-normal text-neutral-500 dark:text-neutral-400">
+                  {ELSEWHERE} · <TieButton onClick={() => onFind(inv)}>Desfazer</TieButton>
+                </span>
+              )}
+            </td>
             <td className="px-4 py-3">{fmtDate(date)}</td>
             <td data-label="Aplicado" className="px-4 py-3 text-right">{brl(amount)}</td>
             <td data-cell="value" className="px-4 py-3 text-right">{orDash(received)}</td>

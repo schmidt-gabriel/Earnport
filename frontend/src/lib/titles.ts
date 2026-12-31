@@ -4,6 +4,7 @@
 import { cents, dayOf, type BrokerTransaction } from "./account";
 import { statementCover } from "./coverage";
 import type { Investment } from "./invest";
+import { creditsOf, isTaxOf } from "./links";
 import { newestFirst } from "./period";
 
 // ---------------------------------------------------------------------------
@@ -16,45 +17,48 @@ export type TitleState = "held" | "waiting" | "redeemed";
 export interface TitleStatus {
   investment: Investment;
   state: TitleState;
-  lines: BrokerTransaction[]; // tied to it
-  received: number | null; // the sum of its lines, taxes included; null when nothing came in
+  credits: BrokerTransaction[]; // tied to it: the redemption and what it paid along the way
+  received: number | null; // its credits less their taxes; null while no credit is a redemption
   date: string; // of the redemption, "" while there is none
-  /** "missing": redeemed with no credit tied. "below": too little came in for a full redemption. */
-  problem: "missing" | "below" | null;
 }
 
-// Before the maturity, less than this share of what was applied is a part of the title, or
-// something it paid, and not its redemption.
-const FULL = 0.7;
+// One credit of this many tenths of what was applied redeems the title. A smaller one is
+// something it paid, and several never add up to a redemption.
+const FULL = 7;
 
-// The day a maturity is paid: on a weekend, the Monday after it.
-function payday(maturity: string) {
-  const day = dayOf(maturity);
+const isoDay = (day: number) => new Date(day * 86_400_000).toISOString().slice(0, 10);
+
+// The day itself, or the Monday after it on a weekend.
+function businessDay(day: number) {
   const weekday = (((day + 4) % 7) + 7) % 7; // 1970-01-01 was a Thursday
-  const paid = day + (weekday === 6 ? 2 : weekday === 0 ? 1 : 0);
-  return new Date(paid * 86_400_000).toISOString().slice(0, 10);
+  return day + (weekday === 6 ? 2 : weekday === 0 ? 1 : 0);
 }
 
 /** The state of every title. `broker` is the whole statement, oldest first; `today` is "YYYY-MM-DD". */
 export function titleStates(titles: Investment[], broker: BrokerTransaction[], today: string): TitleStatus[] {
-  // On the last day of a file the credit may still have been to come.
   const cover = statementCover(broker);
+  // Paid on the maturity or, after a holiday or by a slow bank, on the business day after it.
+  const paid = (maturity: string) => {
+    const due = businessDay(dayOf(maturity));
+    return [due, businessDay(due + 1)].every((day) => cover(isoDay(day)) === "full");
+  };
   return titles.map((investment): TitleStatus => {
-    const lines = broker.filter((t) => t.link === investment.id);
-    const total = lines.reduce((sum, t) => sum + cents(t.amount), 0);
+    const credits = creditsOf(investment.id, broker);
+    const taxes = broker.filter((t) => t.link === investment.id && isTaxOf(t, credits));
     const maturity = investment.maturity?.slice(0, 10) ?? "";
     const matured = !!maturity && maturity < today;
-    const over = matured && cover(payday(maturity)) === "full";
-    const full = total > 0 && total >= cents(investment.amount ?? 0) * FULL;
-    const redeemed = over || full;
-    const largest = lines.reduce<BrokerTransaction | null>((a, b) => (a && a.amount >= b.amount ? a : b), null);
+    const over = matured && paid(maturity);
+    const full = credits.filter((t) => cents(t.amount) * 10 >= cents(investment.amount ?? 0) * FULL);
+    // Past the maturity, whatever came then is all there will be.
+    const redemption = full.length || !over ? full : credits.filter((t) => t.date.slice(0, 10) >= maturity);
+    const [largest] = [...redemption].sort((a, b) => b.amount - a.amount);
+    const total = [...credits, ...taxes].reduce((sum, t) => sum + cents(t.amount), 0);
     return {
       investment,
-      state: redeemed ? "redeemed" : matured ? "waiting" : "held",
-      lines,
-      received: total > 0 ? total / 100 : null,
-      date: !redeemed ? "" : total > 0 ? largest!.date.slice(0, 10) : maturity,
-      problem: redeemed ? (total > 0 ? null : "missing") : lines.length ? "below" : null,
+      state: largest || over ? "redeemed" : matured ? "waiting" : "held",
+      credits,
+      received: largest ? total / 100 : null,
+      date: largest ? largest.date.slice(0, 10) : over ? maturity : "",
     };
   });
 }
@@ -63,22 +67,11 @@ export function titleStates(titles: Investment[], broker: BrokerTransaction[], t
 export const heldTitles = (states: TitleStatus[]) =>
   states.filter((s) => s.state !== "redeemed").map((s) => s.investment);
 
-export const PROBLEM_NOTE = { missing: "Crédito não encontrado", below: "Abaixo do aplicado" };
+export const NO_CREDIT = "Crédito não encontrado";
 
-/** What the statement leaves open about the titles, one per title. */
-export const titleProblems = (states: TitleStatus[]) =>
-  states.flatMap((s) =>
-    s.problem
-      ? [{
-          investment: s.investment,
-          note: PROBLEM_NOTE[s.problem],
-          date: s.date || s.lines[s.lines.length - 1].date,
-          amount: s.problem === "missing"
-            ? (s.investment.amount ?? 0)
-            : s.lines.reduce((sum, t) => sum + cents(t.amount), 0) / 100,
-        }]
-      : [],
-  );
+/** The titles redeemed with no credit in the statement, but for those told to have it elsewhere. */
+export const missingCredits = (states: TitleStatus[]) =>
+  states.filter((s) => s.state === "redeemed" && s.received === null && !s.investment.credit_elsewhere);
 
 // ---------------------------------------------------------------------------
 // Resgatados

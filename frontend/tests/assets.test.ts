@@ -54,12 +54,24 @@ test("no credit hides a purchase that is not registered, until somebody answers 
   assert.deepEqual(compare([{ ...bought, link: "none" }, credit], []), []);
 });
 
-test("a line said to be of a title, or of none, is no purchase", () => {
-  const tax = bank("2026-10-20", "IMPOSTO CDB", -5);
+test("a tax worded as a title is no purchase once tied beside its credit, or said to be of none", () => {
+  const credit = { ...bank("2026-10-20", "CREDITO", 510), link: "CDB A" };
+  const tax = bank("2026-10-21", "IMPOSTO CDB", -5);
   const titles = [title("CDB A", "cdb", "2026-09-05", 500)];
-  assert.deepEqual(compare([tax], titles), [["IMPOSTO CDB", 5, 0, "not-registered"]]);
-  assert.deepEqual(compare([{ ...tax, link: "CDB A" }], titles), []);
+  const told = [["IMPOSTO CDB", 5, 0, "not-registered"]];
+  assert.deepEqual(compare([credit, tax], titles), told);
+  assert.deepEqual(compare([credit, { ...tax, link: "CDB A" }], titles), []);
   assert.deepEqual(compare([{ ...tax, link: "none" }], titles), []);
+  // With no credit beside it nothing says it is a tax.
+  assert.deepEqual(compare([{ ...tax, link: "CDB A" }], titles), told);
+});
+
+test("a purchase tied to its title is compared all the same", () => {
+  const titles = [title("CDB A", "cdb", "2026-10-05", 1000)];
+  for (const text of ["COMPRA | CDB A", "CDB A NOV/2028"]) {
+    const bought = { ...bank("2026-10-05", text, -1005), link: "CDB A" };
+    assert.deepEqual(compare([bought], titles), [["CDB A", 1005, 1000, "different"]]);
+  }
 });
 
 test("a fund that pays and is not registered is one line, however many payments", () => {

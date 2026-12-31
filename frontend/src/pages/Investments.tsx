@@ -82,7 +82,7 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
   // What was redeemed, and when, comes from the broker's statement (lib/titles.ts).
   const { list: broker } = useCollection<BrokerTransaction>("broker_transactions_invest", { sort: "date,position" });
   const { list: settings, rates, fetched, saveReference } = useRates();
-  // Saving the form, and deleting a row.
+  // Saving the form, and changing a row.
   const saving = useSubmit();
   const deleting = useSubmit();
   const [open, setOpen] = useState(false);
@@ -160,6 +160,8 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
       applied_at: form.applied_at ? fromDateInput(form.applied_at) : "",
       liquidity: form.liquidity,
       maturity: form.maturity ? fromDateInput(form.maturity) : "",
+      // Said of the maturity it had.
+      ...(editing && form.maturity !== toDateInput(editing.maturity) && { credit_elsewhere: false }),
     };
     // The reference first: tried again after a failure, it adds nothing twice.
     const done = await saving.run(async () => {
@@ -177,6 +179,9 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
     if (!confirmDelete(inv.name)) return;
     deleting.run(() => remove.mutateAsync(inv.id), "Não foi possível excluir o investimento.");
   }
+
+  const findCredit = (inv: Investment) =>
+    deleting.run(() => update.mutateAsync({ id: inv.id, data: { credit_elsewhere: false } }), "Não foi possível salvar.");
 
   // The estimates need the reference rates.
   const load = loadOf(list, broker, settings);
@@ -231,7 +236,7 @@ export default function Investments({ tesouro = false }: { tesouro?: boolean }) 
         </div>
       )}
       {load.status === "ready" && redeemed.length > 0 && (
-        <RedeemedTable rows={redeemed} onEdit={openEdit} onRemove={removeOne} />
+        <RedeemedTable rows={redeemed} onEdit={openEdit} onRemove={removeOne} onFind={findCredit} />
       )}
 
       {open && (

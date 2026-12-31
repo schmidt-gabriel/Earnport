@@ -304,7 +304,7 @@ test("assets against the broker, and the titles themselves", () => {
     ({ id, date: `${day} 12:00:00.000Z`, description, amount, balance, link });
   const matured = [title("CDB UM", { indexer: "ipca", applied_at: "2026-09-01 12:00:00.000Z", maturity: "2026-10-06 12:00:00.000Z" })];
   const start = line("a", "2026-10-01", "TED RECEBIDA", 5, 5);
-  assert.deepEqual(lines(personal({ broker: [start, line("b", "2026-10-07", "CREDITO", 101, 106)], investments: matured })), [
+  assert.deepEqual(lines(personal({ broker: [start, line("b", "2026-10-07", "CREDITO", 101, 106), line("c", "2026-10-08", "TED RECEBIDA", 1, 107)], investments: matured })), [
     ["/pf/conta-investimento", "De qual ativo?", "CREDITO", "07/10/2026", 101],
     ["/pf/conta-investimento", "Crédito não encontrado", "CDB UM", "06/10/2026", 100],
   ]);

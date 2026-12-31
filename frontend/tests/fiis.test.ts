@@ -37,16 +37,15 @@ test("a line is the income of a fund by its text", () => {
     "DIVIDENDOS ABCD3 10",
     "RENDIMENTO ABCD4 10",
     "RENDIMENTO CDB EXEMPLO",
-    "IRRF S/ RENDIMENTO ABCD11 10",
-    "AMORTIZACAO E RENDIMENTO ABCD11 10",
+    "DIVIDENDOS ABCD11 10",
+    "AMORTIZACAO ABCD11 10",
     "RENDIMENTO ABCD11 E WXYZ11",
-    "COMPRA FII EXEMPLO RENDIMENTOS ABCD11 10",
     "TED RECEBIDA",
   ]) assert.equal(of(text), null, text);
 });
 
 test("what only may be a fund counts when that fund is registered", () => {
-  const broker = statement(["2026-10-05", "DIVIDENDOS ABCD11 10", 7], ["2026-10-06", "RENDIMENTO DEBENTURE WXYZ11 10", 8]);
+  const broker = statement(["2026-10-05", "RENDIMENTO EXEMPLO CRI ABCD11 10", 7], ["2026-10-06", "RENDIMENTO DEBENTURE WXYZ11 10", 8]);
   assert.deepEqual(statementDividends(broker, []), []);
   assert.deepEqual(statementDividends(broker, [ABCD]).map((d) => d.amount), [7]);
 });
@@ -63,10 +62,16 @@ test("a payment taken back is left out, with its reversal", () => {
     pay("2026-10-10", 7),
     ["2026-10-12", "ESTORNO RENDIMENTO ABCD11 10", -7],
     pay("2026-10-12", 7.5),
-    ["2026-10-13", "ESTORNO RENDIMENTO ABCD11 10", 2],
     ["2026-10-14", "RENDIMENTO ABCD11 10", -1],
   );
   assert.deepEqual(seen(broker, []), ["10-12 ABCD11 7.5", "09-10 ABCD11 7"]);
+});
+
+test("a typed payment near an edge gives way to a line of almost its amount", () => {
+  const cut = statement(ted("2026-10-01"), pay("2026-10-20", 7.05));
+  assert.deepEqual(seen(cut, [typed("2026-10-21", 7)]), ["10-20 ABCD11 7.05"]);
+  assert.deepEqual(seen(cut, [typed("2026-10-21", 9)]), ["10-21 ABCD11 9 typed", "10-20 ABCD11 7.05"]);
+  assert.deepEqual(seen(cut, [typed("2026-10-26", 7)]), ["10-26 ABCD11 7 typed", "10-20 ABCD11 7.05"]);
 });
 
 test("one payment in two lines is both", () => {
