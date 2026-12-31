@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   BROKER_COLUMNS,
   TRANSFER_STATUS,
+  parseBrokerCsv,
   parseBrokerRows,
   parseStatementCsv,
   statementGaps,
@@ -57,15 +58,15 @@ const ACCOUNTS = {
   },
   broker: {
     collection: "broker_transactions_invest",
-    file: "Arquivo XLSX",
-    accept: ".xlsx",
-    example: undefined,
-    hint: `Planilha com as colunas ${new Intl.ListFormat("pt-BR").format(BROKER_COLUMNS)}.`,
+    file: "Arquivo Excel ou CSV",
+    accept: ".xlsx,.csv,text/csv",
+    example: "exemplo-conta-investimento.csv",
+    hint: `Excel ou CSV, com as colunas ${new Intl.ListFormat("pt-BR").format(BROKER_COLUMNS)}.`,
   },
 };
 
-// The bank exports a CSV and the broker a spreadsheet. Each page takes only its
-// own, so the other's file is told where to go.
+// The broker exports a spreadsheet, and a CSV of the same columns does as well: which one
+// it is comes from the content. Each page takes only its own statement.
 async function readStatement(account: Account, file: File): Promise<StatementRow[]> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (account === "company") return parseCompanyCsv(decodeText(bytes));
@@ -73,7 +74,7 @@ async function readStatement(account: Account, file: File): Promise<StatementRow
     if (isZip(bytes)) throw new Error("Importe a planilha em Conta investimento.");
     return parseStatementCsv(decodeText(bytes));
   }
-  if (!isZip(bytes)) throw new Error("Envie o XLSX da corretora.");
+  if (!isZip(bytes)) return parseBrokerCsv(decodeText(bytes));
   let sheet;
   try {
     sheet = await readXlsx(bytes);

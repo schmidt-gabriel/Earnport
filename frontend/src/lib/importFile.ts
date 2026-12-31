@@ -14,6 +14,32 @@ export function decodeText(bytes: Uint8Array): string {
   }
 }
 
+// The rows of a CSV, blank ones too, with quoted cells that may span lines. `line` is where
+// the row starts in the file.
+export function readCsv(file: string, separator: "," | ";"): { line: number; cells: string[] }[] {
+  const text = file.replace(/^\uFEFF/, "");
+  const rows: { line: number; cells: string[] }[] = [{ line: 1, cells: [] }];
+  let line = 1;
+  let cell = "";
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === "\n") line++;
+    if (quoted) {
+      if (ch !== '"') cell += ch;
+      else if (text[i + 1] === '"') cell += text[++i];
+      else quoted = false;
+    } else if (ch === '"') quoted = true;
+    else if (ch === separator || ch === "\n") {
+      rows.at(-1)!.cells.push(cell.trim());
+      cell = "";
+      if (ch === "\n") rows.push({ line, cells: [] });
+    } else cell += ch;
+  }
+  if (cell || rows.at(-1)!.cells.length) rows.at(-1)!.cells.push(cell.trim());
+  return rows;
+}
+
 // The app writes its backup in UTF-8 and nothing else opens it to edit: any other
 // encoding is a damaged file, and guessing would store wrong names.
 export function decodeBackup(bytes: Uint8Array): string {

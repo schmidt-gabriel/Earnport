@@ -2,6 +2,7 @@ package api
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"testing"
 
@@ -276,5 +277,70 @@ func TestStatementTellsCorrections(t *testing.T) {
 	}
 	if c.Added != 0 || c.Updated != 0 || len(c.Corrected) != 1 || c.Corrected[0].Description != "Loja" || c.Corrected[0].To != "Loja Ltda" {
 		t.Errorf("change = %+v", c)
+	}
+}
+
+// The broker's statement comes as a spreadsheet or a CSV, which the frontend turns into the
+// same rows (tests/brokerCsv.test.ts), but for a description that lost a character on the way.
+func TestBrokerStatementInTwoFormats(t *testing.T) {
+	row := func(day, description string, amount, balance float64) accountTransaction {
+		return accountTransaction{Date: day + " 12:00:00.000Z", Description: description, Amount: amount, Balance: balance}
+	}
+	a := row("2026-10-01", "TED RECEBIDA", 1000, 1000)
+	// Two equal lines on a day.
+	b1 := row("2026-10-02", "CREDITO UM", 50, 1050)
+	b2 := row("2026-10-02", "CREDITO UM", 50, 1100)
+	c := row("2026-10-03", "JUROS \u2013 DOIS", 5, 1105)
+	d := row("2026-10-04", "TAXA", -1, 1104)
+	e := row("2026-10-05", "TED ENVIADA", -4, 1100)
+	other := c
+	other.Description = "JUROS ? DOIS"
+
+	sheet, file := []accountTransaction{a, b1, b2, c, d}, []accountTransaction{b1, b2, other, d, e}
+	for name, order := range map[string][2][]accountTransaction{"xlsx then csv": {sheet, file}, "csv then xlsx": {file, sheet}} {
+		t.Run(name, func(t *testing.T) {
+			app := newTestApp(t)
+			const broker = "broker_transactions_invest"
+			if _, err := replaceStatementPeriod(app, broker, order[0], false); err != nil {
+				t.Fatal(err)
+			}
+			// Answered: the second of the equal lines, and the one spelled in two ways.
+			answers := map[float64]string{1100: "title000000001", 1105: "none"}
+			for balance, link := range answers {
+				r, err := app.FindFirstRecordByData(broker, "balance", balance)
+				if err != nil {
+					t.Fatal(err)
+				}
+				r.Set("link", link)
+				if err := app.Save(r); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for i, in := range [][]accountTransaction{order[1], order[0], order[1]} {
+				change, err := replaceStatementPeriod(app, broker, in, false)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if added := map[bool]int{true: 1, false: 0}[i == 0]; change.Added != added || len(change.Removed) != 0 {
+					t.Errorf("import %d: added %d, removed %d, want %d and none", i, change.Added, len(change.Removed), added)
+				}
+				if got := countRecords(t, app, broker); got != 6 {
+					t.Errorf("import %d: %d transactions, want 6", i, got)
+				}
+			}
+			records, err := app.FindRecordsByFilter(broker, "link != ''", "", 0, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := map[float64]string{}
+			for _, r := range records {
+				if r.GetString("date")[:10] != "2026-10-05" {
+					got[r.GetFloat("balance")] = r.GetString("link")
+				}
+			}
+			if !maps.Equal(got, answers) {
+				t.Errorf("answers = %v, want %v", got, answers)
+			}
+		})
 	}
 }

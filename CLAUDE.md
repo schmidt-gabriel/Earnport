@@ -560,7 +560,8 @@ Entradas and Saídas. The card payment ("PAGAMENTO DE FATURA") is one line, "Car
 "Faturas do cartão" ties it to the imported invoice (same amount first, then nearest
 month). An invoice with no payment there can be marked "Paga de outra forma" (`paid_elsewhere`); only
 a payment of its exact amount wins over the mark, which changes nothing on Geral. The
-broker's statement (XLSX, read by `lib/xlsx.ts` with browser APIs, no library)
+broker's statement (XLSX, read by `lib/xlsx.ts` with browser APIs, no library, or a CSV of
+the same columns, which `parseBrokerCsv` turns into the cells of a sheet, so both formats give the same rows)
 goes through the same endpoint with `account: "broker"` and feeds
 **Conta investimento** (`components/BrokerMovements.tsx`): idle balance, what was applied by kind and what
 was earned. Its period picker affects only "Movimentação" and opens on the latest year. Each page imports only its own file (shared pieces in `components/statements.tsx`); both show the
@@ -842,10 +843,10 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   "Movimentação" has its own filters (`filterMovements`): side and relation. They change
   nothing else on the page and survive a change of period.
 - **`lib/importFile.ts`** is what every import shares: `decodeText` (UTF-8, else Windows-1252, or UTF-16 with a BOM: never
-  `file.text()`; `decodeBackup` for the JSON), the checks of what the database would refuse (`calendarDay`, `checkLength`), told with the line of the file, and
+  `file.text()`; `decodeBackup` for the JSON), `readCsv` for quoted cells, the checks of what the database would refuse (`calendarDay`, `checkLength`), told with the line of the file, and
   `failureReason`. The backend answers 400 and 422 in Portuguese (`saveReason`), and only those messages are shown.
 - **An import dialog says what file it expects** (`ImportExample`): what to know about it and "Baixar exemplo", a CSV of invented
-  rows, or the columns of the broker's spreadsheet. It is closed on every opening, and opens by itself when a file is refused. The examples are
+  rows. It is closed on every opening, and opens by itself when a file is refused. The examples are
   static files (`frontend/public/exemplos`), as a home screen app on iOS may not save a file made in the browser. Their descriptions say "Exemplo",
   their days are next to each other (importing one by mistake replaces nothing) and a test feeds each to its parser.
 - **Config → Dados** holds everything about the data itself: backup JSON, the automatic copies, CSV per
