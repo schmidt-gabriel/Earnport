@@ -78,6 +78,7 @@ func Register(app core.App) {
 	app.Cron().MustAdd("autoRegister", "0 6 * * *", func() { runAutoRegister() })
 
 	registerCopies(app)
+	registerRates(app)
 
 	app.OnServe().Bind(&hook.Handler[*core.ServeEvent]{
 		Func: func(e *core.ServeEvent) error {
