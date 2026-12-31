@@ -65,6 +65,16 @@ server {
         add_header Cache-Control "no-cache";
     }
 
+    # The examples of the imports: always saved, never opened in place of the app.
+    location ^~ /exemplos/ {
+        add_header Content-Disposition attachment;
+        add_header Cache-Control "no-cache";
+        types { text/csv csv; }
+        charset utf-8;
+        charset_types text/csv;
+        try_files $uri =404;
+    }
+
     # Any other path with an extension is a file, not a page.
     location ~ \.\w+$ {
         try_files $uri =404;

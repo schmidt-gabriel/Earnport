@@ -1,0 +1,4 @@
+﻿Data,Lançamento,Descrição,Entrada,Saída,Saldo do dia
+02/03/2026,Pix,Pix recebido - Exemplo cliente,"R$ 1.800,00",-,"R$ 1.680,00"
+02/03/2026,Pix,Pix enviado - Exemplo fornecedor,-,"R$ 120,00","R$ 1.680,00"
+03/03/2026,Boleto,Boleto pago - Exemplo internet,-,"R$ 99,90","-R$ 99,90"

@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  COMPANY_EXAMPLE,
   NO_FILTER,
   PRO_LABORE,
   absentRecords,
@@ -25,13 +24,6 @@ import {
 import { PERSONAL_NOTES, type Expense, type ImportRecord, type ProfitDistribution, type TaxPeriod } from "../src/lib/types";
 
 const csv = (...lines: string[]) => ["Data,Lançamento,Descrição,Entrada,Saída,Saldo do dia", ...lines].join("\n");
-
-test("the import shows what it accepts", () => {
-  assert.deepEqual(parseCompanyCsv(COMPANY_EXAMPLE), [
-    { date: "2026-03-03 12:00:00.000Z", description: "Pix recebido - Fulano", amount: 800, balance: 0 },
-    { date: "2026-03-04 12:00:00.000Z", description: "Pix enviado - Beltrano", amount: -120, balance: 0 },
-  ]);
-});
 
 test("reads the statement, with cells that span lines", () => {
   const rows = parseCompanyCsv(

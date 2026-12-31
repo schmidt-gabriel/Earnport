@@ -2,21 +2,22 @@ import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   BROKER_COLUMNS,
-  STATEMENT_EXAMPLE,
   TRANSFER_STATUS,
+  parseBrokerCsv,
   parseBrokerRows,
   parseStatementCsv,
   statementGaps,
   type StatementRow,
   type TransferMatch,
 } from "../lib/account";
-import { COMPANY_EXAMPLE, parseCompanyCsv } from "../lib/companyAccount";
+import { parseCompanyCsv } from "../lib/companyAccount";
 import { isUnreachable } from "../lib/errors";
 import { decodeText, failureReason, unsureReason } from "../lib/importFile";
 import { reload } from "../lib/useCollection";
 import { brl, fmtDate, num, pb } from "../lib/pb";
 import { anchor } from "../lib/pending";
 import { useSubmit } from "../lib/useSubmit";
+import { refuseExample } from "../lib/examples";
 import { isZip, readXlsx } from "../lib/xlsx";
 import { ImportExample } from "./importing";
 import { newestFirst } from "../lib/period";
@@ -46,27 +47,27 @@ const ACCOUNTS = {
     collection: "account_transactions_invest",
     file: "Arquivo CSV",
     accept: ".csv,text/csv",
-    example: STATEMENT_EXAMPLE,
+    example: "exemplo-conta.csv" as const,
     hint: "Saídas com sinal de menos.",
   },
   company: {
     collection: "account_transactions",
     file: "Arquivo CSV",
     accept: ".csv,text/csv",
-    example: COMPANY_EXAMPLE,
+    example: "exemplo-conta-cnpj.csv" as const,
     hint: "Saldo do dia: entradas menos saídas do dia.",
   },
   broker: {
     collection: "broker_transactions_invest",
-    file: "Arquivo XLSX",
-    accept: ".xlsx",
-    example: undefined,
-    hint: `Planilha com as colunas ${new Intl.ListFormat("pt-BR").format(BROKER_COLUMNS)}.`,
+    file: "Arquivo Excel ou CSV",
+    accept: ".xlsx,.csv,text/csv",
+    example: "exemplo-conta-investimento.csv" as const,
+    hint: `Excel ou CSV, com as colunas ${new Intl.ListFormat("pt-BR").format(BROKER_COLUMNS)}.`,
   },
 };
 
-// The bank exports a CSV and the broker a spreadsheet. Each page takes only its
-// own, so the other's file is told where to go.
+// The broker exports a spreadsheet, and a CSV of the same columns does as well: which one
+// it is comes from the content. Each page takes only its own statement.
 async function readStatement(account: Account, file: File): Promise<StatementRow[]> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (account === "company") return parseCompanyCsv(decodeText(bytes));
@@ -74,7 +75,7 @@ async function readStatement(account: Account, file: File): Promise<StatementRow
     if (isZip(bytes)) throw new Error("Importe a planilha em Conta investimento.");
     return parseStatementCsv(decodeText(bytes));
   }
-  if (!isZip(bytes)) throw new Error("Envie o XLSX da corretora.");
+  if (!isZip(bytes)) return parseBrokerCsv(decodeText(bytes));
   let sheet;
   try {
     sheet = await readXlsx(bytes);
@@ -165,6 +166,7 @@ export function ImportModal({
     let rows: StatementRow[];
     try {
       rows = await readStatement(account, file);
+      refuseExample(ACCOUNTS[account].example, rows);
     } catch (e) {
       if (picked.current === file) setError(e instanceof Error ? e.message : "Não foi possível ler o arquivo.");
       return;
@@ -220,7 +222,7 @@ export function ImportModal({
         <Field label={ACCOUNTS[account].file}>
           <Input type="file" accept={ACCOUNTS[account].accept} disabled={saving} onChange={(e) => readFile(e.target.files?.[0])} />
         </Field>
-        {!parsed && <ImportExample csv={ACCOUNTS[account].example}>{ACCOUNTS[account].hint}</ImportExample>}
+        {!parsed && <ImportExample example={ACCOUNTS[account].example} refused={!!error}>{ACCOUNTS[account].hint}</ImportExample>}
         {parsed && first && last && (
           <div className="space-y-1 text-sm tabular-nums text-neutral-500 dark:text-neutral-400">
             <p>

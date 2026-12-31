@@ -135,7 +135,7 @@ The old `FABE_MASTER_*` variables remain accepted during migration.
   Config → Cartão para valer também para o cartão.
 - **Conta investimento** (`/pf/conta-investimento`): valor atual, aplicado e
   resultado da carteira por modalidade e por ativo, o que pode ser resgatado e a
-  movimentação da corretora. Importe o XLSX do extrato para ver o saldo parado,
+  movimentação da corretora. Importe o extrato, em XLSX ou em CSV com as mesmas colunas, para ver o saldo parado,
   para onde foi o dinheiro e o que não bate com a conta ou com os ativos
   cadastrados. O que o app não reconhece, como um resgate ou um imposto, vira a
   pergunta "De qual ativo?": basta um toque no título, no FII ou em "De nenhum", e dá para mudar depois.

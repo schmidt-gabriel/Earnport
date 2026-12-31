@@ -18,6 +18,8 @@ import {
 } from "../lib/money";
 import { dateLimits } from "../lib/period";
 import { useDialog } from "../lib/useDialog";
+import { CardIcon } from "./cardIcons";
+import { TopBarButton, useInTopBar, useMainButton } from "./topBar";
 
 export function Button({
   variant = "primary",
@@ -48,6 +50,8 @@ export function Button({
 // height does not depend on the subtitle, so nothing moves between pages: with
 // `center` it is one line that runs, where it has to, below the lists or the
 // actions, which end where it starts.
+// `children` is the main button of the page, which below lg stands in the top bar instead
+// (topBar.tsx).
 export function PageHeader({
   title,
   subtitle,
@@ -63,6 +67,7 @@ export function PageHeader({
   section?: boolean; // heads a part of a page instead of the page
   children?: ReactNode;
 }) {
+  const { inPage, inBar } = useMainButton(children, section);
   const heading = (
     <div className="min-w-0 sm:min-h-14">
       {section ? (
@@ -82,7 +87,8 @@ export function PageHeader({
       <div className="flex items-start gap-x-4 gap-y-3 max-sm:flex-wrap">
         <div className="min-w-0 flex-1">{heading}</div>
         {tools && <div className="max-sm:order-last max-sm:basis-full">{tools}</div>}
-        {children && <div className="shrink-0 max-lg:-mt-1">{children}</div>}
+        {inPage && <div className="shrink-0 max-lg:-mt-1">{inPage}</div>}
+        {inBar}
       </div>
     );
   return (
@@ -92,15 +98,22 @@ export function PageHeader({
         <div className="col-span-full row-start-2 min-w-0 @min-[61rem]:col-span-1 @min-[61rem]:col-start-2 @min-[61rem]:row-start-1 @min-[61rem]:-mt-1">
           {center}
         </div>
-        <div className="col-start-2 row-start-1 flex justify-end max-lg:-mt-1 @min-[61rem]:col-start-3">{children}</div>
+        <div className="col-start-2 row-start-1 flex justify-end max-lg:-mt-1 @min-[61rem]:col-start-3">{inPage}</div>
       </div>
+      {inBar}
     </div>
   );
 }
 
-// Adds a record: beside the title of its page and where the page is empty.
-export function AddButton({ children = "+ Adicionar", ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
-  return <Button type="button" className="whitespace-nowrap" {...props}>{children}</Button>;
+// Adds a record: beside the title of its page, or in the top bar, and where the page is empty.
+export function AddButton(props: ButtonHTMLAttributes<HTMLButtonElement>) {
+  if (useInTopBar())
+    return (
+      <TopBarButton {...props} name="Adicionar" icon={<CardIcon name="plus" size={16} className="" />}>
+        Adicionar
+      </TopBarButton>
+    );
+  return <Button type="button" className="whitespace-nowrap" {...props}>+ Adicionar</Button>;
 }
 
 // Heads a card. What heads a group of cards is a PageHeader with `section` or an h2 of

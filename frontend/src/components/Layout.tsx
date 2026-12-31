@@ -10,6 +10,7 @@ import { CHECK_FAILED, PendingProvider, usePending } from "../lib/usePending";
 import { useNumberFormat } from "../lib/useNumberFormat";
 import { configGroups } from "../pages/Config";
 import { CardIcon, type IconName } from "./cardIcons";
+import { TopBarPlace } from "./topBar";
 
 const { pj, pf } = ROUTES;
 
@@ -158,26 +159,33 @@ function PendingRow({ mode, collapsed }: { mode: Module; collapsed: boolean }) {
   );
 }
 
-// Each row that can create a record carries a "+" at its right edge, or the icon of the
-// import buttons where records come from a file. It is
-// hidden until the pointer is over the row (or the button takes keyboard
-// focus, so it stays reachable without a mouse) and goes solid on hover; a touch
-// screen always shows it. The count of what is pending gives it its place, or stands
-// beside it where it always shows. With a mouse, a name that needs its place is cut
-// only while it shows. It sits beside the link, not inside it, so the two targets stay separate.
+// The row of the page on screen carries, at its right edge, a faint "+" to create a record
+// or the icon of the import buttons where records come from a file. It stands beside the
+// count of what is pending. With a mouse there is no room for both, nor beside a long name:
+// it then takes the place while the pointer is over the row (or the button has the keyboard
+// focus). On a touch screen the other rows keep its place, so nothing moves with the
+// selection. It is beside the link, not inside it, so the two targets stay separate.
 // Collapsed, there is none.
 function NavRow({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const active = pathname === item.to;
   const count = usePending().countOf(item.to);
-  const create = (item.creates || item.imports) && !collapsed;
+  const place = (item.creates || item.imports) && !collapsed;
+  const create = place && active;
   const createName = item.imports ? `Importar ${item.imports} em ${item.label}` : `Novo registro em ${item.label}`;
+  const long = item.label.length > 20;
   const space = count
-    ? `pr-2 ${create ? "max-lg:pr-12 pointer-coarse:pr-9" : ""}`
-    : create
-      ? "pr-8 max-lg:pr-12 lg:pointer-fine:pr-2 lg:pointer-fine:group-hover:pr-8 lg:pointer-fine:group-has-[button:focus-visible]:pr-8 lg:pointer-fine:[&>span]:truncate"
-      : "pr-2";
+    ? `pr-2 ${place ? "max-lg:pr-12 pointer-coarse:pr-9" : ""}`
+    : !place
+      ? "pr-2"
+      : !create
+        ? "pr-8 max-lg:pr-12 lg:pointer-fine:pr-2"
+        : `pr-8 max-lg:pr-12 lg:pointer-fine:[&>span]:truncate ${
+            long
+              ? "lg:pointer-fine:pr-2 lg:pointer-fine:group-hover:pr-8 lg:pointer-fine:group-has-[button:focus-visible]:pr-8"
+              : ""
+          }`;
   return (
     <div className="group relative">
       <NavLink
@@ -204,10 +212,10 @@ function NavRow({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
           onClick={() => navigate(`${item.to}?new=1`)}
           aria-label={createName}
           title={createName}
-          className={`absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md p-1 opacity-0 transition max-lg:right-0 max-lg:p-3.25 pointer-coarse:opacity-60 group-hover:opacity-50 hover:opacity-100 focus-visible:opacity-100 ${
-            active
-              ? "text-white hover:bg-white/20 dark:text-neutral-900 dark:hover:bg-black/15"
-              : "text-neutral-500 hover:bg-neutral-200 dark:text-neutral-400 dark:hover:bg-neutral-700"
+          className={`absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-white opacity-30 transition hover:bg-white/20 hover:opacity-100 focus-visible:opacity-100 max-lg:right-0 max-lg:p-3.25 dark:text-neutral-900 dark:hover:bg-black/15 ${
+            count || long
+              ? "lg:pointer-fine:opacity-0 lg:pointer-fine:group-hover:opacity-30 lg:pointer-fine:hover:opacity-100 lg:pointer-fine:focus-visible:opacity-100"
+              : ""
           }`}
         >
           {item.imports ? (
@@ -423,6 +431,8 @@ function Drawer({ mode, back, onClose }: { mode: Module; back: string; onClose: 
 }
 
 // The same total in the top bar of a phone, a tap from the list. Not on the list itself.
+// Beside the main button of a page it is its icon with the count on the corner, as in the
+// collapsed sidebar.
 function PendingChip({ mode }: { mode: Module }) {
   const { status, total } = usePending();
   const { pathname } = useLocation();
@@ -432,12 +442,20 @@ function PendingChip({ mode }: { mode: Module }) {
   return (
     <Link
       to={to}
-      className="ml-auto flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg px-2 text-sm text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800"
+      data-pending
+      className="flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-lg px-2 text-sm text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800"
     >
-      {/* On the narrowest phones Voltar needs the room: the icon stands for the name. */}
-      {mode === "config" && <CardIcon name="checklist" className="min-[22rem]:hidden" />}
-      <span className={mode === "config" ? "max-[22rem]:sr-only" : ""}>{PENDING}</span>
-      <PendingBadge failed={failed} count={total} />
+      <span className="hidden items-center gap-1.5 group-has-[[data-place]:empty]/bar:flex">
+        {/* On the narrowest phones Voltar needs the room: the icon stands for the name. */}
+        {mode === "config" && <CardIcon name="checklist" className="min-[22rem]:hidden" />}
+        <span className={mode === "config" ? "max-[22rem]:sr-only" : ""}>{PENDING}</span>
+        <PendingBadge failed={failed} count={total} />
+      </span>
+      <span className="relative group-has-[[data-place]:empty]/bar:hidden">
+        <CardIcon name="checklist" size={22} className="" />
+        <span className="sr-only">{PENDING} </span>
+        <PendingBadge failed={failed} count={total} corner className="-right-2.5! -top-2!" />
+      </span>
     </Link>
   );
 }
@@ -490,10 +508,11 @@ function Shell() {
   // outlines even when it was tapped. Only the keyboard should see that.
   const [tapped, setTapped] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
+  const [place, setPlace] = useState<HTMLElement | null>(null); // of the page's main button
   const page = pageName(pathname) ?? "Earnport";
   return (
     <div className="min-h-screen bg-neutral-50 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
-      <header className="sticky top-0 z-30 flex h-[calc(4rem+env(safe-area-inset-top))] items-center gap-1 border-b border-neutral-200 bg-white pl-[calc(0.875rem+env(safe-area-inset-left))] pr-2 pt-[env(safe-area-inset-top)] lg:hidden dark:border-neutral-800 dark:bg-neutral-900">
+      <header className="group/bar sticky top-0 z-30 flex h-[calc(4rem+env(safe-area-inset-top))] items-center gap-1 border-b border-neutral-200 bg-white pl-[calc(0.875rem+env(safe-area-inset-left))] pr-2 pt-[env(safe-area-inset-top)] lg:hidden dark:border-neutral-800 dark:bg-neutral-900">
         <button
           ref={menuButton}
           type="button"
@@ -538,7 +557,10 @@ function Shell() {
           </p>
           <p className="truncate font-medium leading-6">{page}</p>
         </div>
-        <PendingChip mode={mode} />
+        <div className="ml-auto flex shrink-0 items-center gap-1">
+          <PendingChip mode={mode} />
+          <div ref={setPlace} data-place className="empty:hidden" />
+        </div>
       </header>
       {menu && <Drawer mode={mode} back={back} onClose={() => setMenu(false)} />}
       <div className="flex">
@@ -567,7 +589,9 @@ function Shell() {
         </aside>
 
         <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
-          <Outlet key={numberFormat} />
+          <TopBarPlace value={place}>
+            <Outlet key={numberFormat} />
+          </TopBarPlace>
         </main>
       </div>
     </div>

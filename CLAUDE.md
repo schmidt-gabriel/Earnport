@@ -296,7 +296,9 @@ never in the sidebar: two lists, the years and the months of the selected one, o
 on the page. Every page heads with `PageHeader` (`components/ui.tsx`), the only place that lays this out:
 title on the left, lists in the middle, actions on the right. The header's own width decides, with one
 threshold for every page: the lists sit on the title's line or, where that does not fit, on a line right
-below it. On a phone each list has its own line, so the year stays in sight while the months scroll. A period is
+below it. On a phone they share that line, smaller but 40px tall, and each scrolls sideways by itself, fading where there is
+more: the years in the width of two and a half (one year takes its own), the months in the rest. What is selected is brought into
+sight, or, with the whole year, the current month or else the latest with data. A period is
 one string, "2026" or "2026-03" (`isMonth` in `lib/period.ts`, pure), which the dates in it start with.
 No month selected is the whole year, clicking the selected month clears it, and choosing a year shows
 all of it. The subtitle starts with what is shown, in words (`periodLabel`): "Dezembro de 2026" or
@@ -558,7 +560,8 @@ Entradas and Saídas. The card payment ("PAGAMENTO DE FATURA") is one line, "Car
 "Faturas do cartão" ties it to the imported invoice (same amount first, then nearest
 month). An invoice with no payment there can be marked "Paga de outra forma" (`paid_elsewhere`); only
 a payment of its exact amount wins over the mark, which changes nothing on Geral. The
-broker's statement (XLSX, read by `lib/xlsx.ts` with browser APIs, no library)
+broker's statement (XLSX, read by `lib/xlsx.ts` with browser APIs, no library, or a CSV of
+the same columns, which `parseBrokerCsv` turns into the cells of a sheet, so both formats give the same rows)
 goes through the same endpoint with `account: "broker"` and feeds
 **Conta investimento** (`components/BrokerMovements.tsx`): idle balance, what was applied by kind and what
 was earned. Its period picker affects only "Movimentação" and opens on the latest year. Each page imports only its own file (shared pieces in `components/statements.tsx`); both show the
@@ -781,8 +784,8 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   repeats it.
   The cards live in `components/OverviewSections.tsx`, one component each so the page
   can interleave them. Creating records is not a button row on the page: each sidebar
-  entry that owns a collection carries a "+" that only shows while the pointer is on
-  that row (or the button has keyboard focus; always on a touch screen) and opens the page with `?new=1`.
+  entry that owns a collection carries a faint "+" while it is the page on screen, not rendered on the others, which opens
+  the page with `?new=1`. With a mouse, beside a count or a long name, it only shows while the pointer is on the row or it has the keyboard focus.
   Where that opens an import (both Conta, Cartão, Conta investimento) it is the `fileUp` icon instead, as in the page's own
   `ImportButton` (`components/importing.tsx`): `imports` instead of `creates` in `NAV`.
   It is kept dense on purpose: a number that needs a paragraph of context (the R$600k
@@ -840,10 +843,13 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   "Movimentação" has its own filters (`filterMovements`): side and relation. They change
   nothing else on the page and survive a change of period.
 - **`lib/importFile.ts`** is what every import shares: `decodeText` (UTF-8, else Windows-1252, or UTF-16 with a BOM: never
-  `file.text()`; `decodeBackup` for the JSON), the checks of what the database would refuse (`calendarDay`, `checkLength`), told with the line of the file, and
+  `file.text()`; `decodeBackup` for the JSON), `readCsv` for quoted cells, the checks of what the database would refuse (`calendarDay`, `checkLength`), told with the line of the file, and
   `failureReason`. The backend answers 400 and 422 in Portuguese (`saveReason`), and only those messages are shown.
-- **An import dialog shows the file it expects** (`ImportExample`): a CSV of two invented rows, or the columns of the
-  broker's spreadsheet. Each lives beside its parser in `lib/` and a test feeds it to the parser, so they change together.
+- **An import dialog says what file it expects** (`ImportExample`): what to know about it and "Baixar exemplo", a CSV of invented
+  rows. It is closed on every opening, and opens by itself when a file is refused. The examples are
+  static files (`frontend/public/exemplos`), as a home screen app on iOS may not save a file made in the browser. Their descriptions say "Exemplo",
+  a statement has only two dates (so importing it by mistake removes nothing stored) and a test feeds each to its parser.
+  A file with only rows of the page's example is refused (`refuseExample`, `lib/examples.ts`), as imported rows cannot be deleted in the app.
 - **Config → Dados** holds everything about the data itself: backup JSON, the automatic copies, CSV per
   collection (`GET /api/export/collections`) and the link to the PocketBase Admin (`/_/`).
 - **Charts** are hand-rolled SVG in `components/charts.tsx` (columns grouped/stacked,
@@ -906,8 +912,9 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   scrolled to and focused; an id that is gone leaves just the period.
 - Every delete asks first, naming the item (what it is and its date or amount, never "este registro"): `confirmDelete` in `lib/confirm.ts`.
 - **One standard for every page.** A new page takes these pieces; a rule that does not fit changes here first, not on one page.
-  - *Header:* `PageHeader` (`PeriodHeader` with a period). What adds stands beside the title, at the top right, on the
-    phone too: `AddButton` ("+ Adicionar") or `ImportButton` for a file. What only
+  - *Header:* `PageHeader` (`PeriodHeader` with a period). What adds is its child, one button: `AddButton` ("+ Adicionar") or
+    `ImportButton` for a file. It stands beside the title from `lg` up and, below it, only in the top bar, where `PageHeader` sends it
+    (`components/topBar.tsx`): icon and word, or the icon alone on a phone under 384px with something pending. Beside it "Pendências" is its icon and count. What only
     changes the view (`SortSelect`), or changes every record at once ("Atualizar cotações"), is `tools`. The tab says "Conta · CPF · Earnport" (`Shell` in `Layout.tsx`, from `PAGE_NAME`).
   - *Titles by role:* page `text-2xl`, group of cards `text-lg`, card `CardTitle` (`as="h3"` inside a group that has an h2), a record on its own card `text-base`. Figures
     on top of a page are `StatCards`, with an icon each: four in a row, five as two and a last row of three (`inColumns`). Config sections

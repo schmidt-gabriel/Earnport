@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  CARD_EXAMPLE,
   addMonths,
   barParts,
   categoryOf,
@@ -23,13 +22,6 @@ import { purchase } from "./helpers";
 
 const HEADER = "Data;Estabelecimento;Portador;Valor;Parcela";
 const csv = (...lines: string[]) => [HEADER, ...lines].join("\n");
-
-test("the import shows what it accepts", () => {
-  assert.deepEqual(parseCardCsv(CARD_EXAMPLE), [
-    { date: "2026-03-05", merchant: "PADARIA SOL", holder: "FULANO", amount: 35.9, installment: 0, installments: 0 },
-    { date: "2026-03-06", merchant: "LOJA LUA", holder: "FULANO", amount: 120, installment: 2, installments: 6 },
-  ]);
-});
 
 test("reads the invoice, without the payment of the previous one", () => {
   const rows = parseCardCsv(

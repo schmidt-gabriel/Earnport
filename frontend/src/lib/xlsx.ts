@@ -63,3 +63,6 @@ export async function readXlsx(bytes: Uint8Array<ArrayBuffer>): Promise<Cell[][]
 // 46370 -> "2026-12-14"
 export const serialToDate = (serial: number) =>
   new Date(Date.UTC(1899, 11, 30) + Math.floor(serial) * 86_400_000).toISOString().slice(0, 10);
+
+// And back.
+export const dateToSerial = (day: string) => (Date.parse(day) - Date.UTC(1899, 11, 30)) / 86_400_000;

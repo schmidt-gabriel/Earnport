@@ -10,9 +10,9 @@ import {
   type CardInvoice,
   type CardTransaction,
 } from "./card";
-import { MAX_DESCRIPTION, calendarDay, checkLength } from "./importFile";
+import { MAX_DESCRIPTION, calendarDay, checkLength, readCsv } from "./importFile";
 import { isPersonalDistribution } from "./types";
-import { serialToDate, type Cell } from "./xlsx";
+import { dateToSerial, serialToDate, type Cell } from "./xlsx";
 
 export interface StatementRow {
   date: string; // "YYYY-MM-DD HH:MM:SS.000Z", the bank's own wall clock
@@ -58,11 +58,6 @@ const follows = (previous: StatementRow, next: StatementRow) =>
   cents(previous.balance) + cents(next.amount) === cents(next.balance);
 
 const continuous = (rows: StatementRow[]) => rows.every((r, i) => i === 0 || follows(rows[i - 1], r));
-
-// What the import shows as the expected file.
-export const STATEMENT_EXAMPLE = `Data;Hora;Descricao;Valor;Saldo
-01/03/2026;09:15:00;Pix recebido de Fulano;500,00;1.500,00
-02/03/2026;18:40:12;Pix enviado para Padaria Sol;-35,90;1.464,10`;
 
 // Reads the bank's CSV (Data;Hora;Descricao;Valor;Saldo) and returns it oldest
 // first, whatever the order in the file. Each balance has to follow from the one
@@ -145,6 +140,54 @@ export function parseBrokerRows(sheet: Cell[][]): StatementRow[] {
   }
   if (!rows.length) throw new Error("Nenhum lançamento na planilha.");
   return oldestFirst(rows);
+}
+
+// Reads the same columns from a CSV, separated by ";" or ",", as the cells the spreadsheet
+// would have: from there on parseBrokerRows does it all, so the same statement gives the
+// same rows in both formats. "R$" may be missing from the header.
+export function parseBrokerCsv(text: string): StatementRow[] {
+  const named = (cell: string) => BROKER_COLUMNS.find((c) => merchantKey(c).split(" (")[0] === merchantKey(cell).split(" (")[0]);
+  const found = ([";", ","] as const).flatMap((separator) => {
+    const rows = readCsv(text, separator);
+    const top = rows.findIndex(({ cells }) => BROKER_COLUMNS.every((c) => cells.some((cell) => named(cell) === c)));
+    return top < 0 ? [] : [rows.slice(top)];
+  })[0];
+  if (!found) throw new Error("Arquivo sem as colunas Liquidação, Lançamento, Valor e Saldo.");
+  const header = found[0].cells.map((c) => named(c) ?? c);
+  const [iDate, iDescription, iAmount, iBalance] = BROKER_COLUMNS.map((c) => header.indexOf(c));
+  const money = (cell = "") => {
+    const value = cell.replace(/[R$\s]/g, "");
+    if (/^-?(\d+|\d{1,3}(\.\d{3})+)(,\d{1,2})?$/.test(value)) return Number(value.replace(/\./g, "").replace(",", "."));
+    return /^-?\d+\.\d{1,2}$/.test(value) ? Number(value) : NaN;
+  };
+  const dateOf = (cell = "") => cell.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+
+  const sheet: Cell[][] = [header];
+  for (const [i, { line, cells }] of found.entries()) {
+    if (!i) continue;
+    // The table ends at a row with neither, as in the spreadsheet, but one with more of the
+    // statement below it is a mistake, not the end.
+    if (!cells[iDate] && !cells[iAmount]) {
+      const next = found.slice(i + 1).find((r) => r.cells.some(Boolean));
+      if (next && dateOf(next.cells[iDate])) throw new Error(`Linha ${line} do CSV sem data nem valor no meio do extrato.`);
+      break;
+    }
+    const where = `Linha ${line}`;
+    const day = dateOf(cells[iDate]);
+    const [amount, balance] = [money(cells[iAmount]), money(cells[iBalance])];
+    // More cells than columns: an unquoted decimal comma in a file separated by commas.
+    if (!day || !cells[iDescription] || Number.isNaN(amount) || Number.isNaN(balance) || cells.slice(header.length).some(Boolean)) {
+      throw new Error(`${where} do CSV não foi reconhecida.`);
+    }
+    checkLength(where, "descrição", cells[iDescription].replace(/\s+/g, " "), MAX_DESCRIPTION);
+    const row: Cell[] = [...cells];
+    row[iDate] = dateToSerial(calendarDay(where, day[1], day[2], day[3]));
+    row[iAmount] = amount;
+    row[iBalance] = balance;
+    sheet.push(row);
+  }
+  if (sheet.length < 2) throw new Error("Nenhum lançamento no CSV.");
+  return parseBrokerRows(sheet);
 }
 
 const isReturned = (description: string) => /DEVOLVID|ESTORN/.test(merchantKey(description));

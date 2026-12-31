@@ -2,7 +2,7 @@
 // to among the records of the CNPJ side. Pure, no React/IO.
 import { cents, type StatementRow } from "./account";
 import { addMonths, merchantKey } from "./card";
-import { MAX_DESCRIPTION, calendarDay, checkLength } from "./importFile";
+import { MAX_DESCRIPTION, calendarDay, checkLength, readCsv } from "./importFile";
 import { fmtDate, monthYear } from "./period";
 import {
   IRRF_START_YEAR,
@@ -44,43 +44,13 @@ export interface CompanyRule {
 
 const HEADERS = ["DATA", "LANCAMENTO", "DESCRICAO", "ENTRADA", "SAIDA", "SALDO DO DIA"];
 
-// What the import shows as the expected file.
-export const COMPANY_EXAMPLE = `Data,Lançamento,Descrição,Entrada,Saída,Saldo do dia
-03/03/2026,Pix,Pix recebido - Fulano,"R$ 800,00",-,"R$ 800,00"
-04/03/2026,Pix,Pix enviado - Beltrano,-,"R$ 120,00","-R$ 120,00"`;
-
-// Comma separated, with quoted cells that may span lines. `line` is where the row
-// starts in the file.
-function readCsv(text: string): { line: number; cells: string[] }[] {
-  const rows: { line: number; cells: string[] }[] = [{ line: 1, cells: [] }];
-  let line = 1;
-  let cell = "";
-  let quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (ch === "\n") line++;
-    if (quoted) {
-      if (ch !== '"') cell += ch;
-      else if (text[i + 1] === '"') cell += text[++i];
-      else quoted = false;
-    } else if (ch === '"') quoted = true;
-    else if (ch === "," || ch === "\n") {
-      rows.at(-1)!.cells.push(cell.trim());
-      cell = "";
-      if (ch === "\n") rows.push({ line, cells: [] });
-    } else cell += ch;
-  }
-  if (cell || rows.at(-1)!.cells.length) rows.at(-1)!.cells.push(cell.trim());
-  return rows.filter((r) => r.cells.some(Boolean));
-}
-
 // Reads Data,Lançamento,Descrição,Entrada,Saída,Saldo do dia. Despite its name
 // the last column is what moved in the day, so every day has to add up to it and
 // a file with a missing or changed row is refused. Rows the bank marks as "[Não
 // contabilizado]" (returned boletos) never moved money and are left out. Throws a
 // message ready for the user.
 export function parseCompanyCsv(text: string): StatementRow[] {
-  const [header, ...lines] = readCsv(text.replace(/^\uFEFF/, ""));
+  const [header, ...lines] = readCsv(text, ",").filter((r) => r.cells.some(Boolean));
   if (HEADERS.some((h, i) => merchantKey(header?.cells[i] ?? "") !== h)) {
     throw new Error("Envie o CSV do extrato da conta CNPJ.");
   }
