@@ -10,6 +10,7 @@ import {
   type CardInvoice,
   type CardTransaction,
 } from "./card";
+import { MAX_DESCRIPTION, calendarDay, checkLength } from "./importFile";
 import { isPersonalDistribution } from "./types";
 import { serialToDate, type Cell } from "./xlsx";
 
@@ -87,15 +88,17 @@ export function parseStatementCsv(text: string): StatementRow[] {
     if (!line.trim()) return;
     const c = cells(line);
     const date = c[iDate]?.match(/^(\d{2})\/(\d{2})\/(\d{2}|\d{4})$/);
-    const time = c[iTime]?.match(/^\d{2}:\d{2}:\d{2}$/);
+    const time = c[iTime]?.match(/^([01]\d|2[0-3]):[0-5]\d:[0-5]\d$/);
     const description = c[iDescription];
     const amount = money(c[iAmount]);
     const balance = money(c[iBalance]);
+    const where = `Linha ${i + 2}`;
     if (!date || !time || !description || Number.isNaN(amount) || Number.isNaN(balance)) {
-      throw new Error(`Linha ${i + 2} do CSV não foi reconhecida.`);
+      throw new Error(`${where} do CSV não foi reconhecida.`);
     }
-    const year = date[3].length === 2 ? `20${date[3]}` : date[3];
-    rows.push({ date: `${year}-${date[2]}-${date[1]} ${time[0]}.000Z`, description, amount, balance });
+    const day = calendarDay(where, date[1], date[2], date[3].length === 2 ? `20${date[3]}` : date[3]);
+    checkLength(where, "descrição", description, MAX_DESCRIPTION);
+    rows.push({ date: `${day} ${time[0]}.000Z`, description, amount, balance });
   });
   if (!rows.length) throw new Error("Nenhum lançamento no CSV.");
 
@@ -127,12 +130,15 @@ export function parseBrokerRows(sheet: Cell[][]): StatementRow[] {
   for (const row of sheet.slice(top + 1)) {
     const [date, description, amount, balance] = [row[iDate], row[iDescription], row[iAmount], row[iBalance]];
     if (date == null && amount == null) break;
-    if (typeof date !== "number" || typeof description !== "string" || typeof amount !== "number" || typeof balance !== "number") {
-      throw new Error(`Lançamento ${rows.length + 1} da planilha não foi reconhecido.`);
+    const where = `Lançamento ${rows.length + 1}`;
+    const text = typeof description === "string" ? description.replace(/\s+/g, " ").trim() : "";
+    if (typeof date !== "number" || !text || typeof amount !== "number" || typeof balance !== "number") {
+      throw new Error(`${where} da planilha não foi reconhecido.`);
     }
+    checkLength(where, "descrição", text, MAX_DESCRIPTION);
     rows.push({
       date: `${serialToDate(date)} 12:00:00.000Z`,
-      description: description.replace(/\s+/g, " ").trim(),
+      description: text,
       amount: cents(amount) / 100,
       balance: cents(balance) / 100,
     });

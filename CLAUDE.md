@@ -18,10 +18,12 @@ The UI uses "Earnport · CNPJ" and "Earnport · CPF".
   react-router. PocketBase JS SDK for data.
 - **Deploy:** Docker Compose (backend `:8090`, frontend `:5173`).
   `frontend/Dockerfile` is multi-stage: the default target is the production
-  image (nginx serving the built SPA, ~78MB) and `--target dev` is the Vite dev
+  image (nginx serving the built SPA, ~100MB) and `--target dev` is the Vite dev
   server used by docker-compose. Both listen on 5173 and proxy `/api` and `/_`
   to `$EARNPORT_BACKEND_URL`, so the two are interchangeable. CI pushes the default
-  (nginx) target; the nginx proxy config lives in `frontend/nginx.conf.template`.
+  (nginx) target; the nginx proxy config lives in `frontend/nginx.conf.template`. It runs as `nginx`, not root,
+  and resolves the backend's name while serving, so recreating only the backend needs no restart. The backend
+  runs as root: the existing volume belongs to it.
 
 ## Monorepo layout
 
@@ -36,7 +38,10 @@ backend/
     api/                        # custom endpoints + record hooks
       tax.go                    # /api/tax/compute, /api/tax/lock|unlock, /api/fx, Register()
       tax_periods.go            # quarterly assessment + auto-lock state machine
-      export.go                 # /api/export/* and /api/import/backup
+      export.go                 # /api/export/*: `exportable` lists every collection and its name on the screen
+      import.go                 # /api/import/backup: preview, overwrite, append
+      copies.go                 # automatic copies of the database (daily, before migrations and imports)
+      session.go                # the master login of the environment, 401 for a dead session
       autoregister.go           # auto-debited recurring services post their expense
       notify.go                 # webhook: maturity notices and the test
       pending.go                # webhook: weekly count of what is pending
@@ -55,17 +60,22 @@ frontend/
                                 # card (invoice CSV, category inference),
                                 # coverage (months not imported in full), forecast,
                                 # yearFigures (CNPJ totals of a year and what Comparativo charts),
-                                # taxes (IRRF by month and the next payment of Impostos),
+                                # taxes (IRRF by month, the next payment, which DARFs were paid and what Impostos asks to check), useTaxYear (the
+                                # assessment of a year and the DARFs, the only place that asks for them),
                                 # pending (what every page flags, one list), pendingLists (what it reads),
                                 # pendingBundle (the same rules for the backend),
-                                # labels (names at the end of the lines of a chart), confirm (before deleting)
-  src/components/               # ui primitives, Layout,
+                                # labels (names at the end of the lines of a chart), confirm (before deleting),
+                                # distributions (IRRF of a month when one of its records changes),
+                                # useSubmit (saving and deleting; its rules in submit, pure), errors (what went wrong, in words),
+                                # load (loading, failed or ready), useDialog, session, useSession
+  src/components/               # ui primitives, loading (LoadCard, LoadNotice), Layout,
                                 # OverviewSections (year strip + month cards of
                                 # the landing page), CompanyHeader (period of
                                 # the CNPJ pages), charts (SVG chart kit),
                                 # invest (CPF: reference rates + position card)
   tests/                        # of the pure modules in src/lib, one file per module
 docker-compose.yml, Makefile      # data backup lives OUTSIDE the repo (see below)
+docker-compose.example.yml        # production, with the images CI publishes
 ```
 
 ## Running
@@ -91,8 +101,9 @@ The frontend tests use node's own runner and need no `npm install`; `tests/resol
 imports without extension. They cover the pure modules only: no React, no browser. **A rule changed in
 `src/lib/` comes with a case in `frontend/tests/`**, always with invented data (the repo is public) and
 no dependence on today's date or the time zone. `tsc` does not check them, as that would need
-`@types/node`. `.github/workflows/test.yml` runs everything on each PR and on main, the frontend in UTC
-and in São Paulo time; `docker-publish.yml` does not wait for it.
+`@types/node`. `.github/workflows/test.yml` runs everything, the frontend in UTC and in São Paulo time: by
+itself on each PR and, on main, called by `docker-publish.yml`, which publishes the images only if it passes,
+as `:latest` and as the commit's full sha.
 
 **The rules of Pendências run in two places**: the browser and, for the weekly notice, the backend. After changing
 anything `lib/pending.ts` reaches, run `npm run bundle:pending` in `frontend/` and commit what it writes: `bundle.js`
@@ -113,23 +124,48 @@ That same email/password logs into both the admin (`:8090/_/`) and the app UI
 
 To skip that step entirely, set **`EARNPORT_MASTER_EMAIL`** and
 **`EARNPORT_MASTER_PASSWORD`**. The old `FABE_MASTER_*` names remain accepted
-during migration. On every startup `main.go` upserts a superuser with those
-credentials (password kept in sync). Leave them unset to disable.
+during migration. The backend creates that superuser on the first start and applies the values **once each**
+(`internal/api/session.go`): the hash of the last pair applied stays in PocketBase's own `_params` table, so a
+restart with the same values touches nothing. Sessions stay, and an email or password changed in Config > Usuário is
+not undone. **Way back in after a lost password:** put a new value in `EARNPORT_MASTER_PASSWORD` and restart; a value
+already applied does nothing. With a single superuser the values go to it, email included, whatever it was changed to in
+the app; with several, to the one of that email, created if missing. The first start of a version without that mark still
+applies the values if they differ from the login. Leave them unset to disable. Importing a JSON backup touches neither the
+login nor that mark. Restoring a copy (zip) brings back both as they were: the email and password of that day, or the
+environment's when its value is newer.
+
+A login lasts 24 hours from its last renewal. `useSession` (`lib/useSession.ts`) renews it on load, every 10 minutes
+in use and on coming back to the app, and goes to Login when the token is dead, in every tab. Only an answer 401 ends a session,
+never the lack of one: PocketBase takes a dead token as a visitor and answers lists with an empty 200, so
+`RefuseDeadSessions` turns that into 401, for the records and the batch only: login, health, the admin and the page stay public.
 
 ### Working with data / resetting
 
 Real data (2023-2026) lives outside the repo in
-`/Users/gabriel/Documents/Work/CNPJ/backup.json` (gitignored patterns cover it).
+a `backup.json` that the owner keeps (gitignored patterns cover it).
 After tests that mutate data, reload it: Config → Dados → Importar backup →
 Sobrescrever tudo (upload `backup.json`), or:
 
 ```bash
 curl -s -X POST "http://localhost:8090/api/import/backup?mode=overwrite" \
   -H "Authorization: $TOKEN" -H "Content-Type: application/json" \
-  --data-binary @/Users/gabriel/Documents/Work/CNPJ/backup.json
+  --data-binary @/path/to/backup.json
 ```
 
 Regenerate it from the running DB: `GET /api/export/backup` piped to the file.
+
+**What an import accepts** (`api/import.go`): a file with every collection the first export already wrote (`backupCore`),
+each a list, and at least one record, in UTF-8 (`decodeBackup`, no fallback to another encoding). Newer collections may be missing; ones since dropped are ignored and named in the
+preview. Anything else is refused before a record is touched. `mode=preview` writes nothing and answers what the file
+holds against what is stored and, from an append rolled back (`tryAppend`), how many of each kind it would add or why it would fail. After any import the settings of both sides exist (`EnsureSettings`).
+
+- Both make a copy of the database first (see **Copies**) and do not start without it. The dialog asks to confirm either, and
+  warns when an append would nearly double a kind (`backupGain`: 80% or more of five or more records).
+- **Append** never changes what is stored: a record is skipped when its id is there, or its unique key (`uniqueKeys`: the
+  settings are one record, a quarter's taxes, ticker, invoice month, the name of a rule), and what refers to it hangs from the stored
+  one. Statement rows and dividends get new ids on every reimport, so they are compared by content (`rowKeys`), equal
+  ones counted. An invoice that has purchases stored takes none from the file. A new unique index needs a line in `uniqueKeys` (a
+  test checks), and a new collection one in `exportable`.
 
 A backup from before the company's CNPJ number was dropped still carries `settings.cnpj`, and one from before the
 typed account balance was dropped `settings_invest.account_balance` and `account_balance_at`: the import ignores them,
@@ -143,6 +179,20 @@ become inactive platforms, listed on stderr:
 ```bash
 cd backend && go run ./cmd/platformids < old.json > new.json
 ```
+
+### Copies
+
+`api/copies.go` makes PocketBase zips of the whole database in `pb_data/backups`: every day at 05:00 (or in the background at the
+next start when 24h have passed, once the server is up; 7 kept), before pending migrations of the app or of PocketBase and before a
+backup is imported. Of these two kinds the latest 3 always stay and older ones for 30 days, up to 500 MB per kind; over that the
+middle ones go before the oldest, which is the state before a series of imports (`staleCopies`). Each kind is pruned after a copy
+of its own succeeds. A copy is known by its exact name, time included (`parseCopyName`), never by the time of the file, so any
+other zip is never touched. The name of the one before migrations ends with a hash of the database: when the latest has the same
+one none is made, so a migration that fails at every start leaves a single copy. The copy
+before migrations runs in `OnBootstrap`, before the database is opened, and is the only one the start waits for. A
+copy that fails is logged ("COPY FAILED") and shown in Config → Dados until a copy succeeds, except the one before migrations, told until the app
+restarts; it stops an import but not the start. They hold the login and the webhook, so only `/api/backups` hands them out, to a superuser. Restoring and
+moving the folder to another disk: README.
 
 **`sample_data.json`** (in the repo root) is a small synthetic dataset in the same
 format, for testing without touching real numbers. It covers both sides of the
@@ -253,11 +303,13 @@ year): Geral on the current month, or the latest one with data (`currentOrLatest
 invoice (`latestMonth`).
 
 The CNPJ pages use it through `components/CompanyHeader.tsx`, over one period they all share;
-a load always starts on the current month. Remessas, Notas Fiscais, Despesas and Conta
+a load always starts on the current month. The years and months offered also include any a record of the CNPJ side is
+dated in (`periodOptions`), so one dated ahead or mistyped can be reached. Remessas, Notas Fiscais, Despesas and Conta
 list the whole year or one month; Distribuição de Lucros and Impostos are `annual` and offer only
 the years. Comparativo has no picker and ignores the period. The CNPJ Geral (`monthly`) always has a month selected, that of its cards: in a whole year,
 the current one (December in a past year), which is only shown and never written into the shared
-period, and clicking it does not clear it. With no month selected Despesas offers only the current month's recurring services.
+period, and clicking it does not clear it. With no month selected Despesas offers only the current month's recurring services. While the lists load, or when one fails, Geral and Impostos say so
+(`LoadCard`) instead of showing zeros.
 
 **Config** (everything under `/config`) is a third module that belongs to neither side: the
 switch shows with nothing selected, and visiting it never changes the remembered side. While in it, the Config item of
@@ -426,7 +478,13 @@ same layout as Cartão (shared pieces in `components/spending.tsx`), except that
 latest year. `lib/account.ts` (pure) parses it and refuses a file whose
 balances do not follow from one row to the next. `POST /api/account/import` replaces everything stored between the file's
 first and last transactions: the bank exports the last 90 days, so files overlap, and a
-transaction that comes back keeps its own category. A jump in the stored balances shows
+transaction that comes back keeps its own category. On the first and last date of the file (for the CNPJ and the
+broker a whole day) what is stored and not in it stays, as the file may have been cut partway through that day; on
+the dates between, it goes. Equal rows are paired in order, one mark each, and a row of the same date, amount and balance is the
+same with its description corrected. The CNPJ's bank gives no balance: there it is a correction only when one row is left on
+each side for that date and amount and the descriptions are alike (`sameDescription`: equal but for case, accents and
+punctuation, or one with more words at its end); otherwise they are two payments. So an entry the bank took back on that first or last day stays until a file covers the day in
+full, with days on both sides. `/api/account/import/preview` tells all this in the dialog before anything is written. A jump in the stored balances shows
 "Faltam lançamentos". Categories resolve as on the card, except that rules are per
 direction (paying someone and being paid by them are apart); a returned Pix reduces the
 side it undoes. Utilities are "Água", "Luz" and "Contas da casa" (gas, condominium), inferred
@@ -487,9 +545,31 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   `backend/internal/tax`.
 - **Quarterly DARF due date:** last business day of the month after the quarter end
   (T1→30/04, T2→31/07, T3→31/10, T4→31/01). Quarters auto-lock on their due date
-  (snapshot frozen); "Destravar" reopens for correction. No manual pre-locking.
+  (snapshot frozen); "Destravar" reopens for correction and "Travar" closes it again, with the
+  revenue of that moment. No manual pre-locking: "Travar" only shows on a reopened one.
+  A locked quarter does not follow its invoices: `live_revenue` comes beside `revenue`, and one that
+  differs is "Receita mudou" on Impostos and in Pendências, settled by reopening and locking it. One left
+  reopened is a line too ("Destravado"). There is one snapshot per quarter (unique index); overwriting with a
+  backup that has the same quarter twice keeps the one updated last (`keepOnePeriod`).
   It is `GET /api/tax/compute` that locks, for the year asked and only quarters with revenue and
   no record; `preview=true` returns the same without writing.
+- **Which DARFs were paid** (`settleDarfs` in `lib/taxes.ts`, pure): the payments are the tax expenses plus what the
+  statement shows as paid to the tax authority without one, never the assessment. What was paid is rarely the
+  forecast to the cent: the IRPJ may be paid at the full presumption (the base of the CSLL), with interest or over
+  another revenue. So one that names its tax (IRPJ, CSLL, IRRF, "DARF 1841") may be up to 2,5 times more or less
+  than the forecast, and one that does not from half to one and a half of it, the closest first. Paid after the next
+  DARF it had interest, so it is never less than the forecast. A DARF not due yet is settled only by its
+  name or its amount (5%), after the ones past due, or a late payment would pass for an early one.
+  - IRPJ and CSLL paid at once count for both; one DARF may be in 2 or 3 parts that add up to it (without a
+    name, of R$1.000 or more, the least an instalment may be). Names swapped between the two follow the amounts.
+  - A complement ("COMPL" in the name, "IRPJ COMPL" in the notes if they say no more about it, or named along with another tax after the due date) never settles a DARF: it
+    adds to what the last one due had paid. INSS, DCTFWEB, TFE and the like never count.
+  - Past due without a payment it is "Sem pagamento" on Impostos and in Pendências, once the statement goes past
+    the due date (without a statement, the day after). One left behind is waited for 15 days, as "Falta importar"
+    tells it too. A quarter reopened is compared with its old figures; one never locked with 1% of its revenue.
+  - Silent on purpose: due over a year ago, under R$10, entered as "a pagar" (Despesas tells it), and a payment
+    without a name of about its amount, which may be of another tax.
+  - "Próximos pagamentos" on Geral shows those due in the month of the cards, with what was paid once it was, if known.
 - **IRRF alta renda (Lei 15.270/2025, from 2026 on):** profit distribution above
   R$50k/month to the same PF is taxed 10% on the **full month's amount** (DARF cód.
   1841), recolhido até o dia 20 do mês seguinte, ou o dia útil anterior.
@@ -497,10 +577,12 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   accrued through 2025 are exempt. Only applies to years >= 2026.
   `profit_distributions.irrf` is **derived, never typed**: the threshold and the 10%
   apply to the **month as a whole**, so the form computes 10% of the month's total and
-  stores each record's share of it. Because the withholding belongs to the month and
+  stores each record's share of it (`irrfShares`: to the cent, the last one taking what is left, so they add up to
+  the DARF). Because the withholding belongs to the month and
   not to the record, saving or deleting one record **rewrites the share of every other
-  record in that month** (`syncMonth` in `ProfitDistributions.tsx`), and moving a
-  record between months rebalances both. It is still the stored value that every
+  record in that month** (`irrfAfter` in `lib/distributions.ts`), and moving a
+  record between months rebalances both. All goes in one PocketBase batch, a single transaction (the
+  Batch API is turned on by a migration), so a failure changes nothing. It is still the stored value that every
   "IRRF retido" total in the UI reads; where an old stored value diverges from the
   rule, the row shows the expected one beside it instead of silently recomputing.
   Trade-off taken on purpose: a real DARF that differs from the rule (rounding, a
@@ -524,7 +606,8 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
 - **Notas fiscais R$50k:** it is the accounting fee tier threshold, not a legal cap.
   Contador's table: ≤R$50k → R$295/mês; R$50k–100k → R$444; R$100k–1M → R$622; >R$1M → R$918.
 - **Recurring services** (`recurring_services`) have a due day; on the CNPJ Geral a
-  service shows red "atrasado" if past its day with no matching expense that month. It is
+  service shows red "atrasado" if past its day with no matching expense that month. A day the month does not
+  have is its last one (`dayInMonth`), as in the backend. It is
   only expected from its first expense (or from when it was added) on (`serviceStarted`).
   Matching is by payee: an expense whose `payee` equals the service name marks it paid
   (`expenseMatchesService`); the `category` is still accepted for the same match because
@@ -535,7 +618,8 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   **auto** one posts its expense automatically on the due date: `autoRegisterAutoServices`
   in `api/autoregister.go` runs on startup and daily (cron 06:00, local time), creating a paid expense
   (payee = service name, category = service category, amount = default_amount) for the
-  current month once `exp_day` is reached, skipping any already recorded. Only the current month is handled. The same
+  current month once `exp_day` is reached, skipping any already recorded. One without `default_amount` is skipped and named in
+  `skipped`. Only the current month is handled. The same
   routine also marks any **scheduled expense** with `payment_type=auto` (a "despesa a pagar"
   the user set to automatic) as paid once its date is reached (`autoPayScheduledAutoExpenses`).
   The same pass also sends **maturity notices** for CPF fixed income
@@ -557,7 +641,8 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   `{event: "pending.failed", text}` goes out instead, once, and the reason is logged. `internal/pending` has no rule of
   its own: see **Tests**.
   All of it can be triggered manually via `POST /api/maintenance/auto-register` (Config → Rotinas →
-  "Rodar agora"), which returns `{created, paid, notified, checking}` (`checking`: the weekly check began).
+  "Rodar agora"), which always runs every step (`runRoutine`) and returns `{created, skipped, paid, notified, checking, failed}`
+  (`checking`: the weekly check began; `failed`: the steps with an error, as `maturity` when the webhook is down).
 - **Despesa: recebedor x categoria.** `expenses.payee` ("Recebedor") is who was paid
   ("Unimed"); `category` is what groups it ("Health insurance") and is what the CNPJ Geral
   breakdown and the recurring-service matching aggregate on. Both are free text and the
@@ -568,8 +653,8 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   `amount` is in that currency. A USD expense is paid straight from USD received and not
   yet converted: it never enters a BRL total (notas, faturamento, the R$50k meter, tax
   base, the Despesas KPI/meter/charts or the Despesas page BRL total), and once paid it
-  only reduces the CNPJ Geral "A trazer" (received USD - imported USD - paid USD expenses
-  of the year). BRL totals filter with `expenseCountsInBrl` (`lib/types.ts`); the
+  only reduces the CNPJ Geral "A trazer" (received USD - imported USD - paid USD expenses, of every
+  year up to the end of the selected one: `usdToBring`). BRL totals filter with `expenseCountsInBrl` (`lib/types.ts`); the
   Despesas page shows USD rows with `usd()` and totals them on their own footer lines.
   Expenses the backend auto-posts for recurring services (`autoRegisterAutoServices`)
   have an empty currency, i.e. BRL; "Registrar" in Despesas only defaults Moeda to BRL
@@ -597,6 +682,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   quarter is what it shows. The choice is `nextPayment` in `lib/taxes.ts`. In the current year it
   also weighs what the previous one left to pay in January (December's IRRF and Q4), naming that
   year; the page asks for the previous year only in January, always with `preview=true`.
+  What was already paid is left out.
   A past year shows only its own, and with nothing upcoming there is no card. Each payment stays
   through its due date, a quarter included, though it locks that day.
 
@@ -628,7 +714,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   It is kept dense on purpose: a number that needs a paragraph of context (the R$600k
   IRRF quota, the quarterly assessment) is a hint here and gets the full explanation on
   its own page.
-- **Comparativo (`/pj/comparativo`)** puts every year side by side: the yearly totals, the cumulative
+- **Comparativo (`/pj/comparativo`)** puts every year side by side, any other with records included (`comparedYears`): the yearly totals, the cumulative
   revenue, where the revenue went, the average rate, what each client paid and the expenses by
   category. All of it comes from `lib/yearFigures.ts`, like the CNPJ Geral's strip, so they always
   agree. "2026*" marks the year in progress, and what is measured against the year before stops at the
@@ -679,10 +765,13 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   can be registered as "Pró-labore", an expense that settles exactly that difference.
   "Movimentação" has its own filters (`filterMovements`): side and relation. They change
   nothing else on the page and survive a change of period.
+- **`lib/importFile.ts`** is what every import shares: `decodeText` (UTF-8, else Windows-1252, or UTF-16 with a BOM: never
+  `file.text()`; `decodeBackup` for the JSON), the checks of what the database would refuse (`calendarDay`, `checkLength`), told with the line of the file, and
+  `failureReason`. The backend answers 400 and 422 in Portuguese (`saveReason`), and only those messages are shown.
 - **An import dialog shows the file it expects** (`ImportExample`): a CSV of two invented rows, or the columns of the
   broker's spreadsheet. Each lives beside its parser in `lib/` and a test feeds it to the parser, so they change together.
-- **Config → Dados** holds everything about the data itself: backup JSON, CSV per
-  collection and the link to the PocketBase Admin (`/_/`).
+- **Config → Dados** holds everything about the data itself: backup JSON, the automatic copies, CSV per
+  collection (`GET /api/export/collections`) and the link to the PocketBase Admin (`/_/`).
 - **Charts** are hand-rolled SVG in `components/charts.tsx` (columns grouped/stacked,
   horizontal bars, one or more lines), no chart library. Each one ships a hover/focus tooltip and a
   "Tabela" view, so no value is reachable only by hovering. Series colors come from the
@@ -732,10 +821,23 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   `PendingProvider` (`lib/usePending.tsx`), mounted once in `Layout`, feeds the sidebar, the chip in the top bar of a
   phone and the page. Nothing shows at zero or while loading, and a list that fails shows "!" and
   "Não foi possível conferir", never a number; the counts by page stay for the side that did load. A reload that
-  fails keeps the list it had. An expired session counts as a failure, as PocketBase answers it with empty lists. Its
+  fails keeps the list it had. Its
   queries use the sorts of the pages, to share their cache, and never include `/api/tax/compute`.
   A line opens its page with `?p=` (period) and `?t=` (record or `data-item` of a row), read once by
   `useArrival` (`lib/useArrival.ts`): the page sets the period and opens the record's form, else its row is
   scrolled to and focused; an id that is gone leaves just the period.
 - Every delete asks first, naming the item: `confirmDelete` in `lib/confirm.ts`.
+- **Saving and deleting go through `useSubmit`** (`lib/useSubmit.ts`): one at a time, whatever the clicks, and a failure
+  is said in words ("Não foi possível salvar a remessa."), under the form (`FormActions`) or above the list
+  (`ErrorText`). A form creates its record with an id picked when it opened (`recordId`, and `reset` on opening), so saving
+  again after an answer that was lost updates that record (`createOnce`) instead of adding another. No request waits
+  forever (`answerTimeout`, set in `pb.ts` for the SDK, which every call goes through, and for `fetchFile`: 30 s, 5 min for imports, copies, exports and the routine; those
+  may still be done on the server, so `unsureReason` says to check before repeating), nor does a form wait for the lists to load again
+  beyond 2 s (`reload`). What the backend refuses is limited in the input: length, a required amount above zero, dates 2000-2099.
+- **A page says when it has no data yet**: `loadOf(...lists)` (`lib/load.ts`) and, unless `ready`, `LoadCard`
+  ("Carregando..." or "Não foi possível carregar ..." with "Tentar de novo") in place of tables and totals. An empty list
+  or R$ 0,00 is only for what did load. A reload that fails keeps what was on the screen.
+- **`Modal` is a native `<dialog>`** (`lib/useDialog.ts`): the browser keeps the focus inside and gives it back. With
+  something typed, Escape, a tap outside, the ✕ and the back button ask before discarding; Cancelar does not. Pass
+  `busy` while saving, when nothing closes it.
 - No em dashes in written output.

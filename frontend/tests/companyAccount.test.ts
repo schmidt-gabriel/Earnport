@@ -63,7 +63,7 @@ test("a row the bank did not count is left out", () => {
 
 test("refuses a day that does not add up and a file it cannot read", () => {
   assert.throws(() => parseCompanyCsv(csv('02/10/2026,Pix,A,-,"R$ 100,00","-R$ 90,00"')), /02\/10\/2026 não fecha/);
-  assert.throws(() => parseCompanyCsv(csv("02/10/2026,Pix,A,-,cem,-")), /lançamento 1/);
+  assert.throws(() => parseCompanyCsv(csv("02/10/2026,Pix,A,-,cem,-")), /Linha 2 do CSV/);
   assert.throws(() => parseCompanyCsv("Data,Valor\n02/10/2026,1"), /extrato da conta CNPJ/);
   assert.throws(() => parseCompanyCsv(csv()), /Nenhum lançamento/);
 });

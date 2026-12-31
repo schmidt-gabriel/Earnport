@@ -3,6 +3,14 @@
 
 const FIRST_YEAR = 2023; // first year with data
 
+// Limits of the date and month fields (Input in components/ui.tsx), as a year typed
+// halfway ("0206") is a valid date.
+const DATE_LIMITS = { min: "2000-01-01", max: "2099-12-31" };
+export function dateLimits(type?: string) {
+  if (type === "month") return { min: DATE_LIMITS.min.slice(0, 7), max: DATE_LIMITS.max.slice(0, 7) };
+  return type === "date" ? DATE_LIMITS : undefined;
+}
+
 export const MONTHS = [
   "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
   "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
@@ -53,6 +61,14 @@ export const monthOptions = (today = new Date()) =>
   yearOptions(today)
     .flatMap((y) => MONTHS.map((_, i) => ymOf(y, i)))
     .filter((m) => m <= currentMonth(today));
+
+// What a page may be set to: the years and months above, plus any other its records
+// are dated in, so that none is out of reach for being dated ahead or mistyped.
+export function periodOptions(dates: string[], today = new Date()) {
+  const months = new Set([...monthOptions(today), ...dates.filter(Boolean).map((d) => d.slice(0, 7))]);
+  const years = new Set([...months].map((m) => m.slice(0, 4)));
+  return { years: [...years].sort(), months: [...months].sort() };
+}
 
 // The month of a period: the one picked or, in a whole year, the current month
 // (December in past years).

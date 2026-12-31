@@ -1,8 +1,7 @@
-import { useState } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { pb } from "./lib/pb";
 import { savedMode } from "./lib/mode";
 import { ROUTES, redirectOf } from "./lib/routes";
+import { useSession } from "./lib/useSession";
 import { YearProvider } from "./lib/year";
 import Layout from "./components/Layout";
 import Login from "./pages/Login";
@@ -35,9 +34,7 @@ function Elsewhere() {
 }
 
 export default function App() {
-  const [authed, setAuthed] = useState(pb.authStore.isValid);
-
-  if (!authed) return <Login onAuth={() => setAuthed(true)} />;
+  if (!useSession()) return <Login />;
 
   return (
     <YearProvider>

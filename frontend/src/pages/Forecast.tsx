@@ -1,7 +1,9 @@
-import { useState } from "react";
 import { ColumnChart } from "../components/charts";
 import { CategoryBreakdown, StatCards, monthLabel } from "../components/spending";
-import { Button, Card, PageHeader } from "../components/ui";
+import { LoadCard } from "../components/loading";
+import { loadOf } from "../lib/load";
+import { useSubmit } from "../lib/useSubmit";
+import { Button, Card, ErrorText, PageHeader } from "../components/ui";
 import { accountRuleMap, type AccountRule, type AccountTransaction } from "../lib/account";
 import type { CardInvoice, CardRule, CardTransaction } from "../lib/card";
 import { wholeMonths } from "../lib/coverage";
@@ -23,6 +25,8 @@ const INSTALLMENTS = "var(--viz-s2)";
 const ONE_OFF = "var(--viz-neutral)";
 const SOURCE: Record<Source, string> = { account: "Conta", card: "Cartão" };
 
+const FAILURE = "Não foi possível salvar.";
+
 const historyOf = ({ account, card }: Record<Source, number>) =>
   [
     account && `${num(account)} ${account === 1 ? "mês" : "meses"} da conta`,
@@ -43,15 +47,13 @@ export default function Forecast() {
   const settings = useCollection("settings_invest", { sort: "-updated" });
   const recurringRules = useCollection<RecurringRule>("recurring_rules_invest", { sort: "updated" });
   const { today, periods, ...coverage } = usePersonalCoverage();
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+  const { saving, error, run } = useSubmit();
 
   const lists = [
     transactions.list, accountRules.list, invoices.list, purchases.list, cardRules.list, profits.list,
     settings.list, recurringRules.list,
   ];
-  const ready = coverage.ready && lists.every((l) => l.data);
-  const failed = coverage.failed || lists.some((l) => l.isError);
+  const load = loadOf(...lists, ...coverage.lists);
 
   const all = transactions.list.data ?? [];
   // Two spellings of a name may each have a rule: the latest one counts.
@@ -70,18 +72,6 @@ export default function Forecast() {
   });
   const history = historyOf(next.periods);
   const [first] = next.months;
-
-  async function run(action: () => Promise<unknown>) {
-    setSaving(true);
-    setError("");
-    try {
-      await action();
-    } catch {
-      setError("Não foi possível salvar.");
-    } finally {
-      setSaving(false);
-    }
-  }
 
   async function dropMarks(dropped: RecurringRule[]) {
     for (const rule of dropped) await recurringRules.remove.mutateAsync(rule.id);
@@ -112,7 +102,7 @@ export default function Forecast() {
             variant="ghost"
             disabled={saving}
             aria-label={`${label}: automático`}
-            onClick={() => run(() => dropMarks(own))}
+            onClick={() => run(() => dropMarks(own), FAILURE)}
           >
             Automático
           </Button>
@@ -121,7 +111,7 @@ export default function Forecast() {
           variant="ghost"
           disabled={saving}
           aria-label={`${label}: ${mark === "once" ? "avulso" : "repete"}`}
-          onClick={() => run(move)}
+          onClick={() => run(move, FAILURE)}
         >
           {mark === "once" ? "Avulso" : "Repete"}
         </Button>
@@ -146,11 +136,13 @@ export default function Forecast() {
 
   return (
     <div className="viz space-y-6">
-      <PageHeader title="Previsão" subtitle={ready && history ? `Média de ${history}` : "Próximos meses"} />
+      <PageHeader title="Previsão" subtitle={load.status === "ready" && history ? `Média de ${history}` : "Próximos meses"} />
 
-      {!ready || !history ? (
+      {load.status !== "ready" ? (
+        <LoadCard load={load} what="os dados" />
+      ) : !history ? (
         <Card className="p-10 text-center text-sm text-neutral-500 dark:text-neutral-400">
-          {failed ? "Não foi possível carregar os dados." : ready ? "Nenhum mês completo importado." : "Carregando..."}
+          Nenhum mês completo importado.
         </Card>
       ) : (
         <>
@@ -174,7 +166,7 @@ export default function Forecast() {
             tick={(v) => num(v)}
             stacked
           />
-          {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+          <ErrorText>{error}</ErrorText>
           <CategoryBreakdown
             title="Repetem todo mês"
             groups={groupsOf(next.recurring, RECURRING, "once")}

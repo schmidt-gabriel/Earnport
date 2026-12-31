@@ -2,11 +2,14 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useCollection, usePlatforms } from "../lib/useCollection";
 import { confirmDelete } from "../lib/confirm";
+import { loadOf } from "../lib/load";
+import { useSubmit } from "../lib/useSubmit";
 import { useYear } from "../lib/year";
 import type { ImportRecord } from "../lib/types";
-import { pb, brl, usd, fmtDate, quote, toDateInput, fromDateInput } from "../lib/pb";
+import { brl, usd, usdQuote, fmtDate, quote, toDateInput, fromDateInput } from "../lib/pb";
 import CompanyHeader from "../components/CompanyHeader";
-import { Button, Field, Input, Modal, MoneyInput, Select, TableCard } from "../components/ui";
+import { LoadCard } from "../components/loading";
+import { Button, ErrorText, Field, FormActions, Input, Modal, MoneyInput, Select, TableCard } from "../components/ui";
 
 const empty = { platform: "", amount_usd: "", convert_day: "", amount_brl: "", notes: "" };
 
@@ -20,6 +23,9 @@ export default function Imports() {
   const [fetchingFx, setFetchingFx] = useState(false);
   const [fxError, setFxError] = useState("");
   const platforms = usePlatforms();
+  // Saving the form, and deleting a row.
+  const saving = useSubmit();
+  const deleting = useSubmit();
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Reacts to the query string, not just to mounting: the sidebar "+" links
@@ -44,6 +50,7 @@ export default function Imports() {
     setEditing(null);
     setForm(empty);
     setFxError("");
+    saving.reset();
     setOpen(true);
   }
   function openEdit(i: ImportRecord) {
@@ -56,6 +63,7 @@ export default function Imports() {
       amount_brl: String(i.amount_brl),
       notes: i.notes ?? "",
     });
+    saving.reset();
     setOpen(true);
   }
 
@@ -65,11 +73,7 @@ export default function Imports() {
     setFetchingFx(true);
     setFxError("");
     try {
-      const res = await fetch(`/api/fx/usd-brl?date=${form.convert_day || ""}`, {
-        headers: { Authorization: pb.authStore.token },
-      });
-      if (!res.ok) throw new Error();
-      const data = (await res.json()) as { rate: number };
+      const data = await usdQuote(form.convert_day);
       const u = Number(form.amount_usd);
       setForm((f) => ({ ...f, amount_brl: u > 0 ? (u * data.rate).toFixed(2) : f.amount_brl }));
     } catch {
@@ -89,9 +93,11 @@ export default function Imports() {
       amount_brl: Number(form.amount_brl),
       notes: form.notes,
     };
-    if (editing) await update.mutateAsync({ id: editing.id, data });
-    else await create.mutateAsync(data);
-    setOpen(false);
+    const done = await saving.run(
+      () => (editing ? update.mutateAsync({ id: editing.id, data }) : create.mutateAsync({ id: saving.recordId, ...data })),
+      "Não foi possível salvar a nota.",
+    );
+    if (done) setOpen(false);
   }
 
   const { period, periodName } = useYear();
@@ -99,70 +105,78 @@ export default function Imports() {
   const totalUsd = rows.reduce((s, i) => s + i.amount_usd, 0);
   const totalBrl = rows.reduce((s, i) => s + i.amount_brl, 0);
 
+  const load = loadOf(list, platforms.list);
+
+  function removeOne(i: ImportRecord) {
+    if (!confirmDelete(`nota ${platforms.name(i.platform)}, ${fmtDate(i.convert_day)}`)) return;
+    deleting.run(() => remove.mutateAsync(i.id), "Não foi possível excluir a nota.");
+  }
+
   return (
     <div className="space-y-6">
       <CompanyHeader title="Notas Fiscais">
-        <Button onClick={openNew}>+ Adicionar</Button>
+        <Button disabled={load.status !== "ready"} onClick={openNew}>+ Adicionar</Button>
       </CompanyHeader>
 
-      <TableCard>
-        <thead className="bg-neutral-50 text-neutral-500 dark:bg-neutral-800/50 dark:text-neutral-400">
-          <tr>
-            <th className="px-4 py-3 text-left">Data</th>
-            <th className="px-4 py-3 text-left">Plataforma</th>
-            <th className="px-4 py-3 text-right">USD</th>
-            <th className="px-4 py-3 text-right">Cotação</th>
-            <th className="px-4 py-3 text-right">BRL</th>
-            <th className="px-4 py-3" />
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((i) => (
-            <tr key={i.id} className="border-t border-neutral-100 dark:border-neutral-800">
-              <td className="px-4 py-3">{fmtDate(i.convert_day)}</td>
-              <td data-cell="main" className="px-4 py-3 text-neutral-600 dark:text-neutral-400">{platforms.name(i.platform)}</td>
-              <td className="px-4 py-3 text-right">{usd(i.amount_usd)}</td>
-              <td data-label="a" className="px-4 py-3 text-right">{quote(i.rate)}</td>
-              <td data-cell="value" className="px-4 py-3 text-right font-medium">{brl(i.amount_brl)}</td>
-              <td data-cell="actions" className="px-4 py-3 text-right whitespace-nowrap">
-                <Button variant="ghost" onClick={() => openEdit(i)}>
-                  Editar
-                </Button>
-                <Button
-                  variant="danger"
-                  onClick={() =>
-                    confirmDelete(`nota ${platforms.name(i.platform)}, ${fmtDate(i.convert_day)}`) && remove.mutate(i.id)
-                  }
-                >
-                  Excluir
-                </Button>
-              </td>
-            </tr>
-          ))}
-          {rows.length === 0 && (
+      <ErrorText>{deleting.error}</ErrorText>
+      {load.status !== "ready" ? (
+        <LoadCard load={load} what="as notas" />
+      ) : (
+        <TableCard>
+          <thead className="bg-neutral-50 text-neutral-500 dark:bg-neutral-800/50 dark:text-neutral-400">
             <tr>
-              <td colSpan={6} className="px-4 py-8 text-center text-neutral-400 dark:text-neutral-500">
-                Nenhuma importação registrada em {periodName}.
-              </td>
+              <th className="px-4 py-3 text-left">Data</th>
+              <th className="px-4 py-3 text-left">Plataforma</th>
+              <th className="px-4 py-3 text-right">USD</th>
+              <th className="px-4 py-3 text-right">Cotação</th>
+              <th className="px-4 py-3 text-right">BRL</th>
+              <th className="px-4 py-3" />
             </tr>
-          )}
-        </tbody>
-        <tfoot className="bg-neutral-50 font-semibold dark:bg-neutral-800/50">
-          <tr className="border-t border-neutral-200 dark:border-neutral-700">
-            <td data-cell="main" className="px-4 py-3" colSpan={2}>
-              Total
-            </td>
-            <td className="px-4 py-3 text-right">{usd(totalUsd)}</td>
-            <td />
-            <td data-cell="value" className="px-4 py-3 text-right">{brl(totalBrl)}</td>
-            <td />
-          </tr>
-        </tfoot>
-      </TableCard>
+          </thead>
+          <tbody>
+            {rows.map((i) => (
+              <tr key={i.id} className="border-t border-neutral-100 dark:border-neutral-800">
+                <td className="px-4 py-3">{fmtDate(i.convert_day)}</td>
+                <td data-cell="main" className="px-4 py-3 text-neutral-600 dark:text-neutral-400">{platforms.name(i.platform)}</td>
+                <td className="px-4 py-3 text-right">{usd(i.amount_usd)}</td>
+                <td data-label="a" className="px-4 py-3 text-right">{quote(i.rate)}</td>
+                <td data-cell="value" className="px-4 py-3 text-right font-medium">{brl(i.amount_brl)}</td>
+                <td data-cell="actions" className="px-4 py-3 text-right whitespace-nowrap">
+                  <Button variant="ghost" onClick={() => openEdit(i)}>
+                    Editar
+                  </Button>
+                  <Button variant="danger" onClick={() => removeOne(i)}>
+                    Excluir
+                  </Button>
+                </td>
+              </tr>
+            ))}
+            {rows.length === 0 && (
+              <tr>
+                <td colSpan={6} className="px-4 py-8 text-center text-neutral-400 dark:text-neutral-500">
+                  Nenhuma importação registrada em {periodName}.
+                </td>
+              </tr>
+            )}
+          </tbody>
+          <tfoot className="bg-neutral-50 font-semibold dark:bg-neutral-800/50">
+            <tr className="border-t border-neutral-200 dark:border-neutral-700">
+              <td data-cell="main" className="px-4 py-3" colSpan={2}>
+                Total
+              </td>
+              <td className="px-4 py-3 text-right">{usd(totalUsd)}</td>
+              <td />
+              <td data-cell="value" className="px-4 py-3 text-right">{brl(totalBrl)}</td>
+              <td />
+            </tr>
+          </tfoot>
+        </TableCard>
+      )}
 
       {open && (
         <Modal
           title={editing ? "Editar importação" : "Nova importação"}
+          busy={saving.saving}
           onClose={() => setOpen(false)}
         >
           <form onSubmit={submit} className="space-y-4">
@@ -209,7 +223,7 @@ export default function Imports() {
                 {fetchingFx ? "Buscando…" : "Estimar pelo câmbio"}
               </Button>
             </div>
-            {fxError && <p className="text-sm text-red-600">{fxError}</p>}
+            <ErrorText>{fxError}</ErrorText>
             <div className="rounded-lg bg-neutral-50 px-3 py-2 text-sm text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400">
               Cotação efetiva:{" "}
               <span className="font-semibold text-neutral-900 dark:text-neutral-100">
@@ -217,12 +231,7 @@ export default function Imports() {
               </span>
               <span className="text-neutral-400 dark:text-neutral-500"> (BRL ÷ USD, já com a taxa da plataforma)</span>
             </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
-                Cancelar
-              </Button>
-              <Button type="submit">Salvar</Button>
-            </div>
+            <FormActions saving={saving.saving} error={saving.error} onCancel={() => setOpen(false)} />
           </form>
         </Modal>
       )}

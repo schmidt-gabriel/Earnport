@@ -1,7 +1,27 @@
 // The company's years: their totals in BRL, shared by the Dashboard's strip and
 // the Comparativo page so both always agree, and what that page charts. Pure, no
 // React/IO.
-import { expenseCountsInBrl, isTaxExpense, type Expense, type ImportRecord, type ProfitDistribution, type Remittance } from "./types";
+import { dateLimits, periodOptions } from "./period";
+import { expenseCountsInBrl, expenseIsUsd, expensePaid, isTaxExpense, type Expense, type ImportRecord, type ProfitDistribution, type Remittance } from "./types";
+
+// The years Comparativo sets side by side: those of the period lists plus any other with
+// something to compare. One out of the limits of the date fields is a typing mistake.
+export function comparedYears(
+  imports: ImportRecord[] = [],
+  expenses: Expense[] = [],
+  profits: ProfitDistribution[] = [],
+  remittances: Remittance[] = [],
+  today = new Date(),
+): number[] {
+  const dates = [
+    ...imports.map((i) => i.convert_day),
+    ...expenses.filter(expenseCountsInBrl).map((e) => e.date),
+    ...profits.map((d) => d.month),
+    ...remittances.map((r) => r.pay_day),
+  ];
+  const { min, max } = dateLimits("date")!;
+  return periodOptions(dates.filter((d) => d >= min && d.slice(0, 10) <= max), today).years.map(Number);
+}
 
 const sumOf = <T,>(rows: T[], amount: (r: T) => number) => rows.reduce((s, r) => s + amount(r), 0);
 const inPeriod = <T,>(rows: T[], date: (r: T) => string, period: string | number) =>
@@ -21,6 +41,21 @@ export function yearFigures(
     net: invoiced - spent,
     distributed: sumOf(inPeriod(profits, (d) => d.month, year), (d) => d.amount), // registered ones only
   };
+}
+
+// USD received and not converted yet at the end of a year, whatever year it came in,
+// less the expenses paid straight from it. To the cent.
+export function usdToBring(
+  year: number,
+  remittances: Remittance[] = [],
+  imports: ImportRecord[] = [],
+  expenses: Expense[] = [],
+) {
+  const upTo = <T,>(rows: T[], date: (r: T) => string) => rows.filter((r) => date(r).slice(0, 4) <= String(year));
+  const received = sumOf(upTo(remittances, (r) => r.pay_day), (r) => r.amount_usd);
+  const converted = sumOf(upTo(imports, (i) => i.convert_day), (i) => i.amount_usd);
+  const spent = sumOf(upTo(expenses, (e) => e.date).filter((e) => expensePaid(e) && expenseIsUsd(e)), (e) => e.amount);
+  return Math.round((received - converted - spent) * 100) / 100;
 }
 
 // The rows of a year up to today's day and month, that day included, so a year

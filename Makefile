@@ -25,7 +25,7 @@ test:          ## backend and frontend tests
 	cd frontend && npm test
 
 bundle:        ## write the pending rules the backend runs (backend/internal/pending)
-	cd frontend && npm install && npm run bundle:pending
+	cd frontend && npm ci && npm run bundle:pending
 
 admin:         ## create the owner user (usage: make admin EMAIL=.. PASS=..)
 	cd backend && go run . superuser create $(EMAIL) $(PASS)

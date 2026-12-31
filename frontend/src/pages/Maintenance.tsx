@@ -1,28 +1,44 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { pb } from "../lib/pb";
-import { Button, Card } from "../components/ui";
+import { isUnreachable } from "../lib/errors";
+import { unsureReason } from "../lib/importFile";
+import { useSubmit } from "../lib/useSubmit";
+import { Button, Card, ErrorText } from "../components/ui";
+
+interface RoutineResult {
+  created: number;
+  skipped: string[]; // automatic services without an amount
+  paid: number;
+  notified: number;
+  checking: boolean;
+  failed: string[]; // steps
+}
+
+const FAILED: Record<string, string> = {
+  register: "Não foi possível lançar todas as despesas dos serviços automáticos.",
+  pay: "Não foi possível quitar todos os pagamentos automáticos.",
+  maturity: "O webhook não recebeu os avisos de vencimento. Eles serão enviados de novo na próxima rotina.",
+  pending: "Não foi possível iniciar a conferência das pendências.",
+};
 
 // Manual trigger for the background routines that also run on the daily cron
 // (06:00) and at startup. Handy to post auto-debited service expenses right
 // away instead of waiting for the schedule.
 export default function Maintenance() {
   const qc = useQueryClient();
-  const [running, setRunning] = useState(false);
+  const { saving: running, error, run } = useSubmit();
   const [msg, setMsg] = useState("");
-  const [error, setError] = useState("");
+  // What the routine itself could not do.
+  const [problems, setProblems] = useState<string[]>([]);
 
-  async function runAutoRegister() {
-    setRunning(true);
+  function runAutoRegister() {
     setMsg("");
-    setError("");
-    try {
-      const res = await fetch("/api/maintenance/auto-register", {
-        method: "POST",
-        headers: { Authorization: pb.authStore.token },
-      });
-      if (!res.ok) throw new Error();
-      const data = (await res.json()) as { created: number; paid: number; notified: number; checking: boolean };
+    setProblems([]);
+    run(async () => {
+      const answer = await pb.send<RoutineResult>("/api/maintenance/auto-register", { method: "POST" });
+      // A backend from before the steps were told apart sends neither list.
+      const data: RoutineResult = { ...answer, skipped: answer.skipped ?? [], failed: answer.failed ?? [] };
       // Refresh expenses so any newly posted/paid ones show up immediately.
       qc.invalidateQueries({ queryKey: ["expenses"] });
       const parts: string[] = [];
@@ -31,16 +47,17 @@ export default function Maintenance() {
       if (data.notified > 0) parts.push(`${data.notified} aviso(s) de vencimento enviado(s)`);
       // It takes a while, so it goes on after the answer.
       if (data.checking) parts.push("conferência das pendências iniciada");
-      setMsg(
-        parts.length > 0
-          ? `${parts.join(" · ")}.`
-          : "Nada a fazer: nenhum pagamento automático vencido em aberto nem aviso pendente.",
-      );
-    } catch {
-      setError("Não foi possível rodar a rotina.");
-    } finally {
-      setRunning(false);
-    }
+      const problems = [
+        ...data.skipped.map((name) => `${name}: serviço automático sem valor, nada foi lançado. Informe o valor em Vencimentos.`),
+        ...data.failed.map((step) => FAILED[step]),
+      ];
+      setProblems(problems);
+      if (parts.length > 0) setMsg(`${parts.join(" · ")}.`);
+      else if (!problems.length) setMsg("Nada a fazer: nenhum pagamento automático vencido em aberto nem aviso pendente.");
+    }, (e) => {
+      if (isUnreachable(e)) qc.invalidateQueries({ queryKey: ["expenses"] });
+      return unsureReason(e, "Não foi possível rodar a rotina.", "A rotina");
+    });
   }
 
   return (
@@ -67,7 +84,9 @@ export default function Maintenance() {
       </Card>
 
       {msg && <p className="text-sm text-emerald-600 dark:text-emerald-400">{msg}</p>}
-      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {[...new Set([error, ...problems])].map((text) => (
+        <ErrorText key={text}>{text}</ErrorText>
+      ))}
     </div>
   );
 }

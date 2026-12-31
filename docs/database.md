@@ -2,7 +2,8 @@
 
 The schema after every migration in `backend/migrations`: 23 collections of the app, in PocketBase
 (SQLite). PocketBase adds its own system collections (`_superusers` for the login, `_mfas`, `_otps`,
-`_externalAuths`, `_authOrigins`), which are not drawn here.
+`_externalAuths`, `_authOrigins`), which are not drawn here. Its `_params` table also holds the row
+`earnport_master`, the hash of the master login last applied from the environment.
 
 The two sides of the app share the database. Collections of the CPF side end in `_invest`.
 
@@ -108,14 +109,15 @@ erDiagram
 | `clients` | Clients and what each one pays | | Blocked while a remittance uses it |
 | `remittances` | USD received from a client | | |
 | `imports` | USD converted to BRL (Notas Fiscais), the revenue the taxes are computed on | | |
-| `tax_periods` | Snapshot of a quarter's IRPJ and CSLL, frozen while `locked` | None: the code keeps one per `year` and `quarter` | |
+| `tax_periods` | Snapshot of a quarter's IRPJ and CSLL, frozen while `locked` | `year` + `quarter` | |
 | `settings` | Tax rates and company data, in a single record | None: the code reads the first record | |
 
 Links made only in code:
 
 - **Imports to taxes:** `revenueByQuarter` (`backend/internal/api/tax.go`) sums `imports.amount_brl` by
   the quarter of `convert_day`. With the rates in `settings` it gives the taxes, which `enrichYear`
-  (`tax_periods.go`) saves once the quarter is due. A locked quarter no longer follows its imports.
+  (`tax_periods.go`) saves once the quarter is due. A locked quarter no longer follows its
+  imports: Impostos and Pendências tell when they add up to something else, or when it was left reopened.
 
 ### Expenses, profits and bank statement
 
@@ -417,8 +419,16 @@ Links made only in code:
 - **Rates to positions:** the estimates use the CDI, IPCA and Selic of `settings_invest`, read by
   `ratesOf` (`frontend/src/lib/invest.ts`). They are never stored.
 
+## Reading a backup into it
+
+`backend/internal/api/import.go` keeps the ids of the file. Appending also takes as the same record what has the same unique
+field (`UK` above), the same `year` and `quarter` in `tax_periods`, or is a settings record, and points what refers to it
+to the stored one. Statement rows (`account_transactions`, `account_transactions_invest`, `broker_transactions_invest`)
+and `fii_dividends_invest` are compared by content, since their ids change on a reimport.
+
 ## Keeping it up to date
 
 A migration that adds, changes or drops a collection, field, relation or index updates this file in the
 same pull request: the entity in the diagram, its line in the table and, if the code ties it to
-something, the dashed line and its sentence.
+something, the dashed line and its sentence. A new collection goes in `exportable` (`export.go`), and a new unique index in
+`uniqueKeys` (`import.go`).

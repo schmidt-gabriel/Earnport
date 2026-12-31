@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { currentMonth, currentOrLatestMonth, invoicesLabel, latestMonth, latestYear, monthOf, monthOptions, periodLabel, periodOf, yearOptions } from "../src/lib/period";
+import { currentMonth, currentOrLatestMonth, dateLimits, invoicesLabel, latestMonth, latestYear, monthOf, monthOptions, periodLabel, periodOf, periodOptions, yearOptions } from "../src/lib/period";
 
 const months = ["2025-11", "2025-12", "2026-01", "2026-02"];
 const on = (y: number, m: number, d = 1) => new Date(y, m - 1, d);
@@ -46,4 +46,18 @@ test("a picked year is not the same as nothing picked", () => {
   assert.equal(periodOf("2025-12", months, "2026"), "2025-12");
   // No data in it any more.
   assert.equal(periodOf("2024", months, "2026"), "2026");
+});
+
+test("the periods to pick reach every date there is, ahead or mistyped", () => {
+  const plain = periodOptions(["2025-03-10 12:00:00.000Z", ""], on(2026, 12, 30));
+  assert.deepEqual(plain, { years: ["2023", "2024", "2025", "2026"], months: monthOptions(on(2026, 12, 30)) });
+  const { years, months } = periodOptions(["2027-02-10", "2027-02-11", "0206-05-01"], on(2026, 12, 30));
+  assert.deepEqual(years, ["0206", "2023", "2024", "2025", "2026", "2027"]);
+  assert.deepEqual([months[0], months.at(-2), months.at(-1)], ["0206-05", "2026-12", "2027-02"]);
+});
+
+test("date and month fields take the years 2000 to 2099", () => {
+  assert.deepEqual(dateLimits("date"), { min: "2000-01-01", max: "2099-12-31" });
+  assert.deepEqual(dateLimits("month"), { min: "2000-01", max: "2099-12" });
+  assert.equal(dateLimits("text"), undefined);
 });

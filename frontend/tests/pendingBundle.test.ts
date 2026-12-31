@@ -39,6 +39,9 @@ test("the data the backend is checked with has every kind of line", () => {
     "/pj/conta Fora do extrato",
     "/pj/conta Sem registro",
     "/pj/despesas Atrasada",
+    "/pj/impostos Destravado",
+    "/pj/impostos Receita mudou",
+    "/pj/impostos Sem pagamento",
     "/pj/lucros IRRF fora da regra",
   ]);
 });
@@ -46,7 +49,7 @@ test("the data the backend is checked with has every kind of line", () => {
 test("the notice gets the lines of each page and nothing about them", () => {
   const { pages, ...side } = run(count, "pj");
   assert.deepEqual(side, { name: "CNPJ", route: "/pj/pendencias" });
-  assert.deepEqual(pages.map((p) => p.page), ["Despesas", "Conta", "Distribuição de Lucros"]);
+  assert.deepEqual(pages.map((p) => p.page), ["Despesas", "Conta", "Distribuição de Lucros", "Impostos"]);
   assert.equal(pages.reduce((sum, p) => sum + p.count, 0), run(items, "pj").length);
   assert.deepEqual(Object.keys(pages[0]), ["page", "count"]);
   assert.equal(run(count, "pf").route, "/pf/pendencias");

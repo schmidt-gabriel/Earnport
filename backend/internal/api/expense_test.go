@@ -58,10 +58,10 @@ func TestExpenseKeepsPaidElsewhere(t *testing.T) {
 		"name": "Serviço A", "exp_day": 1, "default_amount": 10, "payment_type": "auto",
 	})
 
-	if n, err := autoPayScheduledAutoExpenses(app); err != nil || n != 1 {
+	if n, err := autoPayScheduledAutoExpenses(app, time.Now()); err != nil || n != 1 {
 		t.Fatalf("auto paid %d: %v", n, err)
 	}
-	if n, err := autoRegisterAutoServices(app); err != nil || n != 1 {
+	if n, _, err := autoRegisterAutoServices(app, time.Now()); err != nil || n != 1 {
 		t.Fatalf("auto registered %d: %v", n, err)
 	}
 	posted, err := app.FindFirstRecordByFilter("expenses", "payee = 'Serviço A' && id != {:id}", map[string]any{"id": past.Id})
@@ -90,7 +90,7 @@ func TestExpenseKeepsPaidElsewhere(t *testing.T) {
 	restore := func(body string) {
 		t.Helper()
 		re := new(core.RequestEvent)
-		re.Request = httptest.NewRequest("POST", "/api/import/backup?mode=overwrite", strings.NewReader(body))
+		re.Request = httptest.NewRequest("POST", "/api/import/backup?mode=overwrite", strings.NewReader(completeBackup(body)))
 		re.Response = httptest.NewRecorder()
 		if err := importBackup(app, re); err != nil {
 			t.Fatal(err)

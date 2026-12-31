@@ -1,11 +1,13 @@
 import { useState } from "react";
+import { loadOf } from "../lib/load";
 import { useCollection } from "../lib/useCollection";
-import { MONTH_SHORT, yearOptions } from "../lib/period";
+import { MONTH_SHORT } from "../lib/period";
 import type { Client, Expense, ImportRecord, ProfitDistribution, Remittance } from "../lib/types";
 import {
   averageRate,
   categoryChanges,
   changePct,
+  comparedYears,
   cumulativeInvoiced,
   invoicedToDate,
   receivedByClient,
@@ -14,6 +16,7 @@ import {
 } from "../lib/yearFigures";
 import { brl, pct, quote, usd } from "../lib/pb";
 import { BarChart, brlTick, clientSeries, ColumnChart, LineChart, TOP_CLIENTS, usdTick } from "../components/charts";
+import { LoadCard } from "../components/loading";
 import { Segmented } from "../components/spending";
 import { PageHeader, TableCard } from "../components/ui";
 
@@ -25,15 +28,22 @@ import { PageHeader, TableCard } from "../components/ui";
 const signed = (v: number) => `${v > 0 ? "+" : ""}${pct(v)}%`;
 
 export default function YearComparison() {
-  const imports = useCollection<ImportRecord>("imports", { sort: "-convert_day" }).list.data;
-  const expenses = useCollection<Expense>("expenses", { sort: "-date" }).list.data;
-  const dist = useCollection<ProfitDistribution>("profit_distributions", { sort: "-month" }).list.data;
-  const remittances = useCollection<Remittance>("remittances", { sort: "pay_day" }).list.data;
-  const clients = useCollection<Client>("clients", { sort: "name" }).list.data;
+  const importsList = useCollection<ImportRecord>("imports", { sort: "-convert_day" }).list;
+  const expensesList = useCollection<Expense>("expenses", { sort: "-date" }).list;
+  const distList = useCollection<ProfitDistribution>("profit_distributions", { sort: "-month" }).list;
+  const remittancesList = useCollection<Remittance>("remittances", { sort: "pay_day" }).list;
+  const clientsList = useCollection<Client>("clients", { sort: "name" }).list;
+
+  const load = loadOf(importsList, expensesList, distList, remittancesList, clientsList);
+  const { data: imports } = importsList;
+  const { data: expenses } = expensesList;
+  const { data: dist } = distList;
+  const { data: remittances } = remittancesList;
+  const { data: clients } = clientsList;
 
   const today = new Date();
   const thisYear = today.getFullYear();
-  const years = yearOptions(today);
+  const years = comparedYears(imports, expenses, dist, remittances, today);
   const nameOf = (y: number) => (y === thisYear ? `${y}*` : String(y));
   const sameDay = `${String(today.getDate()).padStart(2, "0")}/${String(today.getMonth() + 1).padStart(2, "0")}`;
   const [year, setYear] = useState(thisYear);
@@ -58,6 +68,14 @@ export default function YearComparison() {
   const received = byClient.top.length ? years.map((y, i) => ({ label: nameOf(y), values: byClient.values[i] })) : [];
   const categories = categoryChanges(year, expenses, today);
   const upTo = year === thisYear ? ` até ${sameDay}` : "";
+
+  if (load.status !== "ready")
+    return (
+      <div className="space-y-4">
+        <PageHeader title="Comparativo" subtitle="* ano em andamento" />
+        <LoadCard load={load} what="o comparativo" />
+      </div>
+    );
 
   return (
     <div className="space-y-4">

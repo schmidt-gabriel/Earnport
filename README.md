@@ -27,7 +27,8 @@ Single-user app (owner only). The UI uses "Earnport · CNPJ" and "Earnport · CP
 │       └── api/     # custom endpoints (/api/tax, /api/fx, /api/export)
 ├── docs/            # database diagrams
 ├── frontend/        # SPA (Vite)
-├── docker-compose.yml
+├── docker-compose.yml          # development
+├── docker-compose.example.yml  # production, with the published images
 └── Makefile
 ```
 
@@ -39,8 +40,10 @@ Single account: the app authenticates directly against PocketBase's superuser.
 There is no separate `users` collection. Create the login in any of these ways:
 
 - **Env vars (recommended for a fresh deploy):** set `EARNPORT_MASTER_EMAIL` and
-  `EARNPORT_MASTER_PASSWORD`. On every startup the backend upserts a superuser with those
-  credentials (password kept in sync), so you can log in right away.
+  `EARNPORT_MASTER_PASSWORD`. The backend creates that login on the first start, so you can
+  log in right away. Each value is applied once: restarting keeps the sessions and a password
+  changed in the app. **Lost the password?** Set a new `EARNPORT_MASTER_PASSWORD`, different from
+  the last one, and restart: it goes to the login there is, which takes the email of the variable too.
 - **CLI:** `cd backend && go run . superuser upsert EMAIL PASS` (local), or
   `docker compose exec backend /app/fin superuser upsert EMAIL PASS` (Docker).
 - **Install link:** on a fresh DB the backend prints a one-time `pbinstall` link
@@ -68,6 +71,28 @@ Then open the app at http://localhost:5173 and log in (see **Login** above).
 Existing local installs: before starting the renamed Compose project, run
 `docker compose -p fabe down` once. The database stays in the existing
 `fabe_pb_data` volume, which the new project reuses. Do not use `down -v`.
+
+### Production
+
+Every push to main that passes the tests publishes two images,
+`ghcr.io/schmidt-gabriel/earnport-backend` and `-frontend`.
+[docker-compose.example.yml](docker-compose.example.yml) runs them, with health checks and
+the database in a volume. Copy it, change the login and start it:
+
+```bash
+docker compose pull && docker compose up -d    # the same to update
+```
+
+- **Time zone:** `TZ` on the backend decides what "today" is: the routine that runs at 06:00
+  (recurring expenses and notices) and the day a quarter locks follow it. The image
+  defaults to `America/Sao_Paulo`; without Docker it is the machine's.
+- **Going back a version:** each image is also tagged with the full sha of its commit. Use the
+  same one on both instead of `latest`. The database is not taken back with it: restore the copy made before the
+  update (see **Restoring a copy**).
+- **Backend address:** the frontend looks `EARNPORT_BACKEND_URL` up in DNS while running, so the
+  backend can be recreated alone. It has to be a name the container's DNS knows (a Compose service,
+  a full name on Kubernetes) or an IP, with no path or trailing slash; `/etc/hosts` and `extra_hosts` are not read.
+- **HTTPS:** not included. Put a reverse proxy in front before opening it beyond your network.
 
 ### Local (without Docker)
 
@@ -147,14 +172,66 @@ Rates live in the `settings` collection (editable, no code changes):
 | `csll_presumption` | 0.32 | CSLL presumption (always full) |
 | `csll_rate` | 0.09 | CSLL rate |
 
-> Validated against the real DARFs (period 31/12/2025: IRPJ R$5,760.66 / CSLL
-> R$3,456.39). PIS/COFINS are exempt because this is a service export.
+Example with the defaults, for a first quarter of R$300,000.00:
+
+- **IRPJ base:** 120,000 × 16% + 180,000 × 32% = R$76,800.00
+- **IRPJ:** 76,800 × 15% = R$11,520.00, plus the surtax of (76,800 − 60,000) × 10% = R$1,680.00
+- **CSLL:** 300,000 × 32% × 9% = R$8,640.00
+- **Total:** R$21,840.00
+
+PIS/COFINS are exempt because this is a service export.
 
 ## Data export
 
 Exports are available for backup and for migrating to another database:
 
-- **CSV per collection** — `GET /api/export/{collection}.csv`
-- **Full JSON dump** — `GET /api/export/all.json` (all collections, portable)
+- **CSV per collection:** `GET /api/export/csv/{name}`
+- **Full JSON dump:** `GET /api/export/backup` (all collections, portable)
 
-Both are reachable from the app's **Exportar** page.
+Both need a login and are in **Config → Dados**, which also imports the JSON. It first shows what the file holds beside what is stored
+and how much adding it would include, and makes a copy of the database before either:
+
+- **Adicionar** adds what is missing and never changes what is stored, the settings included.
+- **Sobrescrever tudo** leaves only what is in the file.
+
+## Automatic copies
+
+The backend zips the whole database into `pb_data/backups` every day at 05:00 (7 kept), before an update changes the
+database and before a backup is imported. Of these last two, the latest 3 of each always stay and older ones for 30 days, up to
+500 MB each. Any other file in the folder is left alone, and so is a copy that was renamed. Config → Dados shows the last one and why one failed, and makes one on
+demand. Writing waits while a copy is made, and it needs free space for two more copies of the data.
+
+> **The copies are in the same volume as the database.** They undo a mistake or a bad update, but losing the volume or
+> the disk loses them too. Point the folder to another disk, or download the JSON now and then.
+
+To keep them on another disk, mount a folder of it over `backups` in the Compose file:
+
+```yaml
+    volumes:
+      - pb_data:/app/pb_data
+      - /mnt/other-disk/earnport:/app/pb_data/backups
+```
+
+Copies already in the volume are hidden, not moved. Each zip holds everything, the login's password hash and the
+webhook address included, so keep that folder private.
+
+### Restoring a copy
+
+A restore replaces the whole database, **the login included: the email and password are again those of the day of the copy**, and
+open sessions end if they were changed since. If `EARNPORT_MASTER_PASSWORD` has a value newer than the copy, that one is
+applied instead. Do not remember it? Set a new value there and restart. (Importing the JSON, even with Sobrescrever, does
+not touch the login.)
+
+With the app running, open the PocketBase Admin (`/_/`),
+**Settings → Backups**, and restore the copy: the backend restarts by itself. When the app does not start:
+
+```bash
+docker compose stop backend
+docker run --rm -v fabe_pb_data:/pb_data alpine sh -c \
+  "cd /pb_data && rm -f *.db *.db-* && unzip -o backups/NAME.zip"
+docker compose start backend
+```
+
+`fabe_pb_data` is the volume of this repository's Compose file, `earnport_pb_data` that of the production example; with the folder on another disk, mount it there too
+(`-v /mnt/other-disk/earnport:/pb_data/backups`). A copy made before an update has the older schema: starting the new
+version applies the update again, so go back to the older image to stay on it.

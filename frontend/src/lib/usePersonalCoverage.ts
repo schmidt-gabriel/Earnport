@@ -23,7 +23,6 @@ export function usePersonalCoverage() {
     today,
     dueDay: settings.data?.[0]?.card_due_day,
     periods: { statement, invoices },
-    ready: lists.every((l) => l.data),
-    failed: lists.some((l) => l.isError),
+    lists,
   };
 }

@@ -1,5 +1,6 @@
 // Credit card invoices (Pessoa Física): CSV parsing, category inference and the
 // figures of the Cartão page. Pure, no React/IO.
+import { MAX_HOLDER, MAX_MERCHANT, calendarDay, checkLength } from "./importFile";
 
 export interface CardInvoice {
   id: string;
@@ -195,16 +196,20 @@ export function parseCardCsv(text: string): ParsedTransaction[] {
     const date = c[iDate]?.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
     const value = c[iAmount]?.replace(/[R$\s]/g, "") ?? "";
     const merchant = c[iMerchant];
+    const where = `Linha ${i + 2}`;
     if (!date || !merchant || !/^-?(\d+|\d{1,3}(\.\d{3})+)(,\d{1,2})?$/.test(value)) {
-      throw new Error(`Linha ${i + 2} do CSV não foi reconhecida.`);
+      throw new Error(`${where} do CSV não foi reconhecida.`);
     }
     const amount = Number(value.replace(/\./g, "").replace(",", "."));
     if (amount < 0 && /^PAGAMENTO/.test(plain(merchant))) return;
+    const holder = c[iHolder] ?? "";
+    checkLength(where, "estabelecimento", merchant, MAX_MERCHANT);
+    checkLength(where, "portador", holder, MAX_HOLDER);
     const parts = c[iInstallment]?.match(/^(\d+) de (\d+)$/i);
     out.push({
-      date: `${date[3]}-${date[2]}-${date[1]}`,
+      date: calendarDay(where, date[1], date[2], date[3]),
       merchant,
-      holder: c[iHolder] ?? "",
+      holder,
       amount,
       installment: parts ? Number(parts[1]) : 0,
       installments: parts ? Number(parts[2]) : 0,

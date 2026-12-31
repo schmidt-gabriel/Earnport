@@ -2,6 +2,7 @@
 // to among the records of the CNPJ side. Pure, no React/IO.
 import { cents, type StatementRow } from "./account";
 import { addMonths, merchantKey } from "./card";
+import { MAX_DESCRIPTION, calendarDay, checkLength } from "./importFile";
 import { fmtDate, monthYear } from "./period";
 import {
   IRRF_START_YEAR,
@@ -47,26 +48,29 @@ export const COMPANY_EXAMPLE = `Data,Lançamento,Descrição,Entrada,Saída,Sald
 03/03/2026,Pix,Pix recebido - Fulano,"R$ 800,00",-,"R$ 800,00"
 04/03/2026,Pix,Pix enviado - Beltrano,-,"R$ 120,00","-R$ 120,00"`;
 
-// Comma separated, with quoted cells that may span lines.
-function readCsv(text: string): string[][] {
-  const rows: string[][] = [[]];
+// Comma separated, with quoted cells that may span lines. `line` is where the row
+// starts in the file.
+function readCsv(text: string): { line: number; cells: string[] }[] {
+  const rows: { line: number; cells: string[] }[] = [{ line: 1, cells: [] }];
+  let line = 1;
   let cell = "";
   let quoted = false;
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
+    if (ch === "\n") line++;
     if (quoted) {
       if (ch !== '"') cell += ch;
       else if (text[i + 1] === '"') cell += text[++i];
       else quoted = false;
     } else if (ch === '"') quoted = true;
     else if (ch === "," || ch === "\n") {
-      rows.at(-1)!.push(cell.trim());
+      rows.at(-1)!.cells.push(cell.trim());
       cell = "";
-      if (ch === "\n") rows.push([]);
+      if (ch === "\n") rows.push({ line, cells: [] });
     } else cell += ch;
   }
-  if (cell || rows.at(-1)!.length) rows.at(-1)!.push(cell.trim());
-  return rows.filter((r) => r.some(Boolean));
+  if (cell || rows.at(-1)!.cells.length) rows.at(-1)!.cells.push(cell.trim());
+  return rows.filter((r) => r.cells.some(Boolean));
 }
 
 // Reads Data,Lançamento,Descrição,Entrada,Saída,Saldo do dia. Despite its name
@@ -75,8 +79,8 @@ function readCsv(text: string): string[][] {
 // contabilizado]" (returned boletos) never moved money and are left out. Throws a
 // message ready for the user.
 export function parseCompanyCsv(text: string): StatementRow[] {
-  const [header = [], ...lines] = readCsv(text.replace(/^\uFEFF/, ""));
-  if (HEADERS.some((h, i) => merchantKey(header[i] ?? "") !== h)) {
+  const [header, ...lines] = readCsv(text.replace(/^\uFEFF/, ""));
+  if (HEADERS.some((h, i) => merchantKey(header?.cells[i] ?? "") !== h)) {
     throw new Error("Envie o CSV do extrato da conta CNPJ.");
   }
   const money = (cell = "") => {
@@ -86,21 +90,23 @@ export function parseCompanyCsv(text: string): StatementRow[] {
   };
   const days = new Map<string, { net: number; sum: number }>();
   const rows: StatementRow[] = [];
-  lines.forEach((line, i) => {
-    const [day, month, year] = (line[0] ?? "").split("/");
-    const date = `${year}-${month}-${day}`;
-    const amount = money(line[3]) - money(line[4]);
-    const net = money(line[5]);
-    const text = (line[2] ?? "").split("\n").map((l) => l.trim().replace(/\s+/g, " "));
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(amount) || Number.isNaN(net) || !text[0]) {
-      throw new Error(`Não foi possível ler o lançamento ${i + 1}.`);
+  lines.forEach(({ line, cells }) => {
+    const where = `Linha ${line}`;
+    const day = cells[0]?.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    const amount = money(cells[3]) - money(cells[4]);
+    const net = money(cells[5]);
+    const text = (cells[2] ?? "").split("\n").map((l) => l.trim().replace(/\s+/g, " "));
+    if (!day || Number.isNaN(amount) || Number.isNaN(net) || !text[0]) {
+      throw new Error(`${where} do CSV não foi reconhecida.`);
     }
+    const date = calendarDay(where, day[1], day[2], day[3]);
     const entry = days.get(date) ?? { net: cents(net), sum: 0 };
     days.set(date, entry);
     if (/^\[N[ÃA]O CONTABILIZADO\]/i.test(text[0])) return;
     entry.sum += cents(amount);
     // The second line is the store of a card purchase; for a Pix, the document.
     const description = /^compra/i.test(text[0]) ? text.join(" ") : text[0];
+    checkLength(where, "descrição", description, MAX_DESCRIPTION);
     rows.push({ date: `${date} 12:00:00.000Z`, description, amount, balance: 0 });
   });
   for (const [date, { net, sum }] of days) {
@@ -209,7 +215,7 @@ const sameName = (t: CompanyTransaction, r: CompanyRecord) => {
 };
 
 // A payment to the tax authority, by what the bank writes on it.
-const isTaxPayment = (t: CompanyTransaction) =>
+export const isTaxPayment = (t: CompanyTransaction) =>
   t.amount < 0 && /MINISTERIO DA FAZENDA|RECEITA FEDERAL|\b(DARF|IRPJ|CSLL)\b/.test(merchantKey(t.description));
 
 // What to fill in the expense of a tax payment; null when it is not one. Which tax

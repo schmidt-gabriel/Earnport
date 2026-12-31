@@ -21,6 +21,7 @@ export const LISTS: { pj: Record<keyof CompanyData, StoredList>; pf: Record<keyo
     profits: PROFITS,
     platforms: list("platforms", "name"),
     services: list("recurring_services", "exp_day"),
+    taxes: list("tax_periods", "year,quarter"),
   },
   pf: {
     transactions: list("account_transactions_invest", "date,position"),

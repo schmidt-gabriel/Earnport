@@ -9,8 +9,11 @@ services:
       - "8090:8090"
     volumes:
       - pb_data:/app/pb_data
-    # Optional master superuser: set both to auto-create/sync a login on
-    # startup (skips the manual pbinstall step). Leave unset to disable.
+      # The automatic copies, on another disk (see "Automatic copies" in the README):
+      # - /mnt/other-disk/earnport:/app/pb_data/backups
+    # Optional master superuser: set both to create the login on startup (skips
+    # the manual pbinstall step). Each value is applied once; a new one is the way
+    # back in after a lost password. Leave unset to disable.
     environment:
       - EARNPORT_MASTER_EMAIL=${EARNPORT_MASTER_EMAIL:-${FABE_MASTER_EMAIL:-}}
       - EARNPORT_MASTER_PASSWORD=${EARNPORT_MASTER_PASSWORD:-${FABE_MASTER_PASSWORD:-}}

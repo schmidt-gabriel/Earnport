@@ -3,6 +3,8 @@ import { Link, useSearchParams } from "react-router-dom";
 import { AssetDifferences, BrokerMovements } from "../components/BrokerMovements";
 import { ImportButton } from "../components/importing";
 import { GapWarnings, ImportModal, dayMonth } from "../components/statements";
+import { LoadCard } from "../components/loading";
+import { loadOf } from "../lib/load";
 import { Card, PageHeader } from "../components/ui";
 import { useRates } from "../components/invest";
 import type { AccountRule, AccountTransaction, BrokerTransaction } from "../lib/account";
@@ -36,7 +38,7 @@ export default function InvestmentAccount() {
   const investments = useCollection<Investment>("investments_invest", { sort: "name" });
   const fiis = useCollection<FiiHolding>("fiis_invest", { sort: "ticker" });
   const dividends = useCollection<FiiDividend>("fii_dividends_invest", { sort: "-payment_date" });
-  const { rates, ready: ratesReady, error: ratesError } = useRates();
+  const { list: settings, rates } = useRates();
   const [importing, setImporting] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -131,17 +133,18 @@ export default function InvestmentAccount() {
     .filter(Boolean)
     .join(" e ");
   const lists = [broker.list, bank.list, rules.list, investments.list, fiis.list, dividends.list];
-  const failed = lists.some((l) => l.isError) || ratesError;
-  const loading = lists.some((l) => l.isPending) || !ratesReady;
+  const load = loadOf(...lists, settings);
+  const ready = load.status === "ready";
 
-  useArrival(!failed && !loading, () => false);
+  useArrival(ready, () => false);
 
-  if (failed) {
-    return <p className="text-sm text-red-600">Não foi possível carregar a carteira.</p>;
-  }
-
-  if (loading) {
-    return <p className="text-sm text-neutral-500 dark:text-neutral-400">Carregando carteira…</p>;
+  if (!ready) {
+    return (
+      <div className="space-y-6">
+        <PageHeader title="Conta investimento" subtitle="Carteira e movimentação" />
+        <LoadCard load={load} what="a carteira" />
+      </div>
+    );
   }
 
   const summary = [
@@ -296,7 +299,6 @@ export default function InvestmentAccount() {
       {importing && (
         <ImportModal
           account="broker"
-          stored={statement}
           onClose={() => setImporting(false)}
           onImported={() => setImporting(false)}
         />

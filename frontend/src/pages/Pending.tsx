@@ -1,12 +1,13 @@
 import { Link } from "react-router-dom";
 import { pageName } from "../components/Layout";
+import { LoadCard } from "../components/loading";
 import { WARN } from "../components/statements";
-import { Button, Card, PageHeader } from "../components/ui";
+import { Card, PageHeader } from "../components/ui";
 import { groupBy } from "../lib/coverage";
 import { MODULE_NAME } from "../lib/mode";
 import { brl, num, usd } from "../lib/pb";
 import type { PendingItem } from "../lib/pending";
-import { CHECK_FAILED, usePending, type PendingSide } from "../lib/usePending";
+import { usePending, type PendingSide } from "../lib/usePending";
 
 function PageItems({ page, items }: { page: string; items: PendingItem[] }) {
   return (
@@ -48,18 +49,7 @@ function Side({ side, status, items, onRetry }: PendingSide & { onRetry: () => v
       {status === "ready" ? (
         [...groupBy(items, (i) => i.page)].map(([page, list]) => <PageItems key={page} page={page} items={list} />)
       ) : (
-        <Card className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-4 text-sm">
-          {status === "failed" ? (
-            <>
-              <p role="alert" className="text-red-600 dark:text-red-400">{CHECK_FAILED}</p>
-              <Button variant="ghost" aria-label={`Tentar de novo: ${MODULE_NAME[side]}`} onClick={onRetry}>
-                Tentar de novo
-              </Button>
-            </>
-          ) : (
-            <p role="status" className="text-neutral-500 dark:text-neutral-400">Carregando...</p>
-          )}
-        </Card>
+        <LoadCard load={{ status, retry: onRetry }} what={`as pendências do ${MODULE_NAME[side]}`} />
       )}
     </section>
   );

@@ -3,6 +3,8 @@
 // exports, so they are not computed here.
 package tax
 
+import "math"
+
 // Params holds the (configurable) tax rates. Defaults live in the settings
 // collection so they can be tuned without code changes.
 type Params struct {
@@ -11,10 +13,10 @@ type Params struct {
 	// excess at PresumptionStandard (e.g. 32%).
 	IRPJPresumptionReduced  float64
 	IRPJPresumptionStandard float64
-	IRPJReducedAnnualLimit   float64
-	IRPJRate                 float64 // e.g. 0.15
-	IRPJAdicionalRate        float64 // e.g. 0.10
-	IRPJAdicionalThreshold   float64 // e.g. 60000 (presumed base per quarter)
+	IRPJReducedAnnualLimit  float64
+	IRPJRate                float64 // e.g. 0.15
+	IRPJAdicionalRate       float64 // e.g. 0.10
+	IRPJAdicionalThreshold  float64 // e.g. 60000 (presumed base per quarter)
 
 	// CSLL always uses the full presumption.
 	CSLLPresumption float64 // e.g. 0.32
@@ -33,8 +35,12 @@ type QuarterResult struct {
 	Total         float64 `json:"total"`
 }
 
+// Round takes an amount in BRL to the cent.
+func Round(v float64) float64 { return math.Round(v*100) / 100 }
+
 // ComputeYear computes IRPJ/CSLL for each quarter given the quarterly revenue
-// (in BRL, already converted). Index 0 = Q1.
+// (in BRL, already converted). Index 0 = Q1. Every amount comes to the cent, and the
+// total is the sum of the taxes as shown.
 func ComputeYear(revenue [4]float64, p Params) [4]QuarterResult {
 	var res [4]QuarterResult
 	ytdBefore := 0.0
@@ -42,25 +48,25 @@ func ComputeYear(revenue [4]float64, p Params) [4]QuarterResult {
 		rev := revenue[i]
 
 		baseIRPJ := tieredPresumptionBase(ytdBefore, rev, p)
-		irpj := baseIRPJ * p.IRPJRate
+		irpj := Round(baseIRPJ * p.IRPJRate)
 
 		adicional := 0.0
 		if baseIRPJ > p.IRPJAdicionalThreshold {
-			adicional = (baseIRPJ - p.IRPJAdicionalThreshold) * p.IRPJAdicionalRate
+			adicional = Round((baseIRPJ - p.IRPJAdicionalThreshold) * p.IRPJAdicionalRate)
 		}
 
 		baseCSLL := rev * p.CSLLPresumption
-		csll := baseCSLL * p.CSLLRate
+		csll := Round(baseCSLL * p.CSLLRate)
 
 		res[i] = QuarterResult{
 			Quarter:       i + 1,
 			Revenue:       rev,
-			BaseIRPJ:      baseIRPJ,
+			BaseIRPJ:      Round(baseIRPJ),
 			IRPJ:          irpj,
 			IRPJAdicional: adicional,
-			BaseCSLL:      baseCSLL,
+			BaseCSLL:      Round(baseCSLL),
 			CSLL:          csll,
-			Total:         irpj + adicional + csll,
+			Total:         Round(irpj + adicional + csll),
 		}
 		ytdBefore += rev
 	}

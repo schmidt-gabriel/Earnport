@@ -51,7 +51,10 @@ import {
   dayMonth,
   same,
 } from "../components/statements";
-import { Button, Card } from "../components/ui";
+import { LoadCard } from "../components/loading";
+import { loadOf } from "../lib/load";
+import { useSubmit } from "../lib/useSubmit";
+import { Button, Card, ErrorText } from "../components/ui";
 
 const IN = "var(--viz-s1)";
 const OUT = "var(--viz-s2)";
@@ -67,21 +70,10 @@ function CardBills({
   unmatched: AccountTransaction[];
   onMark: (month: string, elsewhere: boolean) => Promise<unknown>;
 }) {
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+  const { saving, error, run } = useSubmit();
   const row = "flex flex-wrap items-center justify-between gap-x-4 py-2 sm:flex-nowrap";
 
-  async function mark(bill: BillMatch) {
-    setSaving(true);
-    setError("");
-    try {
-      await onMark(bill.month, !bill.elsewhere);
-    } catch {
-      setError("Não foi possível salvar.");
-    } finally {
-      setSaving(false);
-    }
-  }
+  const mark = (bill: BillMatch) => run(() => onMark(bill.month, !bill.elsewhere), "Não foi possível salvar.");
 
   return (
     <Card className="p-4">
@@ -131,7 +123,7 @@ function CardBills({
           </li>
         ))}
       </ul>
-      {error && <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p>}
+      <ErrorText className="mt-2">{error}</ErrorText>
     </Card>
   );
 }
@@ -210,8 +202,8 @@ export default function BankAccount() {
   }, [searchParams, setSearchParams]);
 
   const lists = [transactions.list, ruleRecords.list, invoices.list, purchases.list, profits.list, brokerRecords.list];
-  const ready = lists.every((l) => l.data);
-  const failed = lists.some((l) => l.isError);
+  const load = loadOf(...lists);
+  const ready = load.status === "ready";
 
   const all = transactions.list.data ?? [];
   const allRules = ruleRecords.list.data ?? [];
@@ -306,9 +298,11 @@ export default function BankAccount() {
         <ImportButton disabled={!ready} onClick={() => setImporting(true)}>Importar extrato</ImportButton>
       </PeriodHeader>
 
-      {!ready || !last ? (
+      {load.status !== "ready" ? (
+        <LoadCard load={load} what="o extrato" />
+      ) : !last ? (
         <Card className="p-10 text-center text-sm text-neutral-500 dark:text-neutral-400">
-          {failed ? "Não foi possível carregar o extrato." : ready ? "Nenhum extrato importado." : "Carregando..."}
+          Nenhum extrato importado.
         </Card>
       ) : (
         <>
@@ -390,7 +384,6 @@ export default function BankAccount() {
       {importing && ready && (
         <ImportModal
           account="bank"
-          stored={all}
           onClose={() => setImporting(false)}
           onImported={(m) => {
             setPicked(m);

@@ -3,20 +3,22 @@ import { useCollection, usePlatforms } from "../lib/useCollection";
 import { localDay } from "../lib/coverage";
 import { MONTHS } from "../lib/period";
 import { useYear } from "../lib/year";
-import { yearFigures } from "../lib/yearFigures";
+import { averageRate, usdToBring, yearFigures } from "../lib/yearFigures";
 import type { Client, Expense, ImportRecord, ProfitDistribution, RecurringService, Remittance } from "../lib/types";
 import {
   duePayments,
   expenseCountsInBrl,
   expenseIsUsd,
-  expensePaid,
+  INVOICE_MONTHLY_LIMIT,
+  IRRF_ANNUAL_LIMIT,
   IRRF_MONTHLY_LIMIT,
   IRRF_START_YEAR,
   irrfApplies,
   irrfDiverges,
   suggestedIrrf,
 } from "../lib/types";
-import { pb, brl, usd, fmtDate, num, pct, quote } from "../lib/pb";
+import { useDarfs, useTaxYear } from "../lib/useTaxYear";
+import { brl, usd, usdQuote, fmtDate, num, pct, quote } from "../lib/pb";
 import { Card } from "./ui";
 
 // The non-chart half of the Dashboard: one KPI strip for the year, then the
@@ -25,8 +27,6 @@ import { Card } from "./ui";
 // would need a paragraph of context live on their own page (Distribuição de
 // Lucros explains the R$600k quota, Impostos the assessment).
 
-const MONTHLY_LIMIT = 50000; // R$50k/month of invoices: where the accounting fee tier jumps
-const ANNUAL_REFUND_LIMIT = 600000; // refundable in IRPF if yearly income stays below this
 const yearOf = (d?: string) => (d ? Number(d.slice(0, 4)) : 0);
 const monthOf = (d?: string) => (d ? d.slice(0, 7) : "");
 const sum = <T,>(rows: T[] | undefined, pick: (r: T) => number, year: number, date: (r: T) => string) =>
@@ -37,7 +37,7 @@ const sumMonth = <T,>(rows: T[] | undefined, pick: (r: T) => number, ym: string,
 // Accounting monthly fee tier by the month's invoiced revenue (faturamento).
 // Source: contador's "Tabela de cobrança de faturamento extra".
 const accountingFee = (f: number) =>
-  f <= 50000 ? 295 : f <= 100000 ? 444 : f <= 1000000 ? 622 : 918;
+  f <= INVOICE_MONTHLY_LIMIT ? 295 : f <= 100000 ? 444 : f <= 1000000 ? 622 : 918;
 
 // The month of the cards: the one selected, or the latest of the year (this
 // month, or December in a past one) when a whole year is. Shared by the page
@@ -128,28 +128,13 @@ export function YearSummary() {
   const expenses = useCollection<Expense>("expenses", { sort: "-date" });
   const dist = useCollection<ProfitDistribution>("profit_distributions", { sort: "-month" });
 
-  const tax = useQuery<{ year_total: number }>({
-    queryKey: ["tax", year],
-    queryFn: async () => {
-      const res = await fetch(`/api/tax/compute?year=${year}`, {
-        headers: { Authorization: pb.authStore.token },
-      });
-      if (!res.ok) throw new Error("falha");
-      return res.json();
-    },
-  });
+  const tax = useTaxYear(year);
 
   // The quote comes from a third party, so a failed call is retried and the
   // last good value is kept on screen instead of blanking the number.
-  const fx = useQuery<{ rate: number; date: string; stale?: boolean }>({
+  const fx = useQuery({
     queryKey: ["fx-latest"],
-    queryFn: async () => {
-      const res = await fetch(`/api/fx/usd-brl`, {
-        headers: { Authorization: pb.authStore.token },
-      });
-      if (!res.ok) throw new Error("falha");
-      return res.json();
-    },
+    queryFn: () => usdQuote(),
     retry: 2,
     staleTime: 5 * 60 * 1000,
   });
@@ -162,23 +147,15 @@ export function YearSummary() {
   } = yearFigures(year, imports.list.data, expenses.list.data, dist.list.data);
   const importedUsd = sum(imports.list.data, (r) => r.amount_usd, year, (r) => r.convert_day);
   const receivedUsd = sum(remittances.list.data, (r) => r.amount_usd, year, (r) => r.pay_day);
-  // Paid USD expenses come straight out of the USD not yet converted.
-  const spentUsd = sum(
-    (expenses.list.data ?? []).filter((e) => expensePaid(e) && expenseIsUsd(e)),
-    (r) => r.amount,
-    year,
-    (r) => r.date,
-  );
-
-  const toBring = receivedUsd - importedUsd - spentUsd;
+  // Of every year up to this one: what December leaves is still there in January.
+  const toBring = usdToBring(year, remittances.list.data, imports.list.data, expenses.list.data);
   const rate = fx.data?.rate ?? 0;
   // The market quote is preferred, but when AwesomeAPI is unreachable the
-  // effective rate of the year's own imports (BRL received ÷ USD sent, fees
-  // included) keeps the estimate on screen.
-  const effectiveRate = importedUsd > 0 ? bruto / importedUsd : 0;
+  // effective rate of the year's own imports, or of the year before while there is
+  // none (BRL received ÷ USD sent, fees included), keeps the estimate on screen.
+  const effectiveRate = averageRate(year, imports.list.data) ?? averageRate(year - 1, imports.list.data) ?? 0;
   const estimateRate = rate || effectiveRate;
   const annualDist = annualDistribution(dist.list.data, year);
-  const yearTotal = tax.data?.year_total ?? 0;
 
   return (
     <Card className="grid grid-cols-2 gap-px overflow-hidden bg-neutral-100 sm:grid-cols-3 lg:grid-cols-6 dark:bg-neutral-800">
@@ -195,15 +172,23 @@ export function YearSummary() {
       />
       <Kpi
         label="Impostos (apuração)"
-        value={brl(yearTotal)}
-        hint={bruto > 0 ? `${pct((yearTotal / bruto) * 100)}% do faturamento` : undefined}
+        value={tax.data ? brl(tax.data.year_total) : "—"}
+        hint={
+          tax.data
+            ? bruto > 0
+              ? `${pct((tax.data.year_total / bruto) * 100)}% do faturamento`
+              : undefined
+            : tax.isError
+              ? "Não foi possível carregar"
+              : "Carregando..."
+        }
       />
       <Kpi
         label="Lucros distribuídos"
         value={brl(distributed)}
         hint={
           annualDist.taxable
-            ? `IRRF ${brl(annualDist.irrf)} · ${num((distributed / ANNUAL_REFUND_LIMIT) * 100)}% da cota de R$600k${
+            ? `IRRF ${brl(annualDist.irrf)} · ${num((distributed / IRRF_ANNUAL_LIMIT) * 100)}% da cota de R$600k${
                 irrfDiverges(annualDist.irrf, annualDist.expected, year)
                   ? ` · pela regra ${brl(annualDist.expected)}`
                   : ""
@@ -217,7 +202,7 @@ export function YearSummary() {
         hint={
           estimateRate
             ? `≈ ${brl(toBring * estimateRate)} · cotação ${quote(rate || effectiveRate)}${rate ? (fx.data?.stale ? " (desatualizada)" : "") : " (efetiva)"}`
-            : `de ${usd(receivedUsd)} recebidos`
+            : "sem cotação"
         }
       />
     </Card>
@@ -256,17 +241,17 @@ export function InvoiceMeter() {
   const monthName = useMonthLabel();
   const imports = useCollection<ImportRecord>("imports", { sort: "-convert_day" });
   const invoiced = sumMonth(imports.list.data, (r) => r.amount_brl, ym, (r) => r.convert_day);
-  const over = invoiced > MONTHLY_LIMIT;
+  const over = invoiced > INVOICE_MONTHLY_LIMIT;
   return (
     <Meter
       label={`Notas fiscais · ${monthName}`}
       value={brl(invoiced)}
-      pct={(invoiced / MONTHLY_LIMIT) * 100}
+      pct={(invoiced / INVOICE_MONTHLY_LIMIT) * 100}
       over={over}
       hint={`${
         over
-          ? `${brl(invoiced - MONTHLY_LIMIT)} acima de R$50k`
-          : `faltam ${brl(MONTHLY_LIMIT - invoiced)} para R$50k`
+          ? `${brl(invoiced - INVOICE_MONTHLY_LIMIT)} acima de R$50k`
+          : `faltam ${brl(INVOICE_MONTHLY_LIMIT - invoiced)} para R$50k`
       } · contábil ${brl(accountingFee(invoiced))}`}
     />
   );
@@ -345,8 +330,10 @@ export function LastImport() {
   );
 }
 
+// The DARFs due in the month show along with the payments entered: IRPJ and CSLL of the
+// quarter that closed before it and the IRRF of the month before.
 export function UpcomingPayments() {
-  const { ym } = useSelectedMonth();
+  const { ym, year } = useSelectedMonth();
   const monthName = useMonthLabel();
   const services = useCollection<RecurringService>("recurring_services", { sort: "exp_day" });
   const expenses = useCollection<Expense>("expenses", { sort: "-date" });
@@ -356,9 +343,9 @@ export function UpcomingPayments() {
 
   // The recurring services and the one-off future expenses (despesas a pagar) of
   // the selected month; they keep showing here as "pago" once paid.
-  const items = duePayments(services.list.data ?? [], expenses.list.data ?? [], ym, today).map(
+  const payments = duePayments(services.list.data ?? [], expenses.list.data ?? [], ym, today).map(
     ({ date, paid, overdue, service, expense: e }) => ({
-      key: service?.id ?? e?.id,
+      key: service?.id ?? e?.id ?? "",
       name: service?.name ?? (e?.payee?.trim() || e?.notes || e?.category),
       day: Number(date.slice(8)),
       amount: e?.amount ?? 0,
@@ -368,6 +355,31 @@ export function UpcomingPayments() {
       auto: service?.payment_type === "auto",
     }),
   );
+  // January pays the last quarter of the year before.
+  const { darfs = [], problems = [] } = useDarfs(today).data ?? {};
+  const taxYear = Number(ym.slice(0, 4)) - (ym.endsWith("-01") ? 1 : 0);
+  const assessed = useTaxYear(taxYear, { preview: taxYear !== year }).data;
+  const forecastOf = (tax: string, quarter?: number) => {
+    const q = assessed?.quarters.find((x) => x.quarter === quarter);
+    return q && (tax === "IRPJ" ? q.irpj + q.irpj_adicional : q.csll);
+  };
+  const taxes = darfs
+    .filter((d) => d.due.startsWith(ym) && !d.listed)
+    .map((d) => {
+      const paid = d.state === "settled";
+      return {
+        key: d.key,
+        name: d.label,
+        day: Number(d.due.slice(8)),
+        // Once paid, what was paid and never the forecast.
+        amount: (paid ? d.paid : (d.amount ?? forecastOf(d.tax, d.quarter))) ?? 0,
+        usd: false,
+        paid,
+        overdue: problems.some((p) => p.item === `darf:${d.key}`),
+        auto: false,
+      };
+    });
+  const items = [...payments, ...taxes];
   type Item = (typeof items)[number];
 
   // Nearest due date first: overdue on top (most urgent), then upcoming by
@@ -388,6 +400,9 @@ export function UpcomingPayments() {
         text: `atrasado · venceu dia ${it.day}`,
         cls: "font-medium text-red-600 dark:text-red-400",
       };
+    // A DARF whose payment is not known here: an old one, or not on the statement yet.
+    if (ym < today.slice(0, 7) || it.day < day)
+      return { text: `venceu dia ${it.day}`, cls: "text-neutral-500 dark:text-neutral-400" };
     const left = it.day - day;
     const text =
       left === 0 ? "vence hoje" : left === 1 ? "vence amanhã" : `faltam ${left} dias · dia ${it.day}`;

@@ -1,21 +1,55 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { pb, brl, fmtDate } from "../lib/pb";
+import { useQueryClient } from "@tanstack/react-query";
+import { brl, fmtDate } from "../lib/pb";
 import { localDay } from "../lib/coverage";
+import { loadOf } from "../lib/load";
 import { MONTHS } from "../lib/period";
 import { useYear } from "../lib/year";
-import { useCollection } from "../lib/useCollection";
-import { irrfByMonth, nextPayment, QUARTER_MONTHS, type IrrfMonth, type TaxYear } from "../lib/taxes";
+import { reload, useCollection } from "../lib/useCollection";
+import { irrfByMonth, nextPayment, QUARTER_MONTHS, type IrrfMonth, type TaxProblem } from "../lib/taxes";
 import type { ProfitDistribution } from "../lib/types";
+import { useArrival } from "../lib/useArrival";
+import { useSubmit } from "../lib/useSubmit";
+import { taxFetch, useDarfs, useTaxYear } from "../lib/useTaxYear";
 import CompanyHeader from "../components/CompanyHeader";
-import { Button, Card, TableCard } from "../components/ui";
+import { LoadCard } from "../components/loading";
+import { WARN } from "../components/statements";
+import { Button, Card, ErrorText, TableCard } from "../components/ui";
 
-async function authFetch(path: string, init?: RequestInit) {
-  const res = await fetch(path, {
-    ...init,
-    headers: { Authorization: pb.authStore.token, "Content-Type": "application/json" },
-  });
-  if (!res.ok) throw new Error("Falha na requisição");
-  return res.json();
+// What does not agree, by the rules of Pendências, whose lines lead here.
+function Problems({ rows }: { rows: TaxProblem[] }) {
+  if (!rows.length) return null;
+  const detail = (p: TaxProblem) => {
+    if (p.due) return `Venceu em ${fmtDate(p.due)}, sem despesa nem lançamento no extrato`;
+    if (!p.revenue) return "Confira e trave de novo";
+    return `Travada com ${brl(p.revenue.locked)}, hoje ${brl(p.revenue.live)}. Confira a nota ou destrave e trave de novo`;
+  };
+  return (
+    <Card className="p-4">
+      <h2 className="text-sm font-semibold text-neutral-700 dark:text-neutral-300">Para conferir</h2>
+      <ul className="mt-2 divide-y divide-neutral-100 dark:divide-neutral-800">
+        {rows.map((p) => (
+          <li
+            key={`${p.kind}:${p.item}`}
+            data-item={p.item}
+            className="flex items-center justify-between gap-4 py-2 text-sm tabular-nums"
+          >
+            <span className="min-w-0">
+              <span className="block">{p.label}</span>
+              <span className="block text-xs text-neutral-500 dark:text-neutral-400">
+                <span className={WARN}>{p.kind}</span> · {detail(p)}
+              </span>
+            </span>
+            {p.amount !== undefined && (
+              <span className="shrink-0 font-medium">
+                {p.revenue && p.amount > 0 ? "+" : ""}
+                {brl(p.amount)}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
 }
 
 function IrrfSection({ rows }: { rows: IrrfMonth[] }) {
@@ -79,54 +113,52 @@ function IrrfSection({ rows }: { rows: IrrfMonth[] }) {
 }
 
 export default function Taxes() {
-  const { year } = useYear();
+  const { year, setPeriod } = useYear();
   const today = localDay(new Date());
   const qc = useQueryClient();
 
-  const { data, isLoading, error } = useQuery<TaxYear>({
-    queryKey: ["tax", year],
-    queryFn: () => authFetch(`/api/tax/compute?year=${year}`),
-  });
+  const assessed = useTaxYear(year);
+  const { data } = assessed;
 
   // In January the previous year still has a quarter to pay. `preview` only reads:
   // without it the request would lock the quarters of that year already due.
   const inJanuary = today.startsWith(`${year}-01-`);
-  const previous = useQuery<TaxYear>({
-    queryKey: ["tax", year - 1, "preview"],
-    queryFn: () => authFetch(`/api/tax/compute?year=${year - 1}&preview=true`),
-    enabled: inJanuary,
-  });
+  const previous = useTaxYear(year - 1, { preview: true, enabled: inJanuary });
 
-  const lock = useMutation({
-    mutationFn: (v: { quarter: number; locked: boolean }) =>
-      authFetch(`/api/tax/${v.locked ? "lock" : "unlock"}`, {
-        method: "POST",
-        body: JSON.stringify({ year, quarter: v.quarter }),
-      }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["tax", year] }),
-  });
+  const locking = useSubmit();
+  const setLock = (quarter: number, locked: boolean) =>
+    locking.run(async () => {
+      try {
+        await taxFetch(locked ? "lock" : "unlock", { year, quarter });
+      } finally {
+        await reload(qc, "tax", "tax_periods"); // without an answer it may be done all the same
+      }
+    }, `Não foi possível ${locked ? "travar" : "destravar"} o T${quarter}.`);
 
-  const { data: distributions, error: distributionsError } = useCollection<ProfitDistribution>(
-    "profit_distributions",
-    { sort: "-month" },
-  ).list;
+  const profits = useCollection<ProfitDistribution>("profit_distributions", { sort: "-month" }).list;
+  const distributions = profits.data;
+  const { data: checked, lists } = useDarfs(today);
+  useArrival(!!checked, (p) => {
+    if (p) setPeriod(p);
+    return false;
+  });
 
   // Both DARFs count: the quarterly IRPJ/CSLL and the monthly IRRF on distributed
   // profits. One-off taxes (TFE, IPTU, ...) are plain expenses, tracked in
   // Despesas. Nothing shows until all it weighs has loaded, or a later payment
   // could pass for the next one.
   const next =
-    data && distributions && (previous.data || !inJanuary)
-      ? nextPayment(year, today, previous.data ? [previous.data, data] : [data], distributions)
+    data && distributions && checked && (previous.data || !inJanuary)
+      ? nextPayment(year, today, previous.data ? [previous.data, data] : [data], distributions, checked.darfs)
       : undefined;
-  const failed = error || previous.error || distributionsError;
+  const load = loadOf(assessed, profits, ...lists, ...(inJanuary ? [previous] : []));
 
   return (
     <div className="space-y-6">
       <CompanyHeader annual title="Impostos" />
 
-      {isLoading && <p className="text-neutral-500 dark:text-neutral-400">Calculando…</p>}
-      {failed && <p className="text-red-600">Falha na requisição</p>}
+      {load.status !== "ready" && <LoadCard load={load} what="os impostos" />}
+      <Problems rows={(checked?.problems ?? []).filter((p) => p.year === year)} />
 
       {next && (
         <Card className="p-5">
@@ -140,6 +172,7 @@ export default function Taxes() {
         </Card>
       )}
 
+      <ErrorText>{locking.error}</ErrorText>
       {data && (
         <TableCard>
           <thead className="bg-neutral-50 text-neutral-500 dark:bg-neutral-800/50 dark:text-neutral-400">
@@ -173,24 +206,29 @@ export default function Taxes() {
                           : "bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400"
                       }`}
                     >
-                      {locked ? "Travado" : "Previsão"}
+                      {locked ? "Travado" : q.reopened ? "Destravado" : "Previsão"}
                     </span>
                   </td>
                   <td data-label="Vence" className="px-4 py-3 text-neutral-600 dark:text-neutral-400">
                     {fmtDate(q.due_date)}
                   </td>
-                  <td data-label="Receita" className="px-4 py-3 text-right">{brl(q.revenue)}</td>
+                  <td data-label="Receita" className="px-4 py-3 text-right">
+                    {brl(q.revenue)}
+                    {q.live_revenue !== q.revenue && (
+                      <span className={`block text-xs max-lg:ml-1 max-lg:inline ${WARN}`}>hoje {brl(q.live_revenue)}</span>
+                    )}
+                  </td>
                   <td data-label="IRPJ" className="px-4 py-3 text-right">{brl(q.irpj + q.irpj_adicional)}</td>
                   <td data-label="CSLL" className="px-4 py-3 text-right">{brl(q.csll)}</td>
                   <td data-cell="value" className="px-4 py-3 text-right font-semibold">{brl(q.total)}</td>
                   <td data-cell="actions" className="px-4 py-3 text-right whitespace-nowrap">
-                    {locked && (
+                    {(locked || q.reopened) && (
                       <Button
                         variant="ghost"
-                        disabled={lock.isPending}
-                        onClick={() => lock.mutate({ quarter: q.quarter, locked: false })}
+                        disabled={locking.saving}
+                        onClick={() => setLock(q.quarter, !locked)}
                       >
-                        Destravar
+                        {locked ? "Destravar" : "Travar"}
                       </Button>
                     )}
                   </td>
@@ -211,11 +249,12 @@ export default function Taxes() {
       )}
 
       <p className="text-xs text-neutral-400 dark:text-neutral-500">
-        Trimestres travam automaticamente no vencimento, congelando o valor pago.
-        Trimestres em aberto mostram a previsão ao vivo. Use “Destravar” para corrigir.
+        Os valores são uma previsão: o que foi pago vem do extrato e de Despesas. Cada
+        trimestre trava no vencimento, com a receita daquele dia. Para corrigir, destrave
+        e trave de novo.
       </p>
 
-      <IrrfSection rows={irrfByMonth(year, distributions)} />
+      {distributions && <IrrfSection rows={irrfByMonth(year, distributions)} />}
     </div>
   );
 }

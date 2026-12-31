@@ -1,23 +1,21 @@
 import { useState } from "react";
+import { loginError } from "../lib/errors";
 import { pb } from "../lib/pb";
-import { Button, Card, Field, Input } from "../components/ui";
+import { clearNotice, sessionNotice } from "../lib/useSession";
+import { useSubmit } from "../lib/useSubmit";
+import { Button, Card, ErrorText, Field, Input } from "../components/ui";
 
-export default function Login({ onAuth }: { onAuth: () => void }) {
+export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const { saving, error, run } = useSubmit();
 
-  async function submit(e: React.FormEvent) {
+  // Single-user app: the PocketBase superuser (created on first run at
+  // :8090/_/) is also the app login. App notices the new session.
+  function submit(e: React.FormEvent) {
     e.preventDefault();
-    setError("");
-    try {
-      // Single-user app: the PocketBase superuser (created on first run at
-      // :8090/_/) is also the app login.
-      await pb.collection("_superusers").authWithPassword(email, password);
-      onAuth();
-    } catch {
-      setError("Credenciais inválidas");
-    }
+    clearNotice();
+    run(() => pb.collection("_superusers").authWithPassword(email, password), loginError);
   }
 
   return (
@@ -33,9 +31,14 @@ export default function Login({ onAuth }: { onAuth: () => void }) {
             </p>
           </div>
 
+          {sessionNotice() && (
+            <p role="status" className="text-sm text-neutral-700 dark:text-neutral-300">{sessionNotice()}</p>
+          )}
+
           <Field label="E-mail">
             <Input
               type="email"
+              required
               autoComplete="username"
               placeholder="voce@empresa.com"
               value={email}
@@ -46,6 +49,7 @@ export default function Login({ onAuth }: { onAuth: () => void }) {
           <Field label="Senha">
             <Input
               type="password"
+              required
               autoComplete="current-password"
               placeholder="••••••••"
               value={password}
@@ -53,10 +57,10 @@ export default function Login({ onAuth }: { onAuth: () => void }) {
             />
           </Field>
 
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          <ErrorText>{error}</ErrorText>
 
-          <Button type="submit" className="w-full py-2.5">
-            Entrar
+          <Button type="submit" className="w-full py-2.5" disabled={saving}>
+            {saving ? "Entrando..." : "Entrar"}
           </Button>
         </form>
       </Card>

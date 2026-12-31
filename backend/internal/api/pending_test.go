@@ -340,7 +340,7 @@ func TestPendingCheckReadsAsTheApp(t *testing.T) {
 	backup, err := json.Marshal(map[string]json.RawMessage{
 		"account_transactions": pj["transactions"], "account_rules": pj["rules"], "imports": pj["imports"],
 		"expenses": pj["expenses"], "profit_distributions": pj["profits"], "platforms": pj["platforms"],
-		"recurring_services": pj["services"], "account_transactions_invest": pf["transactions"],
+		"recurring_services": pj["services"], "tax_periods": pj["taxes"], "account_transactions_invest": pf["transactions"],
 		"account_rules_invest": pf["rules"], "card_invoices_invest": pf["invoices"],
 		"card_transactions_invest": pf["purchases"], "card_rules_invest": pf["cardRules"],
 		"settings_invest": pf["settings"], "broker_transactions_invest": pf["broker"],
@@ -380,7 +380,7 @@ func TestPendingCheckReadsAsTheApp(t *testing.T) {
 func importAll(t *testing.T, app core.App, mode, backup string) {
 	t.Helper()
 	re := &core.RequestEvent{App: app}
-	re.Request = httptest.NewRequest("POST", "/api/import/backup?mode="+mode, strings.NewReader(backup))
+	re.Request = httptest.NewRequest("POST", "/api/import/backup?mode="+mode, strings.NewReader(completeBackup(backup)))
 	re.Response = httptest.NewRecorder()
 	if err := importBackup(app, re); err != nil {
 		t.Fatal(err)

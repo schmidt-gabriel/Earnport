@@ -214,6 +214,28 @@
      "payment_type": "manual",
      "created": "2026-10-01 01:30:00.000Z"
     }
+   ],
+   "taxes": [
+    {
+     "id": "quarter10000000",
+     "year": 2026,
+     "quarter": 1,
+     "revenue": 500,
+     "irpj": 12,
+     "irpj_adicional": 0,
+     "csll": 14.4,
+     "locked": false
+    },
+    {
+     "id": "quarter20000000",
+     "year": 2026,
+     "quarter": 2,
+     "revenue": 700,
+     "irpj": 16.8,
+     "irpj_adicional": 0,
+     "csll": 20.16,
+     "locked": true
+    }
    ]
   },
   "pf": {
@@ -738,6 +760,73 @@
      "key": "/pj/lucros:IRRF fora da regra:2026-06:profitjun000000",
      "side": "pj",
      "to": "/pj/lucros?p=2026-06&t=profitjun000000"
+    },
+    {
+     "page": "/pj/impostos",
+     "kind": "Sem pagamento",
+     "label": "CSLL T1 de 2026",
+     "detail": "Venceu em 30/04/2026",
+     "key": "/pj/impostos:Sem pagamento:2026:darf:2026-1:CSLL",
+     "side": "pj",
+     "to": "/pj/impostos?p=2026&t=darf%3A2026-1%3ACSLL"
+    },
+    {
+     "page": "/pj/impostos",
+     "kind": "Sem pagamento",
+     "label": "IRPJ T1 de 2026",
+     "detail": "Venceu em 30/04/2026",
+     "key": "/pj/impostos:Sem pagamento:2026:darf:2026-1:IRPJ",
+     "side": "pj",
+     "to": "/pj/impostos?p=2026&t=darf%3A2026-1%3AIRPJ"
+    },
+    {
+     "page": "/pj/impostos",
+     "kind": "Sem pagamento",
+     "label": "IRRF Junho/2026",
+     "detail": "Venceu em 20/07/2026",
+     "amount": 5000,
+     "key": "/pj/impostos:Sem pagamento:2026:darf:2026-06:IRRF",
+     "side": "pj",
+     "to": "/pj/impostos?p=2026&t=darf%3A2026-06%3AIRRF"
+    },
+    {
+     "page": "/pj/impostos",
+     "kind": "Sem pagamento",
+     "label": "CSLL T2 de 2026",
+     "detail": "Venceu em 31/07/2026",
+     "amount": 20.16,
+     "key": "/pj/impostos:Sem pagamento:2026:darf:2026-2:CSLL",
+     "side": "pj",
+     "to": "/pj/impostos?p=2026&t=darf%3A2026-2%3ACSLL"
+    },
+    {
+     "page": "/pj/impostos",
+     "kind": "Sem pagamento",
+     "label": "IRPJ T2 de 2026",
+     "detail": "Venceu em 31/07/2026",
+     "amount": 16.8,
+     "key": "/pj/impostos:Sem pagamento:2026:darf:2026-2:IRPJ",
+     "side": "pj",
+     "to": "/pj/impostos?p=2026&t=darf%3A2026-2%3AIRPJ"
+    },
+    {
+     "page": "/pj/impostos",
+     "kind": "Destravado",
+     "label": "T1 de 2026",
+     "detail": "Trave de novo",
+     "key": "/pj/impostos:Destravado:2026:quarter:2026-1",
+     "side": "pj",
+     "to": "/pj/impostos?p=2026&t=quarter%3A2026-1"
+    },
+    {
+     "page": "/pj/impostos",
+     "kind": "Receita mudou",
+     "label": "T2 de 2026",
+     "detail": "Confira a nota ou destrave e trave de novo",
+     "amount": -700,
+     "key": "/pj/impostos:Receita mudou:2026:quarter:2026-2",
+     "side": "pj",
+     "to": "/pj/impostos?p=2026&t=quarter%3A2026-2"
     }
    ],
    "count": {
@@ -755,6 +844,10 @@
      {
       "page": "Distribuição de Lucros",
       "count": 1
+     },
+     {
+      "page": "Impostos",
+      "count": 7
      }
     ]
    }
@@ -1219,6 +1312,73 @@
      "key": "/pj/lucros:IRRF fora da regra:2026-06:profitjun000000",
      "side": "pj",
      "to": "/pj/lucros?p=2026-06&t=profitjun000000"
+    },
+    {
+     "page": "/pj/impostos",
+     "kind": "Sem pagamento",
+     "label": "CSLL T1 de 2026",
+     "detail": "Venceu em 30/04/2026",
+     "key": "/pj/impostos:Sem pagamento:2026:darf:2026-1:CSLL",
+     "side": "pj",
+     "to": "/pj/impostos?p=2026&t=darf%3A2026-1%3ACSLL"
+    },
+    {
+     "page": "/pj/impostos",
+     "kind": "Sem pagamento",
+     "label": "IRPJ T1 de 2026",
+     "detail": "Venceu em 30/04/2026",
+     "key": "/pj/impostos:Sem pagamento:2026:darf:2026-1:IRPJ",
+     "side": "pj",
+     "to": "/pj/impostos?p=2026&t=darf%3A2026-1%3AIRPJ"
+    },
+    {
+     "page": "/pj/impostos",
+     "kind": "Sem pagamento",
+     "label": "IRRF Junho/2026",
+     "detail": "Venceu em 20/07/2026",
+     "amount": 5000,
+     "key": "/pj/impostos:Sem pagamento:2026:darf:2026-06:IRRF",
+     "side": "pj",
+     "to": "/pj/impostos?p=2026&t=darf%3A2026-06%3AIRRF"
+    },
+    {
+     "page": "/pj/impostos",
+     "kind": "Sem pagamento",
+     "label": "CSLL T2 de 2026",
+     "detail": "Venceu em 31/07/2026",
+     "amount": 20.16,
+     "key": "/pj/impostos:Sem pagamento:2026:darf:2026-2:CSLL",
+     "side": "pj",
+     "to": "/pj/impostos?p=2026&t=darf%3A2026-2%3ACSLL"
+    },
+    {
+     "page": "/pj/impostos",
+     "kind": "Sem pagamento",
+     "label": "IRPJ T2 de 2026",
+     "detail": "Venceu em 31/07/2026",
+     "amount": 16.8,
+     "key": "/pj/impostos:Sem pagamento:2026:darf:2026-2:IRPJ",
+     "side": "pj",
+     "to": "/pj/impostos?p=2026&t=darf%3A2026-2%3AIRPJ"
+    },
+    {
+     "page": "/pj/impostos",
+     "kind": "Destravado",
+     "label": "T1 de 2026",
+     "detail": "Trave de novo",
+     "key": "/pj/impostos:Destravado:2026:quarter:2026-1",
+     "side": "pj",
+     "to": "/pj/impostos?p=2026&t=quarter%3A2026-1"
+    },
+    {
+     "page": "/pj/impostos",
+     "kind": "Receita mudou",
+     "label": "T2 de 2026",
+     "detail": "Confira a nota ou destrave e trave de novo",
+     "amount": -700,
+     "key": "/pj/impostos:Receita mudou:2026:quarter:2026-2",
+     "side": "pj",
+     "to": "/pj/impostos?p=2026&t=quarter%3A2026-2"
     }
    ],
    "count": {
@@ -1236,6 +1396,10 @@
      {
       "page": "Distribuição de Lucros",
       "count": 1
+     },
+     {
+      "page": "Impostos",
+      "count": 7
      }
     ]
    }
@@ -1700,6 +1864,73 @@
      "key": "/pj/lucros:IRRF fora da regra:2026-06:profitjun000000",
      "side": "pj",
      "to": "/pj/lucros?p=2026-06&t=profitjun000000"
+    },
+    {
+     "page": "/pj/impostos",
+     "kind": "Sem pagamento",
+     "label": "CSLL T1 de 2026",
+     "detail": "Venceu em 30/04/2026",
+     "key": "/pj/impostos:Sem pagamento:2026:darf:2026-1:CSLL",
+     "side": "pj",
+     "to": "/pj/impostos?p=2026&t=darf%3A2026-1%3ACSLL"
+    },
+    {
+     "page": "/pj/impostos",
+     "kind": "Sem pagamento",
+     "label": "IRPJ T1 de 2026",
+     "detail": "Venceu em 30/04/2026",
+     "key": "/pj/impostos:Sem pagamento:2026:darf:2026-1:IRPJ",
+     "side": "pj",
+     "to": "/pj/impostos?p=2026&t=darf%3A2026-1%3AIRPJ"
+    },
+    {
+     "page": "/pj/impostos",
+     "kind": "Sem pagamento",
+     "label": "IRRF Junho/2026",
+     "detail": "Venceu em 20/07/2026",
+     "amount": 5000,
+     "key": "/pj/impostos:Sem pagamento:2026:darf:2026-06:IRRF",
+     "side": "pj",
+     "to": "/pj/impostos?p=2026&t=darf%3A2026-06%3AIRRF"
+    },
+    {
+     "page": "/pj/impostos",
+     "kind": "Sem pagamento",
+     "label": "CSLL T2 de 2026",
+     "detail": "Venceu em 31/07/2026",
+     "amount": 20.16,
+     "key": "/pj/impostos:Sem pagamento:2026:darf:2026-2:CSLL",
+     "side": "pj",
+     "to": "/pj/impostos?p=2026&t=darf%3A2026-2%3ACSLL"
+    },
+    {
+     "page": "/pj/impostos",
+     "kind": "Sem pagamento",
+     "label": "IRPJ T2 de 2026",
+     "detail": "Venceu em 31/07/2026",
+     "amount": 16.8,
+     "key": "/pj/impostos:Sem pagamento:2026:darf:2026-2:IRPJ",
+     "side": "pj",
+     "to": "/pj/impostos?p=2026&t=darf%3A2026-2%3AIRPJ"
+    },
+    {
+     "page": "/pj/impostos",
+     "kind": "Destravado",
+     "label": "T1 de 2026",
+     "detail": "Trave de novo",
+     "key": "/pj/impostos:Destravado:2026:quarter:2026-1",
+     "side": "pj",
+     "to": "/pj/impostos?p=2026&t=quarter%3A2026-1"
+    },
+    {
+     "page": "/pj/impostos",
+     "kind": "Receita mudou",
+     "label": "T2 de 2026",
+     "detail": "Confira a nota ou destrave e trave de novo",
+     "amount": -700,
+     "key": "/pj/impostos:Receita mudou:2026:quarter:2026-2",
+     "side": "pj",
+     "to": "/pj/impostos?p=2026&t=quarter%3A2026-2"
     }
    ],
    "count": {
@@ -1717,6 +1948,10 @@
      {
       "page": "Distribuição de Lucros",
       "count": 1
+     },
+     {
+      "page": "Impostos",
+      "count": 7
      }
     ]
    }
@@ -2192,6 +2427,73 @@
      "key": "/pj/lucros:IRRF fora da regra:2026-06:profitjun000000",
      "side": "pj",
      "to": "/pj/lucros?p=2026-06&t=profitjun000000"
+    },
+    {
+     "page": "/pj/impostos",
+     "kind": "Sem pagamento",
+     "label": "CSLL T1 de 2026",
+     "detail": "Venceu em 30/04/2026",
+     "key": "/pj/impostos:Sem pagamento:2026:darf:2026-1:CSLL",
+     "side": "pj",
+     "to": "/pj/impostos?p=2026&t=darf%3A2026-1%3ACSLL"
+    },
+    {
+     "page": "/pj/impostos",
+     "kind": "Sem pagamento",
+     "label": "IRPJ T1 de 2026",
+     "detail": "Venceu em 30/04/2026",
+     "key": "/pj/impostos:Sem pagamento:2026:darf:2026-1:IRPJ",
+     "side": "pj",
+     "to": "/pj/impostos?p=2026&t=darf%3A2026-1%3AIRPJ"
+    },
+    {
+     "page": "/pj/impostos",
+     "kind": "Sem pagamento",
+     "label": "IRRF Junho/2026",
+     "detail": "Venceu em 20/07/2026",
+     "amount": 5000,
+     "key": "/pj/impostos:Sem pagamento:2026:darf:2026-06:IRRF",
+     "side": "pj",
+     "to": "/pj/impostos?p=2026&t=darf%3A2026-06%3AIRRF"
+    },
+    {
+     "page": "/pj/impostos",
+     "kind": "Sem pagamento",
+     "label": "CSLL T2 de 2026",
+     "detail": "Venceu em 31/07/2026",
+     "amount": 20.16,
+     "key": "/pj/impostos:Sem pagamento:2026:darf:2026-2:CSLL",
+     "side": "pj",
+     "to": "/pj/impostos?p=2026&t=darf%3A2026-2%3ACSLL"
+    },
+    {
+     "page": "/pj/impostos",
+     "kind": "Sem pagamento",
+     "label": "IRPJ T2 de 2026",
+     "detail": "Venceu em 31/07/2026",
+     "amount": 16.8,
+     "key": "/pj/impostos:Sem pagamento:2026:darf:2026-2:IRPJ",
+     "side": "pj",
+     "to": "/pj/impostos?p=2026&t=darf%3A2026-2%3AIRPJ"
+    },
+    {
+     "page": "/pj/impostos",
+     "kind": "Destravado",
+     "label": "T1 de 2026",
+     "detail": "Trave de novo",
+     "key": "/pj/impostos:Destravado:2026:quarter:2026-1",
+     "side": "pj",
+     "to": "/pj/impostos?p=2026&t=quarter%3A2026-1"
+    },
+    {
+     "page": "/pj/impostos",
+     "kind": "Receita mudou",
+     "label": "T2 de 2026",
+     "detail": "Confira a nota ou destrave e trave de novo",
+     "amount": -700,
+     "key": "/pj/impostos:Receita mudou:2026:quarter:2026-2",
+     "side": "pj",
+     "to": "/pj/impostos?p=2026&t=quarter%3A2026-2"
     }
    ],
    "count": {
@@ -2209,6 +2511,10 @@
      {
       "page": "Distribuição de Lucros",
       "count": 1
+     },
+     {
+      "page": "Impostos",
+      "count": 7
      }
     ]
    }

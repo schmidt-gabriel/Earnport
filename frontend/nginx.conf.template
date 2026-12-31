@@ -2,22 +2,36 @@
 # browser talks to a single origin. Mirrors the Vite dev proxy in vite.config.ts.
 #
 # ${EARNPORT_BACKEND_URL} is substituted at container startup by the nginx image's
-# envsubst entrypoint (see /docker-entrypoint.d/20-envsubst-on-templates.sh).
+# envsubst entrypoint (see /docker-entrypoint.d/20-envsubst-on-templates.sh), and
+# ${NGINX_LOCAL_RESOLVERS} is the container's own DNS (15-local-resolvers.envsh there).
 server {
     listen 5173;
     server_name _;
 
     root /usr/share/nginx/html;
-    index index.html;
 
-    # Hashed asset filenames: safe to cache forever.
-    location /assets/ {
+    # A name in a variable is resolved while serving, so a recreated backend is found at its
+    # new address without restarting nginx. Docker's DNS says 10 minutes, hence "valid".
+    # The request path goes on as it came, as long as the URL has none of its own.
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=5s;
+    set $backend ${EARNPORT_BACKEND_URL};
+
+    # text/html is always included. The realtime stream (text/event-stream) must stay out:
+    # compressing it would hold events back.
+    gzip on;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_min_length 1024;
+    gzip_types text/css text/plain text/csv text/javascript application/javascript application/json image/svg+xml;
+
+    # Hashed asset filenames: safe to cache forever. A missing one is a 404 without the header.
+    location ^~ /assets/ {
         add_header Cache-Control "public, max-age=31536000, immutable";
         try_files $uri =404;
     }
 
-    location /api/ {
-        proxy_pass ${EARNPORT_BACKEND_URL};
+    location ^~ /api/ {
+        proxy_pass $backend;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
@@ -31,8 +45,8 @@ server {
     }
 
     # PocketBase admin UI (/_/) and its assets.
-    location /_/ {
-        proxy_pass ${EARNPORT_BACKEND_URL};
+    location ^~ /_/ {
+        proxy_pass $backend;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
@@ -41,8 +55,19 @@ server {
         client_max_body_size 32m;
     }
 
-    # SPA routes (react-router): everything else falls back to index.html.
+    # Names the assets of one version, so the browser must ask for it every time: an old
+    # copy points at files that no longer exist.
+    location = /index.html {
+        add_header Cache-Control "no-cache";
+    }
+
+    # Any other path with an extension is a file, not a page.
+    location ~ \.\w+$ {
+        try_files $uri =404;
+    }
+
+    # SPA routes (react-router): everything else is index.html, by the location above.
     location / {
-        try_files $uri $uri/ /index.html;
+        try_files $uri /index.html;
     }
 }

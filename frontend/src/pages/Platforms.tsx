@@ -1,8 +1,11 @@
 import { useState } from "react";
 import { useCollection } from "../lib/useCollection";
 import { confirmDelete, deleteError } from "../lib/confirm";
+import { loadOf } from "../lib/load";
+import { useSubmit } from "../lib/useSubmit";
 import type { PlatformRecord } from "../lib/types";
-import { Button, Field, Input, Modal, TableCard } from "../components/ui";
+import { LoadCard } from "../components/loading";
+import { Button, ErrorText, Field, FormActions, Input, Modal, TableCard } from "../components/ui";
 
 const empty = { name: "", active: true };
 
@@ -10,84 +13,92 @@ export default function Platforms() {
   const { list, create, update, remove } = useCollection<PlatformRecord>("platforms", {
     sort: "name",
   });
+  // Saving the form, and deleting a row.
+  const saving = useSubmit();
+  const deleting = useSubmit();
   const [open, setOpen] = useState(false);
-  const [error, setError] = useState("");
   const [editing, setEditing] = useState<PlatformRecord | null>(null);
   const [form, setForm] = useState<Record<string, unknown>>(empty);
 
   function openNew() {
     setEditing(null);
     setForm(empty);
+    saving.reset();
     setOpen(true);
   }
   function openEdit(p: PlatformRecord) {
     setEditing(p);
     setForm({ name: p.name, active: p.active ?? true });
+    saving.reset();
     setOpen(true);
   }
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (editing) await update.mutateAsync({ id: editing.id, data: form });
-    else await create.mutateAsync(form);
-    setOpen(false);
+    const done = await saving.run(
+      () => (editing ? update.mutateAsync({ id: editing.id, data: form }) : create.mutateAsync({ id: saving.recordId, ...form })),
+      "Não foi possível salvar a plataforma.",
+    );
+    if (done) setOpen(false);
   }
   // Remittances and imports require their platform, so the backend refuses to
   // delete one still in use; deactivating it is the way to retire it.
-  async function removePlatform(id: string) {
-    setError("");
-    try {
-      await remove.mutateAsync(id);
-    } catch (e) {
-      setError(deleteError(e));
-    }
+  function removePlatform(p: PlatformRecord) {
+    if (confirmDelete(p.name)) deleting.run(() => remove.mutateAsync(p.id), deleteError);
   }
+
+  const load = loadOf(list);
 
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
-        <Button onClick={openNew}>+ Adicionar</Button>
+        <Button disabled={load.status !== "ready"} onClick={openNew}>+ Adicionar</Button>
       </div>
-      {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      <ErrorText>{deleting.error}</ErrorText>
 
-      <TableCard>
-        <thead className="bg-neutral-50 text-neutral-500 dark:bg-neutral-800/50 dark:text-neutral-400">
-          <tr>
-            <th className="px-4 py-3 text-left">Nome</th>
-            <th className="px-4 py-3 text-left">Ativa</th>
-            <th className="px-4 py-3" />
-          </tr>
-        </thead>
-        <tbody>
-          {list.data?.map((p) => (
-            <tr key={p.id} className="border-t border-neutral-100 dark:border-neutral-800">
-              <td data-cell="main" className="px-4 py-3 font-medium">{p.name}</td>
-              <td data-label="Ativa:" className="px-4 py-3">{p.active !== false ? "Sim" : "Não"}</td>
-              <td data-cell="actions" className="px-4 py-3 text-right whitespace-nowrap">
-                <Button variant="ghost" onClick={() => openEdit(p)}>
-                  Editar
-                </Button>
-                <Button variant="danger" onClick={() => confirmDelete(p.name) && removePlatform(p.id)}>
-                  Excluir
-                </Button>
-              </td>
-            </tr>
-          ))}
-          {list.data?.length === 0 && (
+      {load.status !== "ready" ? (
+        <LoadCard load={load} what="as plataformas" />
+      ) : (
+        <TableCard>
+          <thead className="bg-neutral-50 text-neutral-500 dark:bg-neutral-800/50 dark:text-neutral-400">
             <tr>
-              <td colSpan={3} className="px-4 py-8 text-center text-neutral-400 dark:text-neutral-500">
-                Nenhuma plataforma cadastrada.
-              </td>
+              <th className="px-4 py-3 text-left">Nome</th>
+              <th className="px-4 py-3 text-left">Ativa</th>
+              <th className="px-4 py-3" />
             </tr>
-          )}
-        </tbody>
-      </TableCard>
+          </thead>
+          <tbody>
+            {list.data?.map((p) => (
+              <tr key={p.id} className="border-t border-neutral-100 dark:border-neutral-800">
+                <td data-cell="main" className="px-4 py-3 font-medium">{p.name}</td>
+                <td data-label="Ativa:" className="px-4 py-3">{p.active !== false ? "Sim" : "Não"}</td>
+                <td data-cell="actions" className="px-4 py-3 text-right whitespace-nowrap">
+                  <Button variant="ghost" onClick={() => openEdit(p)}>
+                    Editar
+                  </Button>
+                  <Button variant="danger" onClick={() => removePlatform(p)}>
+                    Excluir
+                  </Button>
+                </td>
+              </tr>
+            ))}
+            {list.data?.length === 0 && (
+              <tr>
+                <td colSpan={3} className="px-4 py-8 text-center text-neutral-400 dark:text-neutral-500">
+                  Nenhuma plataforma cadastrada.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </TableCard>
+      )}
 
       {open && (
-        <Modal title={editing ? "Editar plataforma" : "Nova plataforma"} onClose={() => setOpen(false)}>
+        <Modal title={editing ? "Editar plataforma" : "Nova plataforma"} busy={saving.saving} onClose={() => setOpen(false)}>
           <form onSubmit={submit} className="space-y-4">
             <Field label="Nome">
               <Input
                 required
+                maxLength={100}
                 value={form.name as string}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
               />
@@ -100,12 +111,7 @@ export default function Platforms() {
               />
               Ativa
             </label>
-            <div className="flex justify-end gap-2 pt-2">
-              <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
-                Cancelar
-              </Button>
-              <Button type="submit">Salvar</Button>
-            </div>
+            <FormActions saving={saving.saving} error={saving.error} onCancel={() => setOpen(false)} />
           </form>
         </Modal>
       )}

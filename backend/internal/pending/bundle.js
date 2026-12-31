@@ -217,6 +217,11 @@ var pending = (() => {
   };
   var serviceStarted = (service, expenses, ym) => !service.created || createdDay(service.created).slice(0, 7) <= ym || expenses.some((e) => e.date.slice(0, 7) <= ym && expenseMatchesService(e, service.name));
   var isOverdue = (due, today) => due.slice(0, 10) < today;
+  function dayInMonth(month, day) {
+    const date = `${month}-${String(day).padStart(2, "0")}`;
+    const last = addDays(`${addMonths(month, 1)}-01`, -1);
+    return date < last ? date : last;
+  }
   function duePayments(services, expenses, period, today) {
     const ym = isMonth(period) ? period : today.slice(0, 7);
     const entry = (date, paid) => ({ date, paid, overdue: !paid && isOverdue(date, today) });
@@ -225,7 +230,7 @@ var pending = (() => {
         const paid = expenses.some(
           (e) => expensePaid(e) && expenseMatchesService(e, service.name) && e.date.startsWith(ym)
         );
-        return { ...entry(`${ym}-${String(service.exp_day).padStart(2, "0")}`, paid), service };
+        return { ...entry(dayInMonth(ym, service.exp_day), paid), service };
       }),
       ...expenses.filter((e) => e.scheduled && e.date.startsWith(period)).map((expense) => ({ ...entry(expense.date.slice(0, 10), expensePaid(expense)), expense }))
     ];
@@ -244,19 +249,42 @@ var pending = (() => {
   var IRRF_START_YEAR = 2026;
   var PERSONAL_NOTES = "Gastos pessoais";
   var isPersonalDistribution = (d) => d.notes?.trim() === PERSONAL_NOTES && Number(d.month.slice(0, 4)) < IRRF_START_YEAR;
-  var suggestedIrrf = (monthTotal, year) => year >= IRRF_START_YEAR && monthTotal > IRRF_MONTHLY_LIMIT ? monthTotal * IRRF_RATE : 0;
-  function irrfShare(month, amount, distributions, excludeId) {
-    if (!month || !amount) return 0;
-    const ym = month.slice(0, 7);
-    const others = distributions.filter((d) => d.id !== excludeId && d.month.slice(0, 7) === ym).reduce((s, d) => s + d.amount, 0);
-    const monthIrrf = suggestedIrrf(others + amount, Number(ym.slice(0, 4)));
-    return monthIrrf ? Math.round(monthIrrf * amount / (others + amount) * 100) / 100 : 0;
+  var round2 = (v) => Math.round(v * 100) / 100;
+  var suggestedIrrf = (monthTotal, year) => year >= IRRF_START_YEAR && monthTotal > IRRF_MONTHLY_LIMIT ? round2(monthTotal * IRRF_RATE) : 0;
+  function irrfShares(records) {
+    const total = records.reduce((s, d) => s + d.amount, 0);
+    const monthIrrf = records.length ? suggestedIrrf(total, Number(records[0].month.slice(0, 4))) : 0;
+    const ordered = [...records].sort((a, b) => a.month.slice(0, 10).localeCompare(b.month.slice(0, 10)) || (a.id < b.id ? -1 : 1));
+    let left = monthIrrf;
+    return new Map(
+      ordered.map((d, i) => {
+        const share = !monthIrrf ? 0 : i === ordered.length - 1 ? round2(left) : round2(monthIrrf * d.amount / total);
+        left -= share;
+        return [d.id, share];
+      })
+    );
   }
-  var irrfDiverges = (stored, expected, year) => year >= IRRF_START_YEAR && Math.abs(stored - expected) >= 0.01;
-  var irrfDivergences = (distributions) => distributions.map((distribution) => {
-    const { id, month, amount } = distribution;
-    return { distribution, expected: irrfShare(month, amount, distributions, id) };
-  }).filter(({ distribution: d, expected }) => irrfDiverges(d.irrf ?? 0, expected, Number(d.month.slice(0, 4))));
+  var irrfDivergences = (distributions) => [...groupBy(distributions, (d) => d.month.slice(0, 7))].flatMap(([month, records]) => {
+    if (Number(month.slice(0, 4)) < IRRF_START_YEAR) return [];
+    const shares = irrfShares(records);
+    return records.map((distribution) => ({ distribution, expected: shares.get(distribution.id) })).filter(({ distribution: d, expected }) => Math.round(Math.abs((d.irrf ?? 0) - expected) * 100) > Math.floor(records.length / 2));
+  });
+  function easterInMarch(year) {
+    let moon = (204 - 11 * (year % 19)) % 30 + 21;
+    if (moon > 48) moon -= 1;
+    return moon + 7 - (year + Math.floor(year / 4) + moon + 1) % 7;
+  }
+  var EASTER_HOLIDAYS = [-48, -47, -2, 60];
+  function irrfDueDate(ym) {
+    const due = new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 20));
+    const year = due.getUTCFullYear();
+    const holidays = [
+      Date.UTC(year, 10, 20),
+      ...EASTER_HOLIDAYS.map((days) => Date.UTC(year, 2, easterInMarch(year) + days))
+    ];
+    while (due.getUTCDay() % 6 === 0 || holidays.includes(due.getTime())) due.setUTCDate(due.getUTCDate() - 1);
+    return due.toISOString().slice(0, 10);
+  }
   var TAX_CATEGORIES = ["DARF INSS", "DARF CSLL", "DARF IRPJ", "IMPOSTOS", "IMPOSTO"];
   var isTaxCategory = (category) => TAX_CATEGORIES.includes(category.trim().toUpperCase());
   var isTaxExpense = (e) => isTaxCategory(e.category);
@@ -936,6 +964,261 @@ var pending = (() => {
     "/pendencias": pj.pending
   };
 
+  // src/lib/taxes.ts
+  function irrfByMonth(year, distributions = []) {
+    if (year < IRRF_START_YEAR) return [];
+    const byMonth = /* @__PURE__ */ new Map();
+    for (const d of distributions) {
+      if (d.month.slice(0, 4) !== String(year)) continue;
+      const ym = d.month.slice(0, 7);
+      const acc = byMonth.get(ym) ?? { amount: 0, irrf: 0 };
+      byMonth.set(ym, { amount: acc.amount + d.amount, irrf: acc.irrf + (d.irrf ?? 0) });
+    }
+    return [...byMonth.entries()].map(([ym, v]) => ({ ym, ...v, due: irrfDueDate(ym) })).sort((a, b) => b.ym.localeCompare(a.ym));
+  }
+  function quarterDueDate(year, quarter) {
+    const due = new Date(Date.UTC(year, quarter * 3 + 1, 0));
+    while (due.getUTCDay() % 6 === 0) due.setUTCDate(due.getUTCDate() - 1);
+    return due.toISOString().slice(0, 10);
+  }
+  var quarterKey = (year, quarter) => `${year}-${quarter}`;
+  var quarterOf = (day) => quarterKey(Number(day.slice(0, 4)), Math.ceil(Number(day.slice(5, 7)) / 3));
+  function liveRevenue(imports) {
+    const revenue = /* @__PURE__ */ new Map();
+    for (const i of imports) {
+      const key = quarterOf(i.convert_day);
+      revenue.set(key, (revenue.get(key) ?? 0) + i.amount_brl);
+    }
+    return new Map([...revenue].map(([key, amount]) => [key, cents(amount)]));
+  }
+  var MIN_DARF = 10;
+  var MAX_EARLY = 10;
+  function expectedOf(tax, f) {
+    const amounts = [tax === "IRPJ" ? f.irpj + f.irpj_adicional : f.csll];
+    if (tax === "IRPJ" && f.base_irpj && f.base_csll && f.base_csll > f.base_irpj) {
+      amounts.push(f.irpj * f.base_csll / f.base_irpj + f.irpj_adicional);
+    }
+    return amounts.map((a) => cents(a) / 100).filter((a) => a > 0);
+  }
+  var LEAST_SHARE = 0.01;
+  function assessedDarfs({ taxes, imports, profits }, today, forecast) {
+    const stored = new Map(taxes.map((t) => [quarterKey(t.year, t.quarter), t]));
+    const live = liveRevenue(imports);
+    const quarters = [.../* @__PURE__ */ new Set([...stored.keys(), ...live.keys()])].flatMap((key) => {
+      const [year, quarter] = key.split("-").map(Number);
+      const snapshot = stored.get(key);
+      const due = quarterDueDate(year, quarter);
+      const first = `${due.slice(0, 7)}-01`;
+      if (first > today || !(snapshot || live.get(key) > 0)) return [];
+      const open = due >= today && forecast?.year === year ? forecast.quarters.find((q) => q.quarter === quarter) : void 0;
+      const figures = snapshot?.locked ? snapshot : open ?? snapshot;
+      const isKnown = !!snapshot?.locked || !!open;
+      const expected = { IRPJ: figures ? expectedOf("IRPJ", figures) : [], CSLL: figures ? expectedOf("CSLL", figures) : [] };
+      return ["IRPJ", "CSLL"].filter((tax) => !isKnown || (expected[tax][0] ?? 0) >= MIN_DARF).map((tax) => ({
+        key: `${key}:${tax}`,
+        tax,
+        year,
+        quarter,
+        label: `${tax} T${quarter} de ${year}`,
+        due,
+        amount: isKnown ? expected[tax][0] : void 0,
+        expected: expected[tax],
+        least: (live.get(key) ?? 0) / 100 * LEAST_SHARE,
+        from: addDays(first, -MAX_EARLY),
+        next: addDays(`${addMonths(due.slice(0, 7), 3)}-01`, -MAX_EARLY),
+        state: "open"
+      }));
+    });
+    const years = [...new Set(profits.map((p) => Number(p.month.slice(0, 4))))];
+    const months = years.flatMap((year) => irrfByMonth(year, profits)).filter((m) => m.irrf >= MIN_DARF);
+    return [
+      ...quarters,
+      ...months.map((m) => ({
+        key: `${m.ym}:IRRF`,
+        tax: "IRRF",
+        year: Number(m.ym.slice(0, 4)),
+        label: `IRRF ${monthYear(m.ym)}`,
+        due: m.due,
+        amount: cents(m.irrf) / 100,
+        expected: [cents(m.irrf) / 100],
+        least: 0,
+        from: `${m.ym}-01`,
+        next: `${addMonths(m.ym, 2)}-01`,
+        state: "open"
+      }))
+    ].sort((a, b) => a.due.localeCompare(b.due) || a.key.localeCompare(b.key));
+  }
+  var OTHER_TAX = /\b(INSS|GPS|FGTS|IRPF|ISS|IPTU|IPVA|TFE|DCTFWEB|PIS|COFINS|PREVIDENCIA|PREVIDENCIARI[OA]S?)\b/;
+  var IRRF_NAME = /\bIRRF\b|\b(DARF|COD|CODIGO|RECEITA)\W{0,3}1841\b(?![.,]?\d)/;
+  function taxNamed(text) {
+    const named = ["IRPJ", "CSLL"].filter((tax) => new RegExp(`\\b${tax}\\b`).test(text));
+    if (IRRF_NAME.test(text)) return named.length ? "" : "IRRF";
+    if (named.length) return named.length === 1 ? named[0] : "";
+    return OTHER_TAX.test(text) ? "other" : "";
+  }
+  var COMPLEMENT = /\bCOMPL(EM\w*)?\b/;
+  var NOTED_COMPLEMENT = /\b(IRPJ|CSLL|IRRF)\W{1,3}COMPL(EM\w*)?\b|\bCOMPL(EM\w*)?\W{1,3}((DO|DA|DE|DARF)\W+)*(IRPJ|CSLL|IRRF)\b/;
+  var OF_ANOTHER = /\b(FALT\w*|SEM|COM|MAIS|MENOS|INCLU\w*|JUNTO|DEPOIS|ANTES|SEPARAD\w*|FICA\w*|VEM|VAI|SAI|SERA|VENCE\w*|PENDENTE|PAGAR|NAO|JA|OUTR\w*|AGUARD\w*)\b|\b(IRPJ|CSLL|IRRF)\W+(E\W+)?(IRPJ|CSLL|IRRF)\b/;
+  var isNotedComplement = (notes) => NOTED_COMPLEMENT.test(notes) && !OF_ANOTHER.test(notes);
+  var describe = (name, notes = "") => ({
+    tax: taxNamed(merchantKey(`${name} ${notes}`)),
+    complement: COMPLEMENT.test(merchantKey(name)) || isNotedComplement(merchantKey(notes)),
+    mixed: OTHER_TAX.test(merchantKey(name))
+  });
+  function taxPayments(expenses, matches) {
+    const taxes = expenses.filter((e) => !expenseIsUsd(e)).map((e) => ({ e, named: describe([e.payee, e.category].filter(Boolean).join(" "), e.notes) })).filter(({ e, named: { tax } }) => isTaxExpense(e) || tax && tax !== "other");
+    const registered = new Set(taxes.map(({ e }) => `expenses:${e.id}`));
+    return [
+      ...taxes.map(({ e, named }) => ({ ...named, date: e.date.slice(0, 10), amount: e.amount, scheduled: !expensePaid(e), listed: !!e.scheduled })),
+      ...matches.filter((m) => isTaxPayment(m.transaction) && !m.refunded && !registered.has(m.record?.key ?? "")).map(({ transaction: t }) => ({
+        ...describe(t.description),
+        date: t.date.slice(0, 10),
+        amount: -t.amount,
+        scheduled: false,
+        listed: false
+      }))
+    ];
+  }
+  var MAX_LATE = 365;
+  var NAMED = 2.5;
+  var LEAST = 0.5;
+  var MOST = 1.5;
+  var NEAR2 = 0.05;
+  var PUNCTUAL = 5;
+  var MAX_PARTS2 = 3;
+  var MIN_PART = 1e3;
+  function settleDarfs(darfs, payments, today) {
+    const result = new Map(darfs.map((d) => [d.key, d]));
+    const isOpen = (d) => result.get(d.key).state === "open";
+    const inTime = (d, p, late = false) => late ? p.date >= d.next && p.date <= addDays(d.due, MAX_LATE) : p.date >= d.from && p.date < d.next;
+    const offBy = (amount, expected) => Math.min(...expected.map((e) => Math.abs(amount / e - 1)));
+    const isNear = (p, d) => offBy(p.amount, d.expected) <= NEAR2;
+    const pastDue = darfs.filter((d) => isOverdue(d.due, today));
+    const notDue = darfs.filter((d) => !isOverdue(d.due, today) && d.expected.length);
+    const ofQuarter = darfs.filter((d) => d.quarter);
+    const ownOf = (p) => ofQuarter.find((d) => d.tax === p.tax && inTime(d, p) && p.date <= d.due && !p.complement);
+    const twinOf = (d) => ofQuarter.find((o) => o.due === d.due && o.tax !== d.tax);
+    const isSwapped = (p) => {
+      const own = ownOf(p);
+      const twin = own && twinOf(own);
+      return !!twin && !isNear(p, own) && isNear(p, twin) && !payments.some((q) => ownOf(q) === twin && isNear(q, twin));
+    };
+    const taxOf = (p) => {
+      const own = ownOf(p);
+      const twin = own && twinOf(own);
+      if (!twin || isNear(p, own)) return p.tax;
+      return isSwapped(p) || payments.some((q) => q.date === p.date && ownOf(q) === twin && isSwapped(q)) ? twin.tax : p.tax;
+    };
+    const isLate = (p) => darfs.some((d) => d.tax === p.tax && inTime(d, p) && p.date > d.due);
+    const free = new Set(
+      payments.filter((p) => p.tax !== "other").map((p) => ({ ...p, tax: taxOf(p), complement: p.complement || p.mixed && isLate(p) }))
+    );
+    const whole = () => [...free].filter((p) => !p.complement);
+    const takenBy = /* @__PURE__ */ new Map();
+    const settle2 = (d, by, paid) => {
+      by.forEach((p) => free.delete(p));
+      takenBy.set(d.key, by.length === 1 && paid !== void 0 ? by[0] : void 0);
+      result.set(d.key, { ...d, state: "settled", paid, scheduled: by.some((p) => p.scheduled), listed: by.some((p) => p.listed) });
+    };
+    const isExactly = (p, amount) => Math.abs(cents(p.amount) - cents(amount)) <= 1;
+    const isOfNext = (p, amount) => !isExactly(p, amount) && notDue.some((d) => inTime(d, p) && (!p.tax || p.tax === d.tax) && isExactly(p, d.expected[0]));
+    const closest = (group, late = () => false) => {
+      const early = group === notDue;
+      const pairs = [...groupBy(group.filter((d) => d.quarter), (d) => d.due).values()].filter((of) => of.length === 2);
+      const candidates = [...group.map((d) => [d]), ...pairs].flatMap((of) => {
+        if (of.some((d) => !d.expected.length)) return [];
+        const forecast = of.reduce((sum2, d) => sum2 + d.expected[0], 0);
+        const full = of.reduce((sum2, d) => sum2 + d.expected.at(-1), 0);
+        const [{ tax, due }] = of;
+        return whole().flatMap((p) => {
+          const isLater = late(of[0], p) && inTime(of[0], p, true);
+          if (!(isLater || inTime(of[0], p)) || !early && isOfNext(p, forecast)) return [];
+          const off = offBy(p.amount, [forecast, full]);
+          const isNamed = of.length === 1 && p.tax === tax;
+          if (of.length === 1 ? p.tax && !isNamed : p.tax === "IRRF") return [];
+          if (early && !isNamed && off > NEAR2) return [];
+          const least = isLater || of.length === 2 ? 1 - NEAR2 : isNamed ? 1 / NAMED : LEAST;
+          const most = isNamed ? NAMED * forecast : Math.min(MOST * full, NAMED * forecast);
+          if (p.amount < least * forecast || p.amount > most) return [];
+          return [{ of, p, off: off + (isLater ? NEAR2 : 0) + (of.length === 1 ? 0 : NEAR2), days: daysApart(p.date, due) }];
+        });
+      });
+      for (const { of, p } of candidates.sort((a, b) => a.off - b.off || a.days - b.days)) {
+        if (free.has(p) && of.every(isOpen)) of.forEach((d) => settle2(d, [p], of.length === 1 ? p.amount : void 0));
+      }
+      const single = candidates.filter((c) => c.of.length === 1).map(({ of: [d], p }) => ({ d, p }));
+      for (const { d, p } of single) {
+        if (!isOpen(d)) continue;
+        const holder = single.find((c) => c.p === p && c.d !== d && takenBy.get(c.d.key) === p);
+        const instead = holder && single.find((c) => c.d === holder.d && free.has(c.p));
+        if (!holder || !instead) continue;
+        settle2(holder.d, [instead.p], instead.p.amount);
+        settle2(d, [p], p.amount);
+      }
+    };
+    const inParts = (group) => {
+      for (const d of group.filter((d2) => isOpen(d2) && d2.expected.length)) {
+        const items2 = whole().filter((p) => inTime(d, p) && (p.tax === d.tax || !p.tax && p.amount >= MIN_PART));
+        let best;
+        const add = (parts, from) => {
+          const sum2 = parts.reduce((s, p) => s + cents(p.amount), 0) / 100;
+          const off = offBy(sum2, d.expected);
+          if (parts.length > 1 && off <= NEAR2 && off < (best?.off ?? Infinity)) best = { parts, sum: sum2, off };
+          if (parts.length < MAX_PARTS2) for (let i = from; i < items2.length; i++) add([...parts, items2[i]], i + 1);
+        };
+        add([], 0);
+        if (best) settle2(d, best.parts, best.sum);
+      }
+    };
+    const isPunctual = (p) => darfs.some((d) => (!p.tax || p.tax === d.tax) && p.date <= d.due && p.date >= addDays(d.due, -PUNCTUAL));
+    closest(pastDue, (d, p) => d.due >= addDays(today, -CHECKED_DAYS) && !isPunctual(p));
+    inParts(pastDue);
+    closest(pastDue, () => true);
+    for (const pair2 of groupBy(pastDue.filter((d) => !d.expected.length), (d) => d.due).values()) {
+      const left = whole().filter((p) => inTime(pair2[0], p) && p.amount >= pair2[0].least);
+      for (const d of pair2) {
+        const by = left.filter((p) => !p.tax || p.tax === d.tax);
+        if (by.length) settle2(d, by, by.length === 1 && by[0].tax ? by[0].amount : void 0);
+      }
+    }
+    closest(notDue);
+    inParts(notDue);
+    for (const p of [...free].filter((p2) => p2.tax && !p2.scheduled)) {
+      const of = darfs.filter((d2) => d2.tax === p.tax && (p.complement ? d2.due <= p.date : inTime(d2, p))).at(-1);
+      const d = of && result.get(of.key);
+      if (d?.paid !== void 0) result.set(d.key, { ...d, paid: (cents(d.paid) + cents(p.amount)) / 100 });
+    }
+    return darfs.map((d) => result.get(d.key));
+  }
+  var companyDarfs = (data, matches, today, forecast) => settleDarfs(assessedDarfs(data, today, forecast), taxPayments(data.expenses, matches), today);
+  var CHECKED_DAYS = 365;
+  var darfOverdue = (d, today) => d.state === "open" && isOverdue(d.due, today) && d.due >= addDays(today, -CHECKED_DAYS);
+  var BANK_DELAY = 1;
+  var MAX_WAIT = 15;
+  function awaitsStatement(d, transactions, today) {
+    const last = transactions.at(-1);
+    if (!last || today > addDays(d.due, MAX_WAIT)) return false;
+    const nextMonth = `${addMonths(last.date.slice(0, 7), 1)}-01`;
+    const until = createdDay(last.created) >= nextMonth ? addDays(nextMonth, -1) : last.date.slice(0, 10);
+    return until < addDays(d.due, BANK_DELAY);
+  }
+  function taxProblems({ taxes, imports, transactions }, darfs, today) {
+    const live = liveRevenue(imports);
+    const quarters = taxes.flatMap((t) => {
+      const item = `quarter:${quarterKey(t.year, t.quarter)}`;
+      const line = { item, year: t.year, label: `T${t.quarter} de ${t.year}` };
+      if (!t.locked) return [{ ...line, kind: "Destravado" }];
+      const now = live.get(quarterKey(t.year, t.quarter)) ?? 0;
+      const change = now - cents(t.revenue);
+      if (!change) return [];
+      return [{ ...line, kind: "Receita mudou", amount: change / 100, revenue: { locked: t.revenue, live: now / 100 } }];
+    });
+    return [
+      ...darfs.filter((d) => darfOverdue(d, today) && !awaitsStatement(d, transactions, today)).map((d) => ({ item: `darf:${d.key}`, kind: "Sem pagamento", year: d.year, label: d.label, due: d.due, amount: d.amount })),
+      ...quarters
+    ];
+  }
+
   // src/lib/pending.ts
   var anchor = {
     personal: (m) => `personal:${m.month}`,
@@ -1034,13 +1317,23 @@ var pending = (() => {
       period: d.month.slice(0, 7),
       item: d.id
     }));
+    const taxes = taxProblems(data, companyDarfs(data, related.matches, today), today).map((p) => ({
+      page: ROUTES.pj.taxes,
+      kind: p.kind,
+      label: p.label,
+      detail: p.due ? `Venceu em ${fmtDate(p.due)}` : p.kind === "Destravado" ? "Trave de novo" : "Confira a nota ou destrave e trave de novo",
+      amount: p.amount,
+      period: String(p.year),
+      item: p.item
+    }));
     return finish("pj", [
       ...overdue,
       ...toImport(statementAlerts(statementPeriods(data.transactions, today), today), ROUTES.pj.account, today),
       ...personal,
       ...unmatched,
       ...absent,
-      ...irrf
+      ...irrf,
+      ...taxes
     ]);
   }
   function personalPending(data, today) {
@@ -1177,7 +1470,8 @@ var pending = (() => {
       expenses: list("expenses", "date"),
       profits: PROFITS2,
       platforms: list("platforms", "name"),
-      services: list("recurring_services", "exp_day")
+      services: list("recurring_services", "exp_day"),
+      taxes: list("tax_periods", "year,quarter")
     },
     pf: {
       transactions: list("account_transactions_invest", "date,position"),

@@ -2,8 +2,10 @@ import { useState } from "react";
 import { PRO_LABORE, companyParty, type CompanyTransaction, type taxExpense } from "../lib/companyAccount";
 import { fmtDate, brl, fromDateInput, quote } from "../lib/pb";
 import { expenseCategories, type Expense, type PlatformRecord, type RecurringService } from "../lib/types";
+import { failureText } from "../lib/errors";
 import { useCollection } from "../lib/useCollection";
-import { Button, Field, Input, Modal, MoneyInput, Select } from "./ui";
+import { useSubmit } from "../lib/useSubmit";
+import { Field, FormActions, Input, Modal, MoneyInput, Select } from "./ui";
 
 const words = (s: string) => ` ${s.toUpperCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
 
@@ -57,42 +59,36 @@ export default function NewCompanyRecord({
   );
   const [usd, setUsd] = useState("");
   const [created, setCreated] = useState(""); // record key: from then on only the link is tried again
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+  const { saving, error, setError, run, recordId } = useSubmit();
   const rate = Number(usd) > 0 ? amount / Number(usd) : 0;
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (!isExpense && !rate) return setError("Informe o valor em USD.");
-    setSaving(true);
-    setError("");
     const date = fromDateInput(t.date.slice(0, 10));
     let key = created;
-    try {
+    const done = await run(async () => {
       if (key) {
         // Already there.
       } else if (isExpense) {
-        const record = await expenses.create.mutateAsync({
-          date, payee, category, amount, currency: "BRL", notes: "", payment_type: "manual", scheduled: false, paid: true,
+        await expenses.create.mutateAsync({
+          id: recordId, date, payee, category, amount, currency: "BRL", notes: "", payment_type: "manual", scheduled: false, paid: true,
         });
-        key = `expenses:${record.id}`;
+        key = `expenses:${recordId}`;
       } else {
-        const record = await imports.create.mutateAsync({
-          platform, amount_usd: Number(usd), convert_day: date, rate, amount_brl: amount, notes: "",
+        await imports.create.mutateAsync({
+          id: recordId, platform, amount_usd: Number(usd), convert_day: date, rate, amount_brl: amount, notes: "",
         });
-        key = `imports:${record.id}`;
+        key = `imports:${recordId}`;
       }
       setCreated(key);
       if (!proLabore) await transactions.update.mutateAsync({ id: t.id, data: { link: key } });
-      onClose();
-    } catch {
-      setError(key ? "Registro criado, mas não relacionado." : "Não foi possível salvar.");
-      setSaving(false);
-    }
+    }, (failure) => failureText(key ? "Registro criado, mas não relacionado." : "Não foi possível salvar.", failure));
+    if (done) onClose();
   }
 
   return (
-    <Modal title={proLabore ? "Novo pró-labore" : isExpense ? "Nova despesa" : "Nova nota"} onClose={onClose}>
+    <Modal title={proLabore ? "Novo pró-labore" : isExpense ? "Nova despesa" : "Nova nota"} busy={saving} onClose={onClose}>
       <form onSubmit={save} className="space-y-4">
         <div className="flex justify-between gap-4 text-sm tabular-nums">
           <div className="min-w-0">
@@ -106,7 +102,7 @@ export default function NewCompanyRecord({
             {isExpense ? (
               <>
                 <Field label="Recebedor">
-                  <Input required list="record-payees" value={payee} onChange={(e) => setPayee(e.target.value)} />
+                  <Input required maxLength={100} list="record-payees" value={payee} onChange={(e) => setPayee(e.target.value)} />
                   <datalist id="record-payees">
                     {payees.map((p) => <option key={p} value={p} />)}
                   </datalist>
@@ -114,6 +110,7 @@ export default function NewCompanyRecord({
                 <Field label="Categoria">
                   <Input
                     required
+                    maxLength={100}
                     list="record-categories"
                     placeholder="Selecione ou digite…"
                     value={category}
@@ -149,11 +146,7 @@ export default function NewCompanyRecord({
             )}
           </fieldset>
         )}
-        {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-        <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
-          <Button type="submit" disabled={saving}>{saving ? "Salvando..." : created ? "Relacionar" : "Adicionar"}</Button>
-        </div>
+        <FormActions saving={saving} error={error} submit={created ? "Relacionar" : "Adicionar"} onCancel={onClose} />
       </form>
     </Modal>
   );

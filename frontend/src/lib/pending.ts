@@ -55,6 +55,7 @@ import { indexerOf, isTesouro, positionOf, ratesOf, type Investment, type Stored
 import type { Mode } from "./mode";
 import { fmtDate, monthLabel, monthYear } from "./period";
 import { ROUTES } from "./routes";
+import { companyDarfs, taxProblems } from "./taxes";
 import {
   expenseIsUsd,
   expenseLabel,
@@ -65,6 +66,7 @@ import {
   type PlatformRecord,
   type ProfitDistribution,
   type RecurringService,
+  type TaxPeriod,
 } from "./types";
 
 export interface PendingItem {
@@ -164,6 +166,7 @@ export interface CompanyData {
   profits: ProfitDistribution[];
   platforms: PlatformRecord[];
   services: RecurringService[];
+  taxes: TaxPeriod[];
 }
 
 // `today` is "YYYY-MM-DD".
@@ -224,6 +227,16 @@ export function companyPending(data: CompanyData, today: string): PendingItem[] 
     item: d.id,
   }));
 
+  const taxes = taxProblems(data, companyDarfs(data, related.matches, today), today).map((p): Line => ({
+    page: ROUTES.pj.taxes,
+    kind: p.kind,
+    label: p.label,
+    detail: p.due ? `Venceu em ${fmtDate(p.due)}` : p.kind === "Destravado" ? "Trave de novo" : "Confira a nota ou destrave e trave de novo",
+    amount: p.amount,
+    period: String(p.year),
+    item: p.item,
+  }));
+
   return finish("pj", [
     ...overdue,
     ...toImport(statementAlerts(statementPeriods(data.transactions, today), today), ROUTES.pj.account, today),
@@ -231,6 +244,7 @@ export function companyPending(data: CompanyData, today: string): PendingItem[] 
     ...unmatched,
     ...absent,
     ...irrf,
+    ...taxes,
   ]);
 }
 

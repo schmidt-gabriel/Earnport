@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { useArrival } from "../lib/useArrival";
-import { useCollection } from "../lib/useCollection";
+import { reload, useCollection } from "../lib/useCollection";
 import { brl, fromDateInput, num, pb } from "../lib/pb";
 import { BILLS, POWER, WATER } from "../lib/account";
 import {
@@ -26,10 +26,15 @@ import {
   type MonthInvoice,
   type ParsedTransaction,
 } from "../lib/card";
+import { isUnreachable } from "../lib/errors";
+import { decodeText, unsureReason } from "../lib/importFile";
+import { loadOf } from "../lib/load";
 import { invoicesLabel, latestMonth, periodOf } from "../lib/period";
 import { usePicked } from "../lib/usePicked";
+import { useSubmit } from "../lib/useSubmit";
 import { ColumnChart } from "../components/charts";
 import { ImportButton, ImportExample } from "../components/importing";
+import { LoadCard } from "../components/loading";
 import {
   CategoryBreakdown,
   CategoryModal,
@@ -38,7 +43,7 @@ import {
   TopSpending,
   monthLabel,
 } from "../components/spending";
-import { Button, Card, Field, Input, Modal } from "../components/ui";
+import { Button, Card, Field, FormActions, Input, Modal } from "../components/ui";
 
 const CASH = "var(--viz-s1)";
 const INSTALLMENTS = "var(--viz-s2)";
@@ -90,8 +95,7 @@ function ImportModal({
   const qc = useQueryClient();
   const [parsed, setParsed] = useState<ParsedTransaction[] | null>(null);
   const [month, setMonth] = useState("");
-  const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
+  const { saving, error, setError, run } = useSubmit();
   const replaces = invoices.some((i) => i.month === month);
 
   async function readFile(file?: File) {
@@ -99,7 +103,7 @@ function ImportModal({
     setError("");
     if (!file) return;
     try {
-      setParsed(parseCardCsv(await file.text()));
+      setParsed(parseCardCsv(decodeText(new Uint8Array(await file.arrayBuffer()))));
       setMonth(monthFromFilename(file.name));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Não foi possível ler o CSV.");
@@ -109,9 +113,7 @@ function ImportModal({
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (!parsed) return;
-    setSaving(true);
-    setError("");
-    try {
+    const done = await run(async () => {
       await pb.send("/api/card/import", {
         method: "POST",
         body: {
@@ -125,23 +127,19 @@ function ImportModal({
           })),
         },
       });
-      await Promise.all(
-        ["card_invoices_invest", "card_transactions_invest"].map((name) =>
-          qc.invalidateQueries({ queryKey: [name] }),
-        ),
-      );
-      onImported(month);
-    } catch {
-      setError("Não foi possível importar a fatura.");
-      setSaving(false);
-    }
+      await reload(qc, "card_invoices_invest", "card_transactions_invest");
+    }, (e) => {
+      if (isUnreachable(e)) reload(qc, "card_invoices_invest", "card_transactions_invest");
+      return unsureReason(e, "Não foi possível importar a fatura.", "A importação");
+    });
+    if (done) onImported(month);
   }
 
   return (
-    <Modal title="Importar fatura" onClose={onClose}>
+    <Modal title="Importar fatura" busy={saving} onClose={onClose}>
       <form onSubmit={save} className="space-y-4">
         <Field label="Arquivo CSV">
-          <Input type="file" accept=".csv,text/csv" onChange={(e) => readFile(e.target.files?.[0])} />
+          <Input type="file" accept=".csv,text/csv" disabled={saving} onChange={(e) => readFile(e.target.files?.[0])} />
         </Field>
         {!parsed && <ImportExample csv={CARD_EXAMPLE}>Estornos com sinal de menos.</ImportExample>}
         {parsed && (
@@ -150,7 +148,7 @@ function ImportModal({
               <Input
                 required
                 type="month"
-                pattern="\d{4}-(0[1-9]|1[0-2])"
+                pattern="20\d{2}-(0[1-9]|1[0-2])"
                 placeholder="2027-01"
                 value={month}
                 onChange={(e) => setMonth(e.target.value)}
@@ -164,13 +162,14 @@ function ImportModal({
             )}
           </>
         )}
-        {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-        <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
-          <Button type="submit" disabled={!parsed || saving}>
-            {saving ? "Importando..." : replaces ? "Substituir" : "Importar"}
-          </Button>
-        </div>
+        <FormActions
+          saving={saving}
+          error={error}
+          submit={replaces ? "Substituir" : "Importar"}
+          submitting="Importando..."
+          disabled={!parsed}
+          onCancel={onClose}
+        />
       </form>
     </Modal>
   );
@@ -310,9 +309,8 @@ export default function CreditCard() {
     }
   }, [searchParams, setSearchParams]);
 
-  const lists = [invoices.list, transactions.list, ruleRecords.list];
-  const ready = lists.every((l) => l.data);
-  const failed = lists.some((l) => l.isError);
+  const load = loadOf(invoices.list, transactions.list, ruleRecords.list);
+  const ready = load.status === "ready";
 
   const allInvoices = invoices.list.data ?? [];
   const allTransactions = transactions.list.data ?? [];
@@ -378,10 +376,10 @@ export default function CreditCard() {
         <ImportButton disabled={!ready} onClick={() => setImporting(true)}>Importar fatura</ImportButton>
       </PeriodHeader>
 
-      {!ready || !months.length ? (
-        <Card className="p-10 text-center text-sm text-neutral-500 dark:text-neutral-400">
-          {failed ? "Não foi possível carregar as faturas." : ready ? "Nenhuma fatura importada." : "Carregando..."}
-        </Card>
+      {!ready ? (
+        <LoadCard load={load} what="as faturas" />
+      ) : !months.length ? (
+        <Card className="p-10 text-center text-sm text-neutral-500 dark:text-neutral-400">Nenhuma fatura importada.</Card>
       ) : !invoice ? (
         <YearView year={period} invoices={monthInvoices} rules={rules} onEdit={edit} />
       ) : (
