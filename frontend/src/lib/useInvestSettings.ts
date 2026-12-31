@@ -8,7 +8,8 @@ export type InvestSettings = { id: string } & StoredRates &
     notification_webhook_url?: string;
     pending_notice?: "on" | "off" | ""; // weekly; "" counts as on
     pending_notice_side?: "both" | Mode | ""; // "" counts as both
-    app_url?: string; // for the link in the notice
+    bills_notice?: "on" | "off" | ""; // of the bills about to fall due; "" counts as on
+    app_url?: string; // for the link in the notices
   };
 
 // The `settings_invest` singleton, shared by several forms: each one saves only
