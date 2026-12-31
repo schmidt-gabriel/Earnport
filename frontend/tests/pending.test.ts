@@ -341,6 +341,16 @@ test("a rate gone old is told once, and only while a title is estimated with it"
   assert.deepEqual(old({ ...typed, cdi_typed_at: day("2026-07-17"), ipca_typed_at: "" }), []); // 90 days, and not known
   assert.deepEqual(old(typed, []), []);
 
+  // Neither a redeemed title nor one waiting for the statement uses a rate. A redemption untied does again.
+  const line = (id: string, date: string, amount: number, balance: number, link: string) =>
+    ({ id, date: day(date), description: "CREDITO", amount, balance, link });
+  const cdis = [title("early", {}), title("waiting", { maturity: day("2026-10-14") })];
+  const kinds = (link: string) =>
+    personal({ investments: cdis, settings: [typed], broker: [line("a", "2026-10-08", 101, 101, link), line("b", "2026-10-09", 0, 101, "none")] })
+      .map((i) => `${i.kind}: ${i.label}`);
+  assert.deepEqual(kinds("early"), ["Vencido: waiting"]);
+  assert.deepEqual(kinds("none"), ["Vencido: waiting", "Taxa antiga: CDI de 14,90%"]);
+
   // On a rate both pages use there is still one line.
   const both = [...investments, title("lci", { kind: "lci_lca", indexer: "ipca" })];
   assert.deepEqual(old(typed, both).map((i) => i.page), ["/pf/renda-fixa", "/pf/renda-fixa"]);

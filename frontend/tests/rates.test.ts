@@ -4,6 +4,7 @@ import {
   DEFAULT_CDI, isFetched, isTesouro, monthsAgo, oldSince, portfolioTotals, positions, ratesOf, ratesToSave,
   storedRates, typedRate, type Investment, type StoredRates,
 } from "../src/lib/invest";
+import { heldTitles, titleStates } from "../src/lib/titles";
 
 test("a CDI of 0 or missing is not informed, and estimates use the default", () => {
   for (const settings of [undefined, {}, { cdi_rate: 0 }]) {
@@ -97,6 +98,24 @@ test("the pages agree on the titles and their rates", () => {
     return account.result;
   });
   assert.notEqual(results[0], results[1]); // they do follow them
+});
+
+test("a title waiting for the statement is worth what the rates in use give on its maturity", () => {
+  const title: Investment = {
+    id: "t", name: "t", kind: "lci_lca", indexer: "cdi", rate_pct: 100, amount: 1000, applied_at: day("2025-10-13"), maturity: day("2026-10-13"),
+  };
+  const settings: StoredRates = { ...TYPED, bcb_cdi: 13.65, bcb_cdi_at: day(TODAY) };
+  const worth = (s: StoredRates, on: string) => {
+    const [p] = positions(heldTitles(titleStates([title], [], on)), ratesOf(s), new Date(`${on}T12:00:00`));
+    return [p.matured, p.today!.net, p.atMaturity!.net];
+  };
+  const [matured, now, atMaturity] = worth(settings, TODAY);
+  assert.equal(matured, true);
+  assert.equal(now, atMaturity); // it stopped growing there
+  assert.deepEqual(worth(settings, "2026-12-15"), [true, now, atMaturity]);
+  assert.deepEqual(worth(settings, "2026-10-13"), [false, now, atMaturity]);
+  assert.deepEqual(worth({ cdi_rate: 13.65 }, TODAY), [true, now, atMaturity]);
+  assert.notEqual(worth({ ...settings, rates_mode: "manual" }, TODAY)[1], now);
 });
 
 test("saving Taxas sends nothing of the notices nor of Banco Central", () => {

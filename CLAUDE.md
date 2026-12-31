@@ -410,7 +410,7 @@ stays the typed one until Banco Central gives it, and the two are stored apart, 
   one **not after today**. Anything else keeps the last good value.
 - The IPCA is what the last 12 months had, not an estimate: "IPCA 12 meses" once fetched, "IPCA est." when typed.
 - `oldSince` says when a rate is old: typed over 90 days ago (no date, no line), or 10 days without Banco Central giving it
-  (`bcb_waiting_since` when it never did), whatever day it refers to. "Taxa antiga" in Pendências only for a rate that a title not
+  (`bcb_waiting_since` when it never did), whatever day it refers to. "Taxa antiga" in Pendências only for a rate that a title held and not
   matured uses, one line each, which leads to Taxas. `ratesToSave`: only what changed gets the date of the day, and saving with nothing
   changed confirms the three.
 
