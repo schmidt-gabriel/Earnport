@@ -1,9 +1,9 @@
 import { useMemo } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { relateCompany, type CompanyRule, type CompanyTransaction } from "./companyAccount";
+import type { CompanyRule, CompanyTransaction } from "./companyAccount";
 import { pb } from "./pb";
 import { LISTS } from "./pendingLists";
-import { companyDarfs, taxProblems, type TaxYear } from "./taxes";
+import { checkDarfs, forecastYear, type TaxYear } from "./taxes";
 import type { Expense, ImportRecord, ProfitDistribution, TaxPeriod } from "./types";
 import { collectionQuery, useCollection } from "./useCollection";
 
@@ -64,9 +64,7 @@ export function useTaxLists() {
 // same rules as Pendências; `data` is undefined until all the `lists` are loaded.
 export function useDarfs(today: string) {
   const lists = useTaxLists();
-  // Of the quarter that closed last, whose amounts are not stored until it is due.
-  const year = Number(today.slice(0, 4)) - (today.slice(5, 7) === "01" ? 1 : 0);
-  const forecast = useTaxYear(year, { preview: true }).data;
+  const forecast = useTaxYear(forecastYear(today), { preview: true }).data;
   const transactions = lists.transactions.data;
   const rules = lists.rules.data;
   const imports = lists.imports.data;
@@ -75,10 +73,7 @@ export function useDarfs(today: string) {
   const taxes = lists.taxes.data;
   const data = useMemo(() => {
     if (!transactions || !rules || !imports || !expenses || !profits || !taxes) return undefined;
-    const stored = { transactions, rules, imports, expenses, profits, taxes };
-    const { matches } = relateCompany({ ...stored, platformName: () => "" });
-    const darfs = companyDarfs(stored, matches, today, forecast);
-    return { darfs, problems: taxProblems(stored, darfs, today) };
+    return checkDarfs({ transactions, rules, imports, expenses, profits, taxes }, today, forecast);
   }, [transactions, rules, imports, expenses, profits, taxes, today, forecast]);
   return { data, lists: Object.values(lists) };
 }
