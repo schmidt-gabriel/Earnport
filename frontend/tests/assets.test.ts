@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { assetDifferences, matchAssets, type AssetMatch } from "../src/lib/assets";
+import { assetDifferences, assetNote, matchAssets, type AssetMatch } from "../src/lib/assets";
 import type { Investment } from "../src/lib/invest";
 import { bank } from "./helpers";
 
@@ -14,7 +14,7 @@ const title = (name: string, kind: Investment["kind"], applied_at: string, amoun
 const start = bank("2026-10-01", "TED RECEBIDA", 9999);
 const end = bank("2026-10-31", "TED RECEBIDA", 1);
 const compare = (broker: ReturnType<typeof bank>[], titles: Investment[]) =>
-  matchAssets([start, ...broker, end], { titles, fiis: [], dividends: [] }).map((m) => [m.name, m.statement, m.registered, m.status]);
+  matchAssets([start, ...broker, end], { titles, fiis: [] }).map((m) => [m.name, m.statement, m.registered, m.status]);
 
 test("purchases match the registered titles, alone or in parts", () => {
   const broker = [
@@ -70,14 +70,21 @@ test("a line said to be of a title, or of none, is no purchase", () => {
   assert.deepEqual(compare([{ ...tax, link: "none" }], titles), []);
 });
 
-test("earnings pair by fund, not only by amount", () => {
-  const fund = (id: string, ticker: string) => ({ id, ticker, quantity: 0, average_price: 0, current_price: 0 });
-  const matches = matchAssets([start, bank("2026-10-15", "RENDIMENTO ABCD11", 7), end], {
-    titles: [],
-    fiis: [fund("a", "ABCD11"), fund("b", "WXYZ11")],
-    dividends: [{ id: "d", fii: "b", payment_date: "2026-10-15", amount: 7 }],
-  });
-  assert.deepEqual(matches.map((m) => [m.name, m.status]), [["ABCD11", "not-registered"], ["WXYZ11", "not-in-statement"]]);
+test("a fund that pays and is not registered is one line, however many payments", () => {
+  const broker = [
+    start,
+    bank("2026-10-10", "RENDIMENTO ABCD11 10", 7.1),
+    bank("2026-10-10", "RENDIMENTO WXYZ11 5", 3),
+    bank("2026-10-15", "RENDIMENTO ABCD11 10", 7.2),
+    bank("2026-10-16", "JUROS SOBRE CAPITAL PROPRIO EFGH11 5", 9),
+    end,
+  ];
+  const fund = (ticker: string) => ({ id: ticker, ticker, quantity: 0, average_price: 0, current_price: 0 });
+  const differences = (tickers: string[]) =>
+    assetDifferences(matchAssets(broker, { titles: [], fiis: tickers.map(fund) }))
+      .map((m) => [m.name, m.date.slice(0, 10), m.statement, assetNote(m)]);
+  assert.deepEqual(differences(["wxyz11"]), [["ABCD11", "2026-10-15", 14.3, "Não está em Fundos Imobiliários"]]);
+  assert.deepEqual(differences(["ABCD11", "WXYZ11"]), []);
 });
 
 test("only what disagrees is a difference, not what the statement cannot tell", () => {

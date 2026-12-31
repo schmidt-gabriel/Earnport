@@ -11,7 +11,7 @@ import { useRates } from "../components/invest";
 import type { AccountRule, AccountTransaction, BrokerTransaction } from "../lib/account";
 import { matchAssets } from "../lib/assets";
 import { localDay } from "../lib/coverage";
-import { fiiTotals, holdingChange, sortFiis, type FiiDividend, type FiiHolding } from "../lib/fiis";
+import { fiiTotals, holdingChange, receivedDividends, sortFiis, type FiiDividend, type FiiHolding } from "../lib/fiis";
 import {
   currentValueOf,
   indexerOf,
@@ -87,7 +87,8 @@ export default function InvestmentAccount() {
       (a.daysUntilMaturity ?? 0) - (b.daysUntilMaturity ?? 0) ||
       a.investment.name.localeCompare(b.investment.name),
     );
-  const variable = fiiTotals(fiis.list.data ?? [], dividends.list.data ?? []);
+  const funds = fiis.list.data ?? [];
+  const variable = fiiTotals(funds, receivedDividends(statement, funds, dividends.list.data ?? []));
   const titleRows = (list: Position[]) =>
     list.map((p) => ({
       id: p.investment.id,
@@ -147,8 +148,7 @@ export default function InvestmentAccount() {
 
   const matches = matchAssets(statement, {
     titles, // the redeemed ones too: they were bought all the same
-    fiis: fiis.list.data ?? [],
-    dividends: dividends.list.data ?? [],
+    fiis: funds,
   });
   const tie = (t: BrokerTransaction, link: string) => broker.update.mutateAsync({ id: t.id, data: { link } });
 

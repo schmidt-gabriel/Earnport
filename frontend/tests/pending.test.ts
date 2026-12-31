@@ -18,7 +18,7 @@ const personal = (more: Partial<PersonalData> = {}, today = TODAY) =>
   personalPending(
     {
       transactions: [], rules: [], profits: [], invoices: [], purchases: [], cardRules: [], settings: [],
-      broker: [], investments: [], fiis: [], dividends: [], ...more,
+      broker: [], investments: [], fiis: [], ...more,
     },
     today,
   );

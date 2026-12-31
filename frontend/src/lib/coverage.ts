@@ -3,6 +3,7 @@
 //
 // Transaction dates are the bank's wall clock stored as if it were UTC, so their
 // text is already the local day. `created` is real UTC and has to be converted.
+import { statementGaps, type StatementRow } from "./account";
 import { addMonths, type CardInvoice, type CardTransaction } from "./card";
 import { MONTHS, fmtDate, monthYear } from "./period";
 
@@ -64,6 +65,24 @@ export function statementPeriods(rows: { date: string; created: string }[], toda
       lastDay: stored.at(-1)?.date.slice(0, 10) ?? "",
     };
   });
+}
+
+// How much of a day the stored statements cover. "part": the first or last day of a
+// stretch, which a file may have cut partway. "none": before, after, in a gap told by
+// the balance or in a month with nothing stored. Expects oldest first.
+export function statementCover(rows: StatementRow[]): (date: string) => "full" | "part" | "none" {
+  const day = (date: string) => date.slice(0, 10);
+  const first = day(rows[0]?.date ?? "");
+  const last = day(rows.at(-1)?.date ?? "");
+  const gaps = statementGaps(rows).map((g) => ({ from: day(g.from), to: day(g.to) }));
+  const edges = new Set([first, last, ...gaps.flatMap((g) => [g.from, g.to])]);
+  const months = new Set(rows.map((r) => r.date.slice(0, 7)));
+  return (date) => {
+    const d = day(date);
+    if (edges.has(d)) return "part";
+    const stored = d > first && d < last && months.has(d.slice(0, 7));
+    return stored && !gaps.some((g) => d > g.from && d < g.to) ? "full" : "none";
+  };
 }
 
 export interface CardDays {

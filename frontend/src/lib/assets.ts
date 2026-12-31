@@ -1,13 +1,14 @@
 import { OTHER } from "./card";
 import { EARNINGS, brokerKind, cents, dayOf, type BrokerTransaction } from "./account";
-import { holdingCost, type FiiDividend, type FiiHolding } from "./fiis";
+import { holdingCost, statementDividends, tickerKey, type FiiHolding } from "./fiis";
 import { isTesouro, type Investment } from "./invest";
 import { linkOf, mayBeOfTitle, mostWorth } from "./titles";
 
 // The last link of Distribuição de lucros -> Conta -> Conta investimento ->
 // Ativos: what the broker's statement shows as bought or received against what is
-// registered in Renda Fixa, Tesouro and FIIs. A redeemed
-// title counts like any other, as its purchase is still there. Read only.
+// registered in Renda Fixa, Tesouro and FIIs. A redeemed title counts like any other, as
+// its purchase is still there. Dividends come from the statement itself, so only their
+// fund is looked for. Read only.
 
 export type AssetGroup = "Tesouro Direto" | "Renda Fixa" | "Bolsa" | "Rendimentos";
 
@@ -148,7 +149,7 @@ const titleOf = (t: BrokerTransaction) => t.description.split("|").pop()!.trim()
 
 export function matchAssets(
   broker: BrokerTransaction[],
-  assets: { titles: Investment[]; fiis: FiiHolding[]; dividends: FiiDividend[] },
+  assets: { titles: Investment[]; fiis: FiiHolding[] },
 ): AssetMatch[] {
   const last = broker[broker.length - 1];
   if (!last) return [];
@@ -186,45 +187,17 @@ export function matchAssets(
       .map((i) => ({ name: i.name, date: i.applied_at ?? "", amount: i.amount ?? 0 }))
       .filter(covered);
 
-  const tickers = new Map(assets.fiis.map((f) => [f.id, f.ticker.toUpperCase()]));
-  const paid = assets.dividends
-    .map((d) => ({ name: tickers.get(d.fii) ?? "", date: d.payment_date, amount: d.amount }))
-    .filter((d) => covered(d) && dayOf(d.date) >= dayOf(from));
-  const received = rows("Rendimentos").map((t) => ({
-    name: t.description.match(/\b[A-Z]{4}\d{1,2}\b/)?.[0] ?? t.description,
-    date: t.date,
-    amount: t.amount,
-    id: t.id,
-  }));
-  // Per ticker, so two funds paying the same amount are never mixed up.
-  const earnings = [...new Set([...received, ...paid].map((s) => s.name))].flatMap((name) =>
-    received
-      .filter((s) => s.name === name)
-      .map((s): AssetMatch => {
-        const i = paid.findIndex((d) => d.name === name && cents(d.amount) === cents(s.amount) && near(d.date, s.date));
-        const [d] = i < 0 ? [] : paid.splice(i, 1);
-        return {
-          group: "Rendimentos",
-          name,
-          date: s.date,
-          statement: s.amount,
-          registered: d?.amount ?? 0,
-          status: d ? "ok" : "not-registered",
-          lines: [s.id],
-        };
-      }),
-  );
-  const unpaid = paid.map(
-    (d): AssetMatch => ({
-      group: "Rendimentos",
-      name: d.name,
-      date: d.date,
-      statement: 0,
-      registered: d.amount,
-      status: "not-in-statement",
-      lines: [],
-    }),
-  );
+  // The dividends are the statement's own; what may lack is the fund that pays them.
+  // Registering it settles them all, so they are one line.
+  const registered = new Set(assets.fiis.map((f) => tickerKey(f.ticker)));
+  const unknown = new Map<string, AssetMatch>();
+  for (const { id, ticker, date, amount } of statementDividends(broker, assets.fiis)) {
+    if (registered.has(ticker)) continue;
+    const known = unknown.get(ticker);
+    const statement = (cents(known?.statement ?? 0) + cents(amount)) / 100;
+    const lines = [...(known?.lines ?? []), id];
+    unknown.set(ticker, { group: "Rendimentos", name: ticker, date, statement, registered: 0, status: "not-registered", lines });
+  }
 
   return [
     ...compare("Tesouro Direto", titles(true)),
@@ -234,7 +207,6 @@ export function matchAssets(
       assets.fiis.filter((f) => holdingCost(f) > 0).map((f) => ({ name: f.ticker, date: "", amount: holdingCost(f) })),
       FEES,
     ),
-    ...earnings,
-    ...unpaid,
+    ...unknown.values(),
   ];
 }

@@ -1,25 +1,31 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useCollection } from "../lib/useCollection";
 import { confirmDelete } from "../lib/confirm";
 import { loadOf } from "../lib/load";
 import { useSubmit } from "../lib/useSubmit";
 import { brl, fmtDate, fromDateInput, num, pct, toDateInput } from "../lib/pb";
+import type { BrokerTransaction } from "../lib/account";
 import type { Investment } from "../lib/invest";
 import {
+  dividendNotice,
   fiiTotals,
   holdingChange,
   holdingChangePct,
   holdingCost,
   holdingValue,
+  receivedDividends,
   sortFiis,
+  tickerKey,
   type FiiDividend,
   type FiiHolding,
 } from "../lib/fiis";
 import { localDay } from "../lib/coverage";
-import { resultTone } from "../lib/tone";
+import { ROUTES } from "../lib/routes";
+import { WARN, resultTone } from "../lib/tone";
 import { StatCards } from "../components/spending";
+import { ImportButton } from "../components/importing";
 import { LoadCard } from "../components/loading";
 import {
   AddButton,
@@ -51,24 +57,18 @@ const emptyFii = {
   notes: "",
 };
 
-const emptyDividend = {
-  fii: "",
-  payment_date: "",
-  amount: "",
-  notes: "",
-};
-
 export default function Fiis() {
   const holdings = useCollection<FiiHolding>("fiis_invest", { sort: "ticker" });
   const investments = useCollection<Investment>("investments_invest", { sort: "name" });
   const payments = useCollection<FiiDividend>("fii_dividends_invest", { sort: "-payment_date" });
+  const broker = useCollection<BrokerTransaction>("broker_transactions_invest", { sort: "date,position" });
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const [fiiOpen, setFiiOpen] = useState(false);
-  const [dividendOpen, setDividendOpen] = useState(false);
   const [editingFii, setEditingFii] = useState<FiiHolding | null>(null);
   const [editingDividend, setEditingDividend] = useState<FiiDividend | null>(null);
   const [fiiForm, setFiiForm] = useState<Record<string, string>>(emptyFii);
-  const [dividendForm, setDividendForm] = useState<Record<string, string>>(emptyDividend);
+  const [dividendForm, setDividendForm] = useState<Record<string, string>>({});
   // Saving either form, and deleting a row.
   const saving = useSubmit();
   const deleting = useSubmit();
@@ -89,13 +89,17 @@ export default function Fiis() {
       .map((item) => item.broker?.trim())
       .filter((broker): broker is string => !!broker),
   )].sort();
-  const dividends = payments.list.data ?? [];
+  const typed = payments.list.data ?? [];
+  const statement = broker.list.data ?? [];
+  const dividends = receivedDividends(statement, fiis, typed);
+  const notice = dividendNotice(statement, localDay(new Date()));
+  // Only a typed record can be changed, and most lists have none.
+  const editable = dividends.some((d) => d.typed);
+  const columns = editable ? 4 : 3;
   const totals = fiiTotals(fiis, dividends);
-  const tickerById = new Map(fiis.map((fii) => [fii.id, fii.ticker]));
+  const registered = new Set(fiis.map((fii) => tickerKey(fii.ticker)));
   const paidByFii = new Map<string, number>();
-  for (const dividend of dividends) {
-    paidByFii.set(dividend.fii, (paidByFii.get(dividend.fii) ?? 0) + dividend.amount);
-  }
+  for (const { ticker, amount } of dividends) paidByFii.set(ticker, (paidByFii.get(ticker) ?? 0) + amount);
 
   function openNewFii() {
     setEditingFii(null);
@@ -145,13 +149,6 @@ export default function Fiis() {
     if (done) setFiiOpen(false);
   }
 
-  function openNewDividend(fiiId = fiis[0]?.id ?? "") {
-    setEditingDividend(null);
-    setDividendForm({ ...emptyDividend, fii: fiiId, payment_date: localDay(new Date()) });
-    saving.reset();
-    setDividendOpen(true);
-  }
-
   function openEditDividend(dividend: FiiDividend) {
     setEditingDividend(dividend);
     setDividendForm({
@@ -161,52 +158,53 @@ export default function Fiis() {
       notes: dividend.notes ?? "",
     });
     saving.reset();
-    setDividendOpen(true);
   }
 
   async function saveDividend(e: React.FormEvent) {
     e.preventDefault();
+    if (!editingDividend) return;
     const data = {
       fii: dividendForm.fii,
       payment_date: fromDateInput(dividendForm.payment_date),
       amount: Number(dividendForm.amount),
       notes: dividendForm.notes.trim(),
     };
+    // It would be ignored from then on, out of sight.
+    if (!receivedDividends(statement, fiis, [{ ...editingDividend, ...data }]).some((d) => d.typed)) {
+      saving.setError("O extrato já cobre esse pagamento. Exclua este.");
+      return;
+    }
     const done = await saving.run(
-      () =>
-        editingDividend
-          ? payments.update.mutateAsync({ id: editingDividend.id, data })
-          : payments.create.mutateAsync({ id: saving.recordId, ...data }),
+      () => payments.update.mutateAsync({ id: editingDividend.id, data }),
       "Não foi possível salvar o provento.",
     );
-    if (done) setDividendOpen(false);
+    if (done) setEditingDividend(null);
   }
 
   async function deleteFii(fii: FiiHolding) {
-    if (!confirmDelete(`${fii.ticker} e seus proventos associados`)) return;
+    if (!confirmDelete(typed.some((d) => d.fii === fii.id) ? `${fii.ticker} e seus proventos digitados` : fii.ticker)) return;
     const done = await deleting.run(() => holdings.remove.mutateAsync(fii.id), "Não foi possível excluir o FII.");
     if (done) qc.invalidateQueries({ queryKey: ["fii_dividends_invest"] });
   }
 
-  function deleteDividend(dividend: FiiDividend) {
-    if (!confirmDelete(`provento de ${tickerById.get(dividend.fii) ?? "FII excluído"}, ${fmtDate(dividend.payment_date)}`)) return;
+  function deleteDividend(dividend: FiiDividend, ticker: string) {
+    if (!confirmDelete(`provento de ${ticker}, ${fmtDate(dividend.payment_date)}`)) return;
     deleting.run(() => payments.remove.mutateAsync(dividend.id), "Não foi possível excluir o provento.");
   }
 
-  const load = loadOf(holdings.list, payments.list);
+  const load = loadOf(holdings.list, payments.list, broker.list);
+  const importButton = (
+    <ImportButton onClick={() => navigate(`${ROUTES.pf.investmentAccount}?new=1`)}>Importar extrato</ImportButton>
+  );
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Fundos Imobiliários"
-        subtitle="Cotações e proventos manuais"
+        subtitle="Cotações manuais, proventos do extrato"
         tools={fiis.length > 1 && <SortSelect value={sort} onChange={setSort} dateLabel="Data de cadastro" />}
       >
-        {/* Two kinds of record, so each button says its own. */}
-        <div className="flex gap-2 max-sm:flex-col-reverse">
-          <Button variant="ghost" disabled={fiis.length === 0} onClick={() => openNewDividend()}>+ Provento</Button>
-          <AddButton disabled={load.status !== "ready"} onClick={openNewFii}>+ FII</AddButton>
-        </div>
+        <AddButton disabled={load.status !== "ready"} onClick={openNewFii} />
       </PageHeader>
 
       <ErrorText>{deleting.error}</ErrorText>
@@ -230,7 +228,7 @@ export default function Fiis() {
 
           {fiis.length === 0 ? (
             <EmptyCard message="Nenhum FII cadastrado.">
-              <AddButton onClick={openNewFii}>+ FII</AddButton>
+              <AddButton onClick={openNewFii} />
             </EmptyCard>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -254,10 +252,9 @@ export default function Fiis() {
                     <p className={resultTone(holdingChange(fii))}>
                       Variação {brl(holdingChange(fii))} ({pct(holdingChangePct(fii))}%)
                     </p>
-                    <p>Proventos recebidos {brl(paidByFii.get(fii.id) ?? 0)}</p>
+                    <p>Proventos recebidos {brl(paidByFii.get(tickerKey(fii.ticker)) ?? 0)}</p>
                   </div>
                   <div className="mt-4 flex flex-wrap justify-end gap-1 border-t border-neutral-100 pt-3 dark:border-neutral-800">
-                    <Button variant="ghost" onClick={() => openNewDividend(fii.id)}>Provento</Button>
                     <Button variant="ghost" onClick={() => openEditFii(fii)}>Editar</Button>
                     <Button variant="danger" onClick={() => deleteFii(fii)}>Excluir</Button>
                   </div>
@@ -267,35 +264,50 @@ export default function Fiis() {
           )}
 
           <div>
-            <h2 className="mb-3 text-lg font-semibold">Proventos</h2>
-            <TableCard>
-              <thead className="bg-neutral-50 text-neutral-500 dark:bg-neutral-800/50 dark:text-neutral-400">
-                <tr>
-                  <th className="px-4 py-3 text-left">Pagamento</th>
-                  <th className="px-4 py-3 text-left">FII</th>
-                  <th className="px-4 py-3 text-right">Recebido</th>
-                  <th className="px-4 py-3" />
-                </tr>
-              </thead>
-              <tbody>
-                {dividends.map((dividend) => (
-                  <tr key={dividend.id} className="border-t border-neutral-100 dark:border-neutral-800">
-                    <td className="px-4 py-2 tabular-nums">{fmtDate(dividend.payment_date)}</td>
-                    <td data-cell="main" className="px-4 py-2 font-medium">{tickerById.get(dividend.fii) ?? "FII excluído"}</td>
-                    <td data-cell="value" className="px-4 py-2 text-right tabular-nums">{brl(dividend.amount)}</td>
-                    <td data-cell="actions" className="whitespace-nowrap px-4 py-2 text-right">
-                      <Button variant="ghost" onClick={() => openEditDividend(dividend)}>Editar</Button>
-                      <Button variant="danger" onClick={() => deleteDividend(dividend)}>Excluir</Button>
-                    </td>
+            <h2 className="text-lg font-semibold">Proventos</h2>
+            {notice && dividends.length > 0 && (
+              <p className="mt-1 text-sm tabular-nums text-neutral-500 dark:text-neutral-400">{notice}</p>
+            )}
+            <div className="mt-3">
+              <TableCard>
+                <thead className="bg-neutral-50 text-neutral-500 dark:bg-neutral-800/50 dark:text-neutral-400">
+                  <tr>
+                    <th className="px-4 py-3 text-left">Pagamento</th>
+                    <th className="px-4 py-3 text-left">FII</th>
+                    <th className="px-4 py-3 text-right">Recebido</th>
+                    {editable && <th className="px-4 py-3" />}
                   </tr>
-                ))}
-                {dividends.length === 0 && (
-                  <EmptyRow columns={4} message="Nenhum provento registrado.">
-                    {fiis.length > 0 && <AddButton onClick={() => openNewDividend()}>+ Provento</AddButton>}
-                  </EmptyRow>
-                )}
-              </tbody>
-            </TableCard>
+                </thead>
+                <tbody>
+                  {dividends.map(({ id, ticker, date, amount, typed: record }) => (
+                    <tr key={id} className="border-t border-neutral-100 dark:border-neutral-800">
+                      <td className="px-4 py-2 tabular-nums">{fmtDate(date)}</td>
+                      <td data-cell="main" className="px-4 py-2 font-medium">
+                        {ticker}
+                        {record && <span className="block text-xs font-normal text-neutral-500 dark:text-neutral-400">Digitado</span>}
+                        {!registered.has(ticker) && <span className={`block text-xs font-normal ${WARN}`}>FII não cadastrado</span>}
+                      </td>
+                      <td data-cell="value" className="px-4 py-2 text-right tabular-nums">{brl(amount)}</td>
+                      {editable && (
+                        <td data-cell={record && "actions"} className="whitespace-nowrap px-4 py-2 text-right">
+                          {record && (
+                            <>
+                              <Button variant="ghost" onClick={() => openEditDividend(record)}>Editar</Button>
+                              <Button variant="danger" onClick={() => deleteDividend(record, ticker)}>Excluir</Button>
+                            </>
+                          )}
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                  {dividends.length === 0 && (
+                    <EmptyRow columns={columns} message={notice || "Nenhum provento no extrato."}>
+                      {importButton}
+                    </EmptyRow>
+                  )}
+                </tbody>
+              </TableCard>
+            </div>
           </div>
         </>
       )}
@@ -343,8 +355,8 @@ export default function Fiis() {
         </Modal>
       )}
 
-      {dividendOpen && (
-        <Modal title={editingDividend ? "Editar provento" : "Novo provento"} busy={saving.saving} onClose={() => setDividendOpen(false)}>
+      {editingDividend && (
+        <Modal title="Editar provento" busy={saving.saving} onClose={() => setEditingDividend(null)}>
           <form onSubmit={saveDividend} className="space-y-4">
             <Field label="FII">
               <Select required value={dividendForm.fii}
@@ -364,7 +376,7 @@ export default function Fiis() {
               <Input maxLength={500} value={dividendForm.notes}
                 onChange={(e) => setDividendForm({ ...dividendForm, notes: e.target.value })} />
             </Field>
-            <FormActions saving={saving.saving} error={saving.error} onCancel={() => setDividendOpen(false)} />
+            <FormActions saving={saving.saving} error={saving.error} onCancel={() => setEditingDividend(null)} />
           </form>
         </Modal>
       )}
