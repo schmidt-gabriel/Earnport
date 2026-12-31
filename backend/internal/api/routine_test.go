@@ -20,7 +20,7 @@ func TestRoutineGoesOnWithoutAnAmount(t *testing.T) {
 		"date": "2026-10-01 12:00:00.000Z", "payee": "Curso", "category": "Outros", "amount": 10, "scheduled": true, "payment_type": "auto",
 	})
 	run := func(now time.Time) routineResult {
-		return runRoutine(app, http.DefaultClient, newNotifier(t, app), now)
+		return runRoutine(app, http.DefaultClient, newNotifier(t, app), newBillsNotifier(t, app), now)
 	}
 
 	if early := run(at("2026-10-04", 6)); early.Created != 0 || len(early.Skipped) != 0 {
@@ -52,12 +52,12 @@ func TestRoutineReportsTheWebhookApart(t *testing.T) {
 	addInvestment(t, app, "CDB Exemplo", 100, "2026-10-06 12:00:00.000Z")
 	add(t, app, "recurring_services", map[string]any{"name": "Internet", "exp_day": 5, "default_amount": 50, "payment_type": "auto"})
 
-	got := runRoutine(app, http.DefaultClient, newNotifier(t, app), at("2026-10-05", 6))
+	got := runRoutine(app, http.DefaultClient, newNotifier(t, app), newBillsNotifier(t, app), at("2026-10-05", 6))
 	if got.Created != 1 || got.Notified != 0 || !slices.Equal(got.Failed, []string{"maturity"}) {
 		t.Errorf("got %+v", got)
 	}
 	in.answer(http.StatusOK)
-	if got := runRoutine(app, http.DefaultClient, newNotifier(t, app), at("2026-10-05", 7)); got.Notified != 1 || len(got.Failed) != 0 {
+	if got := runRoutine(app, http.DefaultClient, newNotifier(t, app), newBillsNotifier(t, app), at("2026-10-05", 7)); got.Notified != 1 || len(got.Failed) != 0 {
 		t.Errorf("after the webhook is back: %+v", got)
 	}
 }

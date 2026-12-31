@@ -52,15 +52,18 @@ func Register(app core.App) {
 	// post their monthly expense, and expenses the user scheduled as automatic
 	// get marked paid. The same pass announces fixed-income positions close to
 	// maturity on the investment webhook. Catch up once at startup, then check daily.
-	// The weekly count of what is pending comes last, in the background, so that it
-	// sees what was just registered.
+	// The company bills about to fall due and the weekly count of what is pending come
+	// last, in the background, so that they see what was just registered.
 	stopping, stop := context.WithCancel(context.Background())
 	weekly := &pendingNotifier{app: app, client: webhookClient, timeout: pendingTimeout, ctx: stopping}
+	bills := &billsNotifier{app: app, client: webhookClient, timeout: pendingTimeout, ctx: stopping}
 	app.OnTerminate().BindFunc(func(e *core.TerminateEvent) error {
 		stop()
 		// A notice being delivered still has to be recorded.
 		weekly.running.Lock()
 		weekly.running.Unlock()
+		bills.running.Lock()
+		bills.running.Unlock()
 		return e.Next()
 	})
 	keepOnePeriod(app)
@@ -68,7 +71,7 @@ func Register(app core.App) {
 	runAutoRegister := func() routineResult {
 		routine.Lock()
 		defer routine.Unlock()
-		return runRoutine(app, webhookClient, weekly, time.Now())
+		return runRoutine(app, webhookClient, weekly, bills, time.Now())
 	}
 	app.OnServe().BindFunc(func(e *core.ServeEvent) error {
 		runAutoRegister()
@@ -102,7 +105,8 @@ func Register(app core.App) {
 			// Runs the auto-register routine on demand (same as the daily cron):
 			// posts expenses for any due auto-debited service, marks due
 			// scheduled auto expenses as paid, sends pending maturity notices and
-			// starts the weekly check of what is pending, if still to be made.
+			// starts the checks of the bills about to fall due and, if still to be
+			// made this week, of what is pending.
 			// Always answers 200 with what each step did (routineResult): one that
 			// fails, as when the webhook is down, is in `failed`.
 			e.Router.POST("/api/maintenance/auto-register", func(re *core.RequestEvent) error {
@@ -174,17 +178,25 @@ func computeTax(app core.App, re *core.RequestEvent) error {
 		return apis.NewBadRequestError("invalid 'year' parameter", nil)
 	}
 
-	params, err := loadParams(app)
+	answer, err := assess(app, year, time.Now(), re.Request.URL.Query().Get("preview") == "true")
 	if err != nil {
 		return err
+	}
+	return re.JSON(http.StatusOK, answer)
+}
+
+// assess computes the quarters of a year and, unless it is a preview, locks those due.
+func assess(app core.App, year int, now time.Time, preview bool) (computeResponse, error) {
+	params, err := loadParams(app)
+	if err != nil {
+		return computeResponse{}, err
 	}
 
 	assessment.Lock()
 	defer assessment.Unlock()
-	preview := re.Request.URL.Query().Get("preview") == "true"
-	quarters, err := enrichYear(app, year, params, time.Now(), preview)
+	quarters, err := enrichYear(app, year, params, now, preview)
 	if err != nil {
-		return err
+		return computeResponse{}, err
 	}
 
 	total := 0.0
@@ -192,12 +204,12 @@ func computeTax(app core.App, re *core.RequestEvent) error {
 		total += q.Total
 	}
 
-	return re.JSON(http.StatusOK, computeResponse{
+	return computeResponse{
 		Year:      year,
 		Params:    params,
 		Quarters:  quarters,
 		YearTotal: tax.Round(total),
-	})
+	}, nil
 }
 
 type lockPayload struct {
