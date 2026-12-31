@@ -44,11 +44,6 @@ export interface CompanyRule {
 
 const HEADERS = ["DATA", "LANCAMENTO", "DESCRICAO", "ENTRADA", "SAIDA", "SALDO DO DIA"];
 
-// What the import shows as the expected file.
-export const COMPANY_EXAMPLE = `Data,Lançamento,Descrição,Entrada,Saída,Saldo do dia
-03/03/2026,Pix,Pix recebido - Fulano,"R$ 800,00",-,"R$ 800,00"
-04/03/2026,Pix,Pix enviado - Beltrano,-,"R$ 120,00","-R$ 120,00"`;
-
 // Comma separated, with quoted cells that may span lines. `line` is where the row
 // starts in the file.
 function readCsv(text: string): { line: number; cells: string[] }[] {

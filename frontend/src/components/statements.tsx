@@ -2,7 +2,6 @@ import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   BROKER_COLUMNS,
-  STATEMENT_EXAMPLE,
   TRANSFER_STATUS,
   parseBrokerRows,
   parseStatementCsv,
@@ -10,7 +9,7 @@ import {
   type StatementRow,
   type TransferMatch,
 } from "../lib/account";
-import { COMPANY_EXAMPLE, parseCompanyCsv } from "../lib/companyAccount";
+import { parseCompanyCsv } from "../lib/companyAccount";
 import { isUnreachable } from "../lib/errors";
 import { decodeText, failureReason, unsureReason } from "../lib/importFile";
 import { reload } from "../lib/useCollection";
@@ -46,14 +45,14 @@ const ACCOUNTS = {
     collection: "account_transactions_invest",
     file: "Arquivo CSV",
     accept: ".csv,text/csv",
-    example: STATEMENT_EXAMPLE,
+    example: "exemplo-conta.csv",
     hint: "Saídas com sinal de menos.",
   },
   company: {
     collection: "account_transactions",
     file: "Arquivo CSV",
     accept: ".csv,text/csv",
-    example: COMPANY_EXAMPLE,
+    example: "exemplo-conta-cnpj.csv",
     hint: "Saldo do dia: entradas menos saídas do dia.",
   },
   broker: {
@@ -220,7 +219,7 @@ export function ImportModal({
         <Field label={ACCOUNTS[account].file}>
           <Input type="file" accept={ACCOUNTS[account].accept} disabled={saving} onChange={(e) => readFile(e.target.files?.[0])} />
         </Field>
-        {!parsed && <ImportExample csv={ACCOUNTS[account].example} refused={!!error}>{ACCOUNTS[account].hint}</ImportExample>}
+        {!parsed && <ImportExample example={ACCOUNTS[account].example} refused={!!error}>{ACCOUNTS[account].hint}</ImportExample>}
         {parsed && first && last && (
           <div className="space-y-1 text-sm tabular-nums text-neutral-500 dark:text-neutral-400">
             <p>

@@ -59,11 +59,6 @@ const follows = (previous: StatementRow, next: StatementRow) =>
 
 const continuous = (rows: StatementRow[]) => rows.every((r, i) => i === 0 || follows(rows[i - 1], r));
 
-// What the import shows as the expected file.
-export const STATEMENT_EXAMPLE = `Data;Hora;Descricao;Valor;Saldo
-01/03/2026;09:15:00;Pix recebido de Fulano;500,00;1.500,00
-02/03/2026;18:40:12;Pix enviado para Padaria Sol;-35,90;1.464,10`;
-
 // Reads the bank's CSV (Data;Hora;Descricao;Valor;Saldo) and returns it oldest
 // first, whatever the order in the file. Each balance has to follow from the one
 // before, so a file with a missing or changed row is refused. Throws a message
