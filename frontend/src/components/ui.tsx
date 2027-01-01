@@ -48,8 +48,9 @@ export function Button({
 // the width of the other two, on the title's line from 61rem of its own width
 // (the same on every page), and on a line right below it when narrower. The
 // height does not depend on the subtitle, so nothing moves between pages: with
-// `center` it is one line that runs, where it has to, below the lists or the
-// actions, which end where it starts.
+// `center` it is one line, below the title from 61rem, where it runs below the lists
+// or the actions if it has to, and at the other end of the title's line when narrower,
+// where a part that does not fit wraps out of sight.
 // `children` is the main button of the page, which below lg stands in the top bar instead
 // (topBar.tsx).
 export function PageHeader({
@@ -68,24 +69,19 @@ export function PageHeader({
   children?: ReactNode;
 }) {
   const { inPage, inBar } = useMainButton(children, section);
-  const heading = (
-    <div className="min-w-0 sm:min-h-14">
-      {section ? (
-        <h2 className="text-lg/8 font-semibold">{title}</h2>
-      ) : (
-        <h1 className="text-2xl font-semibold">{title}</h1>
-      )}
-      {subtitle && (
-        <p className={`mt-1 text-sm tabular-nums text-neutral-500 dark:text-neutral-400 ${center ? "whitespace-nowrap" : ""}`}>
-          {subtitle}
-        </p>
-      )}
-    </div>
+  const heading = section ? (
+    <h2 className="text-lg/8 font-semibold">{title}</h2>
+  ) : (
+    <h1 className="text-2xl font-semibold">{title}</h1>
   );
+  const small = "text-sm tabular-nums text-neutral-500 dark:text-neutral-400";
   if (!center)
     return (
       <div className="flex items-start gap-x-4 gap-y-3 max-sm:flex-wrap">
-        <div className="min-w-0 flex-1">{heading}</div>
+        <div className="min-w-0 flex-1 sm:min-h-14">
+          {heading}
+          {subtitle && <p className={`mt-1 ${small}`}>{subtitle}</p>}
+        </div>
         {tools && <div className="max-sm:order-last max-sm:basis-full">{tools}</div>}
         {inPage && <div className="shrink-0 max-lg:-mt-1">{inPage}</div>}
         {inBar}
@@ -93,12 +89,22 @@ export function PageHeader({
     );
   return (
     <div className="@container">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-3 @min-[61rem]:grid-cols-[minmax(0,1fr)_auto_1fr]">
+      {/* The row of the title is as high as the button of lg, which not every page has. */}
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline lg:@max-[61rem]:grid-rows-[minmax(2.375rem,auto)] @min-[61rem]:grid-cols-[minmax(0,1fr)_auto_1fr] @min-[61rem]:items-start @min-[61rem]:gap-x-4">
         {heading}
-        <div className="col-span-full row-start-2 min-w-0 @min-[61rem]:col-span-1 @min-[61rem]:col-start-2 @min-[61rem]:row-start-1 @min-[61rem]:-mt-1">
+        <p
+          className={`flex h-5 whitespace-pre @max-[61rem]:ml-3 @max-[61rem]:flex-wrap @max-[61rem]:justify-end @max-[61rem]:overflow-hidden @min-[61rem]:col-start-1 @min-[61rem]:row-start-2 @min-[61rem]:mt-1 @min-[61rem]:min-w-0 ${small}`}
+        >
+          {subtitle}
+        </p>
+        <div className="min-w-0 @max-[61rem]:col-span-full @max-[61rem]:mt-3 @min-[61rem]:col-start-2 @min-[61rem]:row-span-2 @min-[61rem]:row-start-1 @min-[61rem]:-mt-1">
           {center}
         </div>
-        <div className="col-start-2 row-start-1 flex justify-end max-lg:-mt-1 @min-[61rem]:col-start-3">{inPage}</div>
+        {inPage && (
+          <div className="col-start-3 row-start-1 @max-[61rem]:ml-4 @max-[61rem]:self-center @min-[61rem]:row-span-2 @min-[61rem]:justify-self-end">
+            {inPage}
+          </div>
+        )}
       </div>
       {inBar}
     </div>

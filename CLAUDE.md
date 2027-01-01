@@ -273,8 +273,8 @@ share the database; the CPF collections carry the **`_invest`** suffix so the tw
 never mix in exports, backups or the admin UI. Keep that suffix for anything new
 on the CPF side.
 
-The names come from `MODULE_NAME` (`lib/mode.ts`). Whenever the menu is closed the side still shows: above the
-page's name in the top bar of a phone ("Config" there) and in the switch of the collapsed sidebar. Every menu item has an icon of
+The names come from `MODULE_NAME` (`lib/mode.ts`). Whenever the menu is closed the side still shows: before the
+page's name in the top bar of a phone ("Config" there), on one line, where it gives way if the name needs the room, and in the switch of the collapsed sidebar. Every menu item has an icon of
 `components/cardIcons.tsx`. From `lg` up the sidebar collapses to those icons, each with its name for screen readers and as a
 tooltip, the counts on the corner of the icon and no "+" or import shortcut; the choice is kept in localStorage (`lib/sidebar.ts`).
 
@@ -303,7 +303,8 @@ one string, "2026" or "2026-03" (`isMonth` in `lib/period.ts`, pure), which the 
 No month selected is the whole year, clicking the selected month clears it, and choosing a year shows
 all of it. The subtitle starts with what is shown, in words (`periodLabel`): "Dezembro de 2026" or
 "Ano de 2026", "Fatura de dezembro de 2026" on Cartão. It is one line that never wraps, whatever the
-period; on a narrow header it runs below the lists or the actions. The 12 months are always listed, so switching never moves anything; one without data
+period: below the title or, when the lists have their own line, at the other end of the title's, where the note after the
+period ("· Extrato importado") is left out if it does not fit and "Distribuição de Lucros" on a narrow phone has only the year. The 12 months are always listed, so switching never moves anything; one without data
 (on CPF) or still to come (on CNPJ) is disabled.
 
 Each page says what it opens on, as the last argument of `periodOf` (nothing picked is "", never a
