@@ -25,7 +25,7 @@ COPY . .
 RUN npm run build
 
 # ---- runtime ----
-FROM nginx:1.30-alpine
+FROM nginx:1.31-alpine
 COPY --from=build /app/dist /usr/share/nginx/html
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 # Substituted into the config by the nginx entrypoint at startup.
