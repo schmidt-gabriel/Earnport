@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
@@ -57,6 +58,9 @@ func createRules(app core.App, collection, field string, rules []nameRule) (crea
 			return err
 		}
 		for _, rule := range rules {
+			if strings.TrimSpace(rule.Category) == "" {
+				return fmt.Errorf("%s: sem categoria", rule.Name)
+			}
 			_, err := tx.FindFirstRecordByData(collection, field, rule.Name)
 			if err == nil {
 				continue

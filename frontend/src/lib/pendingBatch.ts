@@ -55,6 +55,10 @@ export const batchRules = (parts: BatchPart[], now: PendingItem[]) =>
     p.items.filter((i) => currentItem(i, now)).map((i) => ({ name: nameOf(i), category: p.category })),
   );
 
+// Whether the names of a save without an answer have all left the lines of now: it was made.
+export const landed = (rules: { name: string }[], now: PendingItem[]) =>
+  !now.some((i) => isNamed(i) && rules.some((r) => r.name === nameOf(i)));
+
 // What is told afterwards, with how many were left alone for being settled meanwhile.
 export function batchDone(parts: BatchPart[], rules: { category: string }[], kept: number) {
   const asked = picked(parts).reduce((sum, p) => sum + p.items.length, 0);

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { accountCategories, cardCategories, partyKey, type AccountTransaction } from "../src/lib/account";
 import { personalPending, type PendingItem, type PersonalData } from "../src/lib/pending";
-import { NEW_CATEGORY, batchDone, batchRules, batchText, chosenCategory, isNamed, nameOf, sidesOf } from "../src/lib/pendingBatch";
+import { NEW_CATEGORY, batchDone, batchRules, batchText, chosenCategory, isNamed, landed, nameOf, sidesOf } from "../src/lib/pendingBatch";
 import { bank, purchase } from "./helpers";
 
 const TODAY = "2026-10-15";
@@ -67,6 +67,15 @@ test("a name settled meanwhile is left alone, and told", () => {
   assert.equal(batchDone(parts, rules, 1), "1 salvo em Compras. 2 já não estavam pendentes.");
   assert.equal(batchDone(parts, batchRules(parts, chosen), 0), "3 salvos em Compras.");
   assert.equal(batchDone(parts, [], 0), "3 já não estavam pendentes.");
+});
+
+test("a save without an answer was made once none of its names is pending", () => {
+  const chosen = named();
+  const rules = batchRules([{ items: side(chosen, "out"), category: "Compras" }], chosen);
+  const stored = rules.map((r, n) => ({ id: `r${n}`, party: r.name, category: r.category }));
+  assert.equal(landed(rules, chosen), false);
+  assert.equal(landed(rules, named(stored.slice(1))), false);
+  assert.equal(landed(rules, named(stored)), true); // the income is still there
 });
 
 test("the card has one list, by merchant", () => {

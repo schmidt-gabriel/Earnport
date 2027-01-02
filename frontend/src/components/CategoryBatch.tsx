@@ -40,16 +40,19 @@ const reason = (error: unknown) =>
 // The bar of a group of Pendências while its names are being selected: all of them at once,
 // the category and how many will take it. Income and spending are picked apart, and a side
 // without a category stays as it is. It saves all or nothing.
+// A save without an answer may have been made: `onLost` has what to tell once the list shows it.
 export function CategoryBatch({
   selection,
   total,
   onCancel,
   onSaved,
+  onLost,
 }: {
   selection: ReturnType<typeof useSelection<PendingItem>>;
   total: number;
   onCancel: () => void;
   onSaved: (text: string, finished: boolean) => void;
+  onLost: (attempt?: { rules: { name: string }[]; text: string; finished: boolean }) => void;
 }) {
   const qc = useQueryClient();
   const freshItems = useFreshItems();
@@ -69,23 +72,28 @@ export function CategoryBatch({
     e.preventDefault();
     if (!text) return;
     let done = "";
+    const finished = parts.every((p) => p.category);
     const went = await run(async () => {
       const created = batchRules(parts, await freshItems(chosen[0]));
       let kept = 0;
       if (created.length) {
         const card = chosen[0].opens!.form === "purchase";
         const load = () => reload(qc, (card ? cardRules : rules).collection);
+        onLost(undefined);
         try {
           ({ kept } = await pb.send(`/api/${card ? "card" : "account"}/rules`, { method: "POST", body: { rules: created }, requestKey: null }));
         } catch (failure) {
-          if (isUnreachable(failure)) void load(); // maybe saved all the same
+          if (isUnreachable(failure)) {
+            onLost({ rules: created, text: batchDone(parts, created, 0), finished });
+            void load();
+          }
           throw failure;
         }
         await load();
       }
       done = batchDone(parts, created, kept);
     }, reason);
-    if (went) onSaved(done, parts.every((p) => p.category));
+    if (went) onSaved(done, finished);
   }
 
   return (

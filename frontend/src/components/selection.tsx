@@ -7,7 +7,7 @@ import { CardTitle, ErrorText } from "./ui";
 // the selection by itself, so after a failure only what is left stays selected.
 export function useSelection<T>(items: T[], idOf: (item: T) => string) {
   const [ids, setIds] = useState<Set<string>>(new Set());
-  const { saving, error, run } = useSubmit();
+  const { saving, error, setError, run } = useSubmit();
   const chosen = items.filter((item) => ids.has(idOf(item)));
 
   function toggle(id: string) {
@@ -23,6 +23,7 @@ export function useSelection<T>(items: T[], idOf: (item: T) => string) {
     chosen,
     saving,
     error,
+    setError,
     run,
     toggle,
     save,

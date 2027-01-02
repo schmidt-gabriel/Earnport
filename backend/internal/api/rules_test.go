@@ -2,7 +2,13 @@ package api
 
 import (
 	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
+
+	"github.com/pocketbase/pocketbase/apis"
+	"github.com/pocketbase/pocketbase/core"
 )
 
 func TestCreateRules(t *testing.T) {
@@ -39,10 +45,57 @@ func TestCreateRules(t *testing.T) {
 	}
 
 	// A bad one saves none.
-	if created, err := create(nameRule{"out:BOA", "Casa"}, nameRule{"out:SEM", ""}); err == nil || created != 0 {
-		t.Errorf("a name without a category should fail, created = %d", created)
+	for _, category := range []string{"", " \t"} {
+		if created, err := create(nameRule{"out:BOA", "Casa"}, nameRule{"out:SEM", category}); err == nil || created != 0 {
+			t.Errorf("a name with the category %q should fail, created = %d", category, created)
+		}
 	}
 	if got := countRecords(t, app, collection); got != 172 {
 		t.Errorf("rules = %d, want 172", got)
+	}
+}
+
+func TestRuleRoutes(t *testing.T) {
+	app := newTestApp(t)
+	EnsureMasterUser(app, testEmail, testPassword)
+	token, err := superuser(t, app, testEmail).NewAuthToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+	router, err := apis.NewRouter(app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	registerRuleRoutes(app, &core.ServeEvent{App: app, Router: router})
+	mux, err := router.BuildMux()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for path, collection := range map[string]string{
+		"/api/account/rules": "account_rules_invest",
+		"/api/card/rules":    "card_rules_invest",
+	} {
+		for _, c := range []struct {
+			body, token string
+			want, saved int
+		}{
+			{`{"rules":[{"name":"LOJA","category":"Compras"}]}`, "", http.StatusUnauthorized, 0},
+			{`{"rules":`, token, http.StatusBadRequest, 0},
+			{`{"rules":[]}`, token, http.StatusBadRequest, 0},
+			{`{"rules":[{"name":"LOJA","category":"Compras"},{"name":"BAR","category":" "}]}`, token, http.StatusUnprocessableEntity, 0},
+			{`{"rules":[{"name":"LOJA","category":"Compras"}]}`, token, http.StatusOK, 1},
+		} {
+			request := httptest.NewRequest(http.MethodPost, path, strings.NewReader(c.body))
+			request.Header.Set("Content-Type", "application/json")
+			request.Header.Set("Authorization", c.token)
+			answer := httptest.NewRecorder()
+			mux.ServeHTTP(answer, request)
+			if answer.Code != c.want {
+				t.Errorf("%s %s = %d, want %d", path, c.body, answer.Code, c.want)
+			}
+			if got := countRecords(t, app, collection); got != c.saved {
+				t.Errorf("%s %s: %d rules, want %d", path, c.body, got, c.saved)
+			}
+		}
 	}
 }

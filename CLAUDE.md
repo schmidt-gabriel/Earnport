@@ -928,6 +928,7 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   category of its own keeps it. Entradas and Saídas have a picker each, with their own categories, and a side left on "Não mudar" stays pending and selected.
   The button says how many and what ("Salvar 105 em Compras"). All or nothing, through `/api/account/rules` or `/api/card/rules`, as `/api/batch` takes at most 50
   records: names settled meanwhile are left out by `useFreshItems` and, at the last moment, by the endpoint, which never changes a rule there is.
+  A group left with nothing stays, empty, to tell what was saved, and a save without an answer is told as made once the list shows it was.
   `to` is the address of every line: its page with `?p=` (period) and `?t=` (record or `data-item` of a row), read once by
   `useArrival` (`lib/useArrival.ts`): the page sets the period and opens the record's form, else its row is
   scrolled to and focused; an id that is gone leaves just the period.
