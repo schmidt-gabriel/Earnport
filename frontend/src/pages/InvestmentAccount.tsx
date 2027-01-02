@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { AssetDifferences, BrokerMovements } from "../components/BrokerMovements";
-import { OriginModal, confirmTie } from "../components/origin";
+import { AssetOrigin, confirmTie } from "../components/origin";
 import { ImportButton } from "../components/importing";
 import { GapWarnings, ImportModal, dayMonth } from "../components/statements";
 import { LoadCard } from "../components/loading";
@@ -325,16 +325,7 @@ export default function InvestmentAccount() {
         </EmptyCard>
       )}
 
-      {tying && (
-        <OriginModal
-          line={tying}
-          candidates={candidates(tying)}
-          current={answers.links.get(tying.id) ?? ""}
-          confirmed={confirmed}
-          onTie={tie}
-          onClose={() => setTying(null)}
-        />
-      )}
+      {tying && <AssetOrigin line={tying} onClose={() => setTying(null)} />}
       {importing && (
         <ImportModal
           account="broker"

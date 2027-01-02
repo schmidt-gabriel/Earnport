@@ -4,12 +4,17 @@ import { createOnce } from "./submit";
 import { isUnreachable } from "./errors";
 import type { PlatformRecord } from "./types";
 
-type Options = { sort?: string; expand?: string };
+type Options = { sort?: string; expand?: string; staleTime?: number };
+
+// `staleTime` of what opens over a page, or stays in use on every one: a list loaded less than
+// a minute ago is not asked for again. A change made in the app still reloads it.
+export const RECENT = 60_000;
 
 // Every record of a collection, as a query: the same options share one cache.
 export const collectionQuery = <T>(name: string, options: Options = {}) =>
   queryOptions({
     queryKey: [name, options.sort, options.expand],
+    staleTime: options.staleTime,
     queryFn: () =>
       pb.collection(name).getFullList<T>({
         sort: options.sort ?? "-created",
@@ -83,8 +88,8 @@ export function useCollection<T extends { id: string }>(
 // dropdowns: the active ones, plus the one already selected so editing a record
 // whose platform was deactivated still shows it. `name` resolves an id for
 // display, inactive platforms included.
-export function usePlatforms() {
-  const { list } = useCollection<PlatformRecord>("platforms", { sort: "name" });
+export function usePlatforms(staleTime?: number) {
+  const { list } = useCollection<PlatformRecord>("platforms", { sort: "name", staleTime });
   const all = list.data ?? [];
   const names = new Map(all.map((p) => [p.id, p.name]));
   return {

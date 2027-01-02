@@ -14,9 +14,9 @@ export type InvestSettings = { id: string } & StoredRates &
 
 // The `settings_invest` singleton, shared by several forms: each one saves only
 // the fields it owns. The first save creates the record.
-export function useInvestSettings() {
+export function useInvestSettings(staleTime?: number) {
   // No `created` field in this collection, so the default sort would fail.
-  const { list, create, update } = useCollection<InvestSettings>("settings_invest", { sort: "-updated" });
+  const { list, create, update } = useCollection<InvestSettings>("settings_invest", { sort: "-updated", staleTime });
 
   async function save(data: Partial<InvestSettings>) {
     // Look again before creating: another tab may have done it meanwhile.

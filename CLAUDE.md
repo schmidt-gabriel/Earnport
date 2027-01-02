@@ -911,7 +911,11 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   fails keeps the list it had. Its
   queries use the sorts of the pages, to share their cache, and never include `/api/tax/compute`. Only the page itself asks
   for its preview, which locks nothing, to show "valor previsto" beside a tax without an amount (`forecastOf`).
-  A line opens its page with `?p=` (period) and `?t=` (record or `data-item` of a row), read once by
+  What a form settles (`opens`, set with the line) opens that form over the list, which stays where it was and loses the line once
+  it is saved. `components/PendingForm.tsx` maps each to the component its own page uses: `ExpenseForm`, `ProfitForm`,
+  `InvestmentForm`, `CompanyLink`, `AccountCategory`/`PurchaseCategory`, `AssetOrigin`, `FundPrices`. Those load what they need by themselves, with
+  `RECENT` (`lib/useCollection.ts`) so that opening one asks for nothing just loaded. Any other line has an arrow and leads to its page.
+  `to` is the address of every line: its page with `?p=` (period) and `?t=` (record or `data-item` of a row), read once by
   `useArrival` (`lib/useArrival.ts`): the page sets the period and opens the record's form, else its row is
   scrolled to and focused; an id that is gone leaves just the period.
 - Every delete asks first, naming the item (what it is and its date or amount, never "este registro"): `confirmDelete` in `lib/confirm.ts`.

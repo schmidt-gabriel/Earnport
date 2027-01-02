@@ -1410,12 +1410,18 @@ var pending = (() => {
   var formEncode = (text) => encodeURIComponent(text.replace(/[\ud800-\udfff]/gu, "�")).replace(/[!'()~]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`).replace(/%20/g, "+");
   function finish(side, lines) {
     const seen = /* @__PURE__ */ new Map();
-    return lines.map(({ period, item, to, ...line }) => {
+    return lines.map(({ period, item, to, form, ...line }) => {
       const base = `${line.page}:${line.kind}:${period ?? ""}:${item}`;
       const nth = (seen.get(base) ?? 0) + 1;
       seen.set(base, nth);
       const query = `${period ? `p=${formEncode(period)}&` : ""}t=${formEncode(item)}`;
-      return { ...line, key: nth > 1 ? `${base}#${nth}` : base, side, to: to ?? `${line.page}?${query}` };
+      return {
+        ...line,
+        key: nth > 1 ? `${base}#${nth}` : base,
+        side,
+        to: to ?? `${line.page}?${query}`,
+        ...form && { opens: { form, item, ...period && { period } } }
+      };
     });
   }
   var entries = (count2) => `${count2} ${count2 === 1 ? "lançamento" : "lançamentos"}`;
@@ -1428,7 +1434,7 @@ var pending = (() => {
     amount: g.amount,
     item: anchor.gap(g)
   }));
-  function unidentified(page, rows, keyOf, nameOf, dateOf, monthOf2) {
+  function unidentified(page, form, rows, keyOf, nameOf, dateOf, monthOf2) {
     const ordered = [...rows].sort((a, b) => monthOf2(a).localeCompare(monthOf2(b)) || dateOf(a).localeCompare(dateOf(b)));
     return [...groupBy(ordered, keyOf).values()].map((group) => {
       const last = group[group.length - 1];
@@ -1439,7 +1445,8 @@ var pending = (() => {
         detail: group.length > 1 ? entries(group.length) : fmtDate(dateOf(last)),
         amount: group.reduce((sum2, row) => sum2 + cents(row.amount), 0) / 100,
         period: monthOf2(last),
-        item: last.id
+        item: last.id,
+        form
       };
     });
   }
@@ -1453,7 +1460,8 @@ var pending = (() => {
       usd: !!expense && expenseIsUsd(expense),
       late: true,
       period: date.slice(0, 7),
-      item: (expense ?? service).id
+      item: (expense ?? service).id,
+      form: "expense"
     }));
     const names = new Map(data.platforms.map((p) => [p.id, p.name]));
     const related = relateCompany({ ...data, platformName: (id) => names.get(id ?? "") ?? "" });
@@ -1467,7 +1475,8 @@ var pending = (() => {
         detail: fmtDate(date),
         amount: different ? m.difference : amount,
         period: date.slice(0, 7),
-        item: id
+        item: id,
+        form: "link"
       };
     });
     const absent = absentRecords(related.missing).map((r) => ({
@@ -1495,7 +1504,8 @@ var pending = (() => {
       detail: fmtDate(d.month),
       amount: (cents(d.irrf ?? 0) - cents(expected)) / 100,
       period: d.month.slice(0, 7),
-      item: d.id
+      item: d.id,
+      form: "profit"
     }));
     const taxes = taxProblems(data, companyDarfs(data, related.matches, today), today).map((p) => ({
       page: ROUTES.pj.taxes,
@@ -1552,7 +1562,8 @@ var pending = (() => {
         label: t.description,
         detail: fmtDate(t.date),
         amount: t.amount,
-        item: t.id
+        item: t.id,
+        form: "origin"
       })),
       ...missingCredits(states).map(({ investment, date }) => ({
         page,
@@ -1586,6 +1597,7 @@ var pending = (() => {
       ...gapLines(transactions, page),
       ...unidentified(
         page,
+        "category",
         transactions.filter((t) => accountUnidentified(t, rules)),
         partyKey,
         (t) => partyOf(t.description),
@@ -1628,6 +1640,7 @@ var pending = (() => {
     const months = new Map(invoices.map((i) => [i.id, i.month]));
     return unidentified(
       ROUTES.pf.card,
+      "purchase",
       purchases.filter((p) => months.has(p.invoice) && purchaseUnidentified(p, rules)),
       (p) => merchantKey(p.merchant),
       (p) => p.merchant,
@@ -1665,7 +1678,8 @@ var pending = (() => {
       kind: "Cotação antiga",
       label: one ? old[0].ticker : `${old.length} FIIs`,
       detail: !oldest ? "Sem data" : `${one ? "De" : "A mais antiga de"} ${fmtDate(oldest)}`,
-      item: anchor.prices()
+      item: anchor.prices(),
+      form: "prices"
     }];
   }
   function titleLines(investments, settings, today) {
@@ -1674,8 +1688,9 @@ var pending = (() => {
     const lines = all.flatMap(({ investment: inv, amount, matured }) => {
       const line = { page: titlePage(inv), label: inv.name, amount: amount || void 0, item: inv.id };
       return [
+        // Nothing in the form settles this one: the statement does.
         ...matured ? [{ ...line, kind: "Vencido", detail: `${fmtDate(inv.maturity)} · Importe o extrato` }] : [],
-        ...inv.applied_at ? [] : [{ ...line, kind: "Sem data de aplicação", detail: "" }]
+        ...inv.applied_at ? [] : [{ ...line, kind: "Sem data de aplicação", detail: "", form: "title" }]
       ];
     });
     for (const [page, pending] of groupBy(all.filter((p) => !p.today).map((p) => p.investment), titlePage)) {
@@ -1685,7 +1700,8 @@ var pending = (() => {
         kind: "Estimativa pendente",
         label: !missing("selic") ? "Informe IPCA estimado" : missing("ipca") ? "Informe IPCA e Selic estimados" : "Informe Selic estimada",
         detail: `${pending.length} ${pending.length === 1 ? "título" : "títulos"}`,
-        item: pending[0].id
+        item: pending[0].id,
+        form: "title"
       });
     }
     lines.push(...rateLines(all, settings, today));

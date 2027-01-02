@@ -169,6 +169,42 @@ export function duePayments(
   ];
 }
 
+// A month of a recurring service still to be paid, as the expense that settles it starts.
+export interface ServiceToPay {
+  key: string; // id of the service
+  date: string; // "YYYY-MM-DD"
+  overdue: boolean;
+  payee: string;
+  category: string;
+  notes: string;
+  amount: number;
+  payment_type: "auto" | "manual";
+}
+
+// The services without an expense in the period yet, nearest first. As in duePayments, a
+// whole year only has those of the current month, so a past year has none.
+export const servicesToPay = (services: RecurringService[], expenses: Expense[], period: string, today: string) =>
+  duePayments(services, expenses, period, today)
+    .flatMap(({ service: s, date, paid, overdue }): ServiceToPay[] =>
+      !s || paid
+        ? []
+        : [
+            {
+              key: s.id,
+              date,
+              overdue,
+              payee: s.name,
+              // A service without its own category names the category after itself,
+              // which is what expenses did before they had a payee.
+              category: s.category?.trim() || s.name,
+              notes: "",
+              amount: s.default_amount ?? 0,
+              payment_type: s.payment_type === "auto" ? "auto" : "manual",
+            },
+          ],
+    )
+    .sort((a, b) => (a.date < b.date ? -1 : 1));
+
 // The date to register a payment on: today or, for one due in a past month, its due
 // day, as only an expense of that month settles it.
 export const paymentDate = (due: string, today: string) => (due.slice(0, 7) >= today.slice(0, 7) ? today : due);

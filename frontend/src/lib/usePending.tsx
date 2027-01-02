@@ -5,7 +5,7 @@ import { localDay } from "./coverage";
 import { moduleOf, savedMode, type Mode } from "./mode";
 import { companyPending, personalPending, type CompanyData, type PendingItem, type PersonalData } from "./pending";
 import { LISTS, type StoredList } from "./pendingLists";
-import { collectionQuery } from "./useCollection";
+import { RECENT, collectionQuery } from "./useCollection";
 
 const queriesOf = (lists: Record<string, StoredList>) =>
   Object.fromEntries(
@@ -17,7 +17,7 @@ const PERSONAL = queriesOf(LISTS.pf);
 // Every list here is always in use, so coming back to the tab would load them all: that
 // is left to the lists of the page on screen. A change made in the app still reloads
 // what it touched.
-const OBSERVED = { staleTime: 60_000, refetchOnWindowFocus: false };
+const OBSERVED = { staleTime: RECENT, refetchOnWindowFocus: false };
 const MINUTE = 60_000;
 
 export interface PendingSide {

@@ -4,15 +4,11 @@ import { useSearchParams } from "react-router-dom";
 import { useArrival } from "../lib/useArrival";
 import { reload, useCollection } from "../lib/useCollection";
 import { brl, fromDateInput, num, pb, pct } from "../lib/pb";
-import { BILLS, POWER, WATER } from "../lib/account";
 import {
   barParts,
-  categoryOf,
-  categoryOptions,
   installmentForecast,
   invoiceSummary,
   invoiceTotals,
-  merchantKey,
   monthFromFilename,
   openInstallments,
   parseCardCsv,
@@ -33,11 +29,11 @@ import { invoicesLabel, latestMonth, monthInText, newestFirst, periodOf } from "
 import { usePicked } from "../lib/usePicked";
 import { useSubmit } from "../lib/useSubmit";
 import { ColumnChart } from "../components/charts";
+import { PurchaseCategory } from "../components/categories";
 import { ImportButton, ImportExample } from "../components/importing";
 import { LoadCard } from "../components/loading";
 import {
   CategoryBreakdown,
-  CategoryModal,
   PeriodHeader,
   StatCards,
   TopSpending,
@@ -330,41 +326,12 @@ export default function CreditCard() {
     transactions: allTransactions.filter((t) => t.invoice === i.id),
   }));
 
-  const categories = categoryOptions([WATER, POWER, BILLS, ...[...allRules, ...allTransactions].map((r) => r.category)]);
-
   const edit = (id: string) => setEditing(allTransactions.find((t) => t.id === id) ?? null);
-  const ruleOf = (t: CardTransaction) => allRules.find((r) => r.merchant === merchantKey(t.merchant));
-
   useArrival(ready, (p, id) => {
     if (p) setPicked(p);
     edit(id);
     return allTransactions.some((t) => t.id === id);
   });
-
-  // Writes the purchase's own category on every installment already imported.
-  async function setOwnCategory(target: CardTransaction, category: string) {
-    for (const t of allTransactions) {
-      if (samePurchase(t, target) && (t.category ?? "") !== category) {
-        await transactions.update.mutateAsync({ id: t.id, data: { category } });
-      }
-    }
-  }
-
-  async function saveCategory(t: CardTransaction, category: string, onlyThis: boolean) {
-    if (onlyThis) return setOwnCategory(t, category);
-    const rule = ruleOf(t);
-    if (rule) await ruleRecords.update.mutateAsync({ id: rule.id, data: { category } });
-    else await ruleRecords.create.mutateAsync({ merchant: merchantKey(t.merchant), category });
-    // Its own correction would keep hiding the merchant's.
-    await setOwnCategory(t, "");
-  }
-
-  // Undoes what is in effect: the purchase's own correction first, else the merchant's.
-  async function resetCategory(t: CardTransaction) {
-    if (t.category) return setOwnCategory(t, "");
-    const rule = ruleOf(t);
-    if (rule) await ruleRecords.remove.mutateAsync(rule.id);
-  }
 
   return (
     <div className="viz space-y-6">
@@ -428,20 +395,7 @@ export default function CreditCard() {
           }}
         />
       )}
-      {editing && (
-        <CategoryModal
-          name={editing.merchant}
-          amount={editing.amount}
-          own={!!editing.category}
-          ownLabel="Só esta compra"
-          current={categoryOf(editing, rules)}
-          categories={categories}
-          corrected={!!editing.category || !!ruleOf(editing)}
-          onSave={(category, onlyThis) => saveCategory(editing, category, onlyThis)}
-          onReset={() => resetCategory(editing)}
-          onClose={() => setEditing(null)}
-        />
-      )}
+      {editing && <PurchaseCategory purchase={editing} onClose={() => setEditing(null)} />}
     </div>
   );
 }

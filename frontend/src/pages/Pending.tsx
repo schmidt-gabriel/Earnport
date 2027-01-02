@@ -1,5 +1,8 @@
+import { useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { pageName } from "../components/Layout";
+import { PendingForm } from "../components/PendingForm";
 import { LoadCard } from "../components/loading";
 import { TONE, WARN } from "../lib/tone";
 import { Card, CardTitle, PageHeader } from "../components/ui";
@@ -20,7 +23,13 @@ function taxOf(i: PendingItem) {
   return year ? { item, year } : undefined;
 }
 
-function PageItems({ page, items, assessed }: { page: string; items: PendingItem[]; assessed: TaxYear[] }) {
+const ROW = "-mx-2 flex items-center justify-between gap-4 rounded-lg px-2 py-2 text-left text-sm tabular-nums hover:bg-neutral-50 dark:hover:bg-neutral-800/50";
+
+type OnOpen = (item: PendingItem) => void;
+
+function PageItems({ page, items, assessed, onOpen }: { page: string; items: PendingItem[]; assessed: TaxYear[]; onOpen: OnOpen }) {
+  // The arrow of the lines that leave the list, whose room the others keep so the amounts stay lined up.
+  const leaves = items.some((i) => !i.opens);
   return (
     <Card className="p-4">
       <div className="flex items-baseline justify-between gap-4 text-sm">
@@ -32,24 +41,37 @@ function PageItems({ page, items, assessed }: { page: string; items: PendingItem
           const tax = taxOf(i);
           const forecast = tax && forecastOf(tax.item, assessed.find((a) => a.year === tax.year));
           const amount = i.amount ?? forecast;
+          const content = (
+            <>
+              <span className="min-w-0 flex-1">
+                <span className="block wrap-anywhere">{i.label}</span>
+                <span className="block text-xs text-neutral-500 dark:text-neutral-400">
+                  <span className={i.late ? TONE.bad : WARN}>{i.kind}</span>
+                  {i.detail && ` · ${i.detail}`}
+                  {forecast !== undefined && ` · ${FORECAST}`}
+                </span>
+              </span>
+              {amount !== undefined && (
+                <span className="shrink-0 font-medium">{i.usd ? usd(amount) : brl(amount)}</span>
+              )}
+              {leaves && (
+                <span aria-hidden="true" className="-ml-2 w-4 shrink-0 text-right text-neutral-500 dark:text-neutral-400">
+                  {!i.opens && "→"}
+                </span>
+              )}
+            </>
+          );
           return (
             <li key={i.key}>
-              <Link
-                to={i.to}
-                className="-mx-2 flex items-center justify-between gap-4 rounded-lg px-2 py-2 text-sm tabular-nums hover:bg-neutral-50 dark:hover:bg-neutral-800/50"
-              >
-                <span className="min-w-0">
-                  <span className="block wrap-anywhere">{i.label}</span>
-                  <span className="block text-xs text-neutral-500 dark:text-neutral-400">
-                    <span className={i.late ? TONE.bad : WARN}>{i.kind}</span>
-                    {i.detail && ` · ${i.detail}`}
-                      {forecast !== undefined && ` · ${FORECAST}`}
-                  </span>
-                </span>
-                {amount !== undefined && (
-                  <span className="shrink-0 font-medium">{i.usd ? usd(amount) : brl(amount)}</span>
-                )}
-              </Link>
+              {i.opens ? (
+                <button type="button" aria-haspopup="dialog" data-opens className={`w-[calc(100%+1rem)] ${ROW}`} onClick={() => onOpen(i)}>
+                  {content}
+                </button>
+              ) : (
+                <Link to={i.to} className={ROW}>
+                  {content}
+                </Link>
+              )}
             </li>
           );
         })}
@@ -58,14 +80,14 @@ function PageItems({ page, items, assessed }: { page: string; items: PendingItem
   );
 }
 
-function Side({ side, status, items, onRetry }: PendingSide & { onRetry: () => void }) {
+function Side({ side, status, items, onRetry, onOpen }: PendingSide & { onRetry: () => void; onOpen: OnOpen }) {
   const assessed = useTaxForecasts([...new Set(items.flatMap((i) => taxOf(i)?.year ?? []))]);
   if (status === "ready" && !items.length) return null;
   return (
     <section aria-label={MODULE_NAME[side]} className="space-y-3">
       <h2 className="text-lg font-semibold">{MODULE_NAME[side]}</h2>
       {status === "ready" ? (
-        [...groupBy(items, (i) => i.page)].map(([page, list]) => <PageItems key={page} page={page} items={list} assessed={assessed} />)
+        [...groupBy(items, (i) => i.page)].map(([page, list]) => <PageItems key={page} page={page} items={list} assessed={assessed} onOpen={onOpen} />)
       ) : (
         <LoadCard load={{ status, retry: onRetry }} what={`as pendências do ${MODULE_NAME[side]}`} />
       )}
@@ -73,10 +95,33 @@ function Side({ side, status, items, onRetry }: PendingSide & { onRetry: () => v
   );
 }
 
-// Everything the pages flag, of both sides and any period. Each line leads to where
-// it is settled, and leaves once it is.
+const rows = () => [...document.querySelectorAll<HTMLElement>("[data-opens]")];
+
+// Everything the pages flag, of both sides and any period. A line opens the dialog that
+// settles it over the list or, marked with an arrow, leads to the page where it is settled.
+// It leaves once it is.
 export default function Pending() {
   const { sides, status, total, retry } = usePending();
+  const qc = useQueryClient();
+  const [opened, setOpened] = useState<PendingItem["opens"]>();
+  const at = useRef(-1); // the line that opened the dialog, when it was with the keyboard
+
+  function open(item: PendingItem) {
+    at.current = rows().findIndex((row) => row.matches(":focus-visible"));
+    setOpened(item.opens);
+  }
+  function close() {
+    setOpened(undefined);
+    // An invoice added or corrected changes what the taxes here are expected to be.
+    void qc.invalidateQueries({ queryKey: ["tax"] });
+  }
+  // The focus goes back to the line, by itself, or to the one that took the place of a settled one.
+  useEffect(() => {
+    if (opened || at.current < 0) return;
+    if (document.activeElement === document.body) rows()[at.current]?.focus({ preventScroll: true });
+    at.current = -1;
+  }, [opened]);
+
   return (
     <div className="max-w-3xl space-y-6">
       <PageHeader
@@ -86,8 +131,9 @@ export default function Pending() {
       {status === "ready" && !total ? (
         <Card className="p-10 text-center text-sm text-neutral-500 dark:text-neutral-400">Nada pendente.</Card>
       ) : (
-        sides.map((s) => <Side key={s.side} {...s} onRetry={retry} />)
+        sides.map((s) => <Side key={s.side} {...s} onRetry={retry} onOpen={open} />)
       )}
+      {opened && <PendingForm {...opened} onClose={close} />}
     </div>
   );
 }

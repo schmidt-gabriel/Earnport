@@ -700,7 +700,12 @@
      "late": true,
      "key": "/pj/despesas:Atrasada:2026-07:overdue00000000",
      "side": "pj",
-     "to": "/pj/despesas?p=2026-07&t=overdue00000000"
+     "to": "/pj/despesas?p=2026-07&t=overdue00000000",
+     "opens": {
+      "form": "expense",
+      "item": "overdue00000000",
+      "period": "2026-07"
+     }
     },
     {
      "page": "/pj/conta",
@@ -793,7 +798,12 @@
      "amount": -30,
      "key": "/pj/conta:Sem registro:2026-08:unregistered000",
      "side": "pj",
-     "to": "/pj/conta?p=2026-08&t=unregistered000"
+     "to": "/pj/conta?p=2026-08&t=unregistered000",
+     "opens": {
+      "form": "link",
+      "item": "unregistered000",
+      "period": "2026-08"
+     }
     },
     {
      "page": "/pj/conta",
@@ -803,7 +813,12 @@
      "amount": -6,
      "key": "/pj/conta:Diferença:2026-09:energy000000000",
      "side": "pj",
-     "to": "/pj/conta?p=2026-09&t=energy000000000"
+     "to": "/pj/conta?p=2026-09&t=energy000000000",
+     "opens": {
+      "form": "link",
+      "item": "energy000000000",
+      "period": "2026-09"
+     }
     },
     {
      "page": "/pj/conta",
@@ -813,7 +828,12 @@
      "amount": -0.01,
      "key": "/pj/conta:Diferença:2026-09:tax000000000000",
      "side": "pj",
-     "to": "/pj/conta?p=2026-09&t=tax000000000000"
+     "to": "/pj/conta?p=2026-09&t=tax000000000000",
+     "opens": {
+      "form": "link",
+      "item": "tax000000000000",
+      "period": "2026-09"
+     }
     },
     {
      "page": "/pj/conta",
@@ -863,7 +883,12 @@
      "amount": -1000,
      "key": "/pj/lucros:IRRF fora da regra:2026-06:profitjun000000",
      "side": "pj",
-     "to": "/pj/lucros?p=2026-06&t=profitjun000000"
+     "to": "/pj/lucros?p=2026-06&t=profitjun000000",
+     "opens": {
+      "form": "profit",
+      "item": "profitjun000000",
+      "period": "2026-06"
+     }
     },
     {
      "page": "/pj/impostos",
@@ -1002,7 +1027,12 @@
      "amount": -25.1,
      "key": "/pf/conta:Não identificado:2026-09:unknown20000000",
      "side": "pf",
-     "to": "/pf/conta?p=2026-09&t=unknown20000000"
+     "to": "/pf/conta?p=2026-09&t=unknown20000000",
+     "opens": {
+      "form": "category",
+      "item": "unknown20000000",
+      "period": "2026-09"
+     }
     },
     {
      "page": "/pf/conta",
@@ -1072,7 +1102,12 @@
      "amount": 320,
      "key": "/pf/cartao:Não identificado:2026-10:shop20000000000",
      "side": "pf",
-     "to": "/pf/cartao?p=2026-10&t=shop20000000000"
+     "to": "/pf/cartao?p=2026-10&t=shop20000000000",
+     "opens": {
+      "form": "purchase",
+      "item": "shop20000000000",
+      "period": "2026-10"
+     }
     },
     {
      "page": "/pf/conta-investimento",
@@ -1142,7 +1177,11 @@
      "amount": 77,
      "key": "/pf/conta-investimento:De qual ativo?::asked0000000000",
      "side": "pf",
-     "to": "/pf/conta-investimento?t=asked0000000000"
+     "to": "/pf/conta-investimento?t=asked0000000000",
+     "opens": {
+      "form": "origin",
+      "item": "asked0000000000"
+     }
     },
     {
      "page": "/pf/conta-investimento",
@@ -1152,7 +1191,11 @@
      "amount": 1,
      "key": "/pf/conta-investimento:De qual ativo?::equity000000000",
      "side": "pf",
-     "to": "/pf/conta-investimento?t=equity000000000"
+     "to": "/pf/conta-investimento?t=equity000000000",
+     "opens": {
+      "form": "origin",
+      "item": "equity000000000"
+     }
     },
     {
      "page": "/pf/conta-investimento",
@@ -1172,7 +1215,11 @@
      "detail": "",
      "key": "/pf/renda-fixa:Sem data de aplicação::cdbundated00000",
      "side": "pf",
-     "to": "/pf/renda-fixa?t=cdbundated00000"
+     "to": "/pf/renda-fixa?t=cdbundated00000",
+     "opens": {
+      "form": "title",
+      "item": "cdbundated00000"
+     }
     },
     {
      "page": "/pf/renda-fixa",
@@ -1191,7 +1238,11 @@
      "detail": "1 título",
      "key": "/pf/renda-fixa:Estimativa pendente::cdbundated00000",
      "side": "pf",
-     "to": "/pf/renda-fixa?t=cdbundated00000"
+     "to": "/pf/renda-fixa?t=cdbundated00000",
+     "opens": {
+      "form": "title",
+      "item": "cdbundated00000"
+     }
     },
     {
      "page": "/pf/renda-fixa",
@@ -1209,7 +1260,11 @@
      "detail": "",
      "key": "/pf/tesouro:Sem data de aplicação::tesundated00000",
      "side": "pf",
-     "to": "/pf/tesouro?t=tesundated00000"
+     "to": "/pf/tesouro?t=tesundated00000",
+     "opens": {
+      "form": "title",
+      "item": "tesundated00000"
+     }
     },
     {
      "page": "/pf/tesouro",
@@ -1228,7 +1283,11 @@
      "detail": "2 títulos",
      "key": "/pf/tesouro:Estimativa pendente::tesundated00000",
      "side": "pf",
-     "to": "/pf/tesouro?t=tesundated00000"
+     "to": "/pf/tesouro?t=tesundated00000",
+     "opens": {
+      "form": "title",
+      "item": "tesundated00000"
+     }
     },
     {
      "page": "/pf/fiis",
@@ -1237,7 +1296,11 @@
      "detail": "De 14/09/2026",
      "key": "/pf/fiis:Cotação antiga::prices",
      "side": "pf",
-     "to": "/pf/fiis?t=prices"
+     "to": "/pf/fiis?t=prices",
+     "opens": {
+      "form": "prices",
+      "item": "prices"
+     }
     }
    ],
    "count": {
@@ -1290,7 +1353,12 @@
      "late": true,
      "key": "/pj/despesas:Atrasada:2026-07:overdue00000000",
      "side": "pj",
-     "to": "/pj/despesas?p=2026-07&t=overdue00000000"
+     "to": "/pj/despesas?p=2026-07&t=overdue00000000",
+     "opens": {
+      "form": "expense",
+      "item": "overdue00000000",
+      "period": "2026-07"
+     }
     },
     {
      "page": "/pj/despesas",
@@ -1302,7 +1370,12 @@
      "late": true,
      "key": "/pj/despesas:Atrasada:2026-10:service00000000",
      "side": "pj",
-     "to": "/pj/despesas?p=2026-10&t=service00000000"
+     "to": "/pj/despesas?p=2026-10&t=service00000000",
+     "opens": {
+      "form": "expense",
+      "item": "service00000000",
+      "period": "2026-10"
+     }
     },
     {
      "page": "/pj/conta",
@@ -1404,7 +1477,12 @@
      "amount": -30,
      "key": "/pj/conta:Sem registro:2026-08:unregistered000",
      "side": "pj",
-     "to": "/pj/conta?p=2026-08&t=unregistered000"
+     "to": "/pj/conta?p=2026-08&t=unregistered000",
+     "opens": {
+      "form": "link",
+      "item": "unregistered000",
+      "period": "2026-08"
+     }
     },
     {
      "page": "/pj/conta",
@@ -1414,7 +1492,12 @@
      "amount": -6,
      "key": "/pj/conta:Diferença:2026-09:energy000000000",
      "side": "pj",
-     "to": "/pj/conta?p=2026-09&t=energy000000000"
+     "to": "/pj/conta?p=2026-09&t=energy000000000",
+     "opens": {
+      "form": "link",
+      "item": "energy000000000",
+      "period": "2026-09"
+     }
     },
     {
      "page": "/pj/conta",
@@ -1424,7 +1507,12 @@
      "amount": -0.01,
      "key": "/pj/conta:Diferença:2026-09:tax000000000000",
      "side": "pj",
-     "to": "/pj/conta?p=2026-09&t=tax000000000000"
+     "to": "/pj/conta?p=2026-09&t=tax000000000000",
+     "opens": {
+      "form": "link",
+      "item": "tax000000000000",
+      "period": "2026-09"
+     }
     },
     {
      "page": "/pj/conta",
@@ -1474,7 +1562,12 @@
      "amount": -1000,
      "key": "/pj/lucros:IRRF fora da regra:2026-06:profitjun000000",
      "side": "pj",
-     "to": "/pj/lucros?p=2026-06&t=profitjun000000"
+     "to": "/pj/lucros?p=2026-06&t=profitjun000000",
+     "opens": {
+      "form": "profit",
+      "item": "profitjun000000",
+      "period": "2026-06"
+     }
     },
     {
      "page": "/pj/impostos",
@@ -1622,7 +1715,12 @@
      "amount": -25.1,
      "key": "/pf/conta:Não identificado:2026-09:unknown20000000",
      "side": "pf",
-     "to": "/pf/conta?p=2026-09&t=unknown20000000"
+     "to": "/pf/conta?p=2026-09&t=unknown20000000",
+     "opens": {
+      "form": "category",
+      "item": "unknown20000000",
+      "period": "2026-09"
+     }
     },
     {
      "page": "/pf/conta",
@@ -1692,7 +1790,12 @@
      "amount": 320,
      "key": "/pf/cartao:Não identificado:2026-10:shop20000000000",
      "side": "pf",
-     "to": "/pf/cartao?p=2026-10&t=shop20000000000"
+     "to": "/pf/cartao?p=2026-10&t=shop20000000000",
+     "opens": {
+      "form": "purchase",
+      "item": "shop20000000000",
+      "period": "2026-10"
+     }
     },
     {
      "page": "/pf/conta-investimento",
@@ -1762,7 +1865,11 @@
      "amount": 77,
      "key": "/pf/conta-investimento:De qual ativo?::asked0000000000",
      "side": "pf",
-     "to": "/pf/conta-investimento?t=asked0000000000"
+     "to": "/pf/conta-investimento?t=asked0000000000",
+     "opens": {
+      "form": "origin",
+      "item": "asked0000000000"
+     }
     },
     {
      "page": "/pf/conta-investimento",
@@ -1772,7 +1879,11 @@
      "amount": 1,
      "key": "/pf/conta-investimento:De qual ativo?::equity000000000",
      "side": "pf",
-     "to": "/pf/conta-investimento?t=equity000000000"
+     "to": "/pf/conta-investimento?t=equity000000000",
+     "opens": {
+      "form": "origin",
+      "item": "equity000000000"
+     }
     },
     {
      "page": "/pf/conta-investimento",
@@ -1792,7 +1903,11 @@
      "detail": "",
      "key": "/pf/renda-fixa:Sem data de aplicação::cdbundated00000",
      "side": "pf",
-     "to": "/pf/renda-fixa?t=cdbundated00000"
+     "to": "/pf/renda-fixa?t=cdbundated00000",
+     "opens": {
+      "form": "title",
+      "item": "cdbundated00000"
+     }
     },
     {
      "page": "/pf/renda-fixa",
@@ -1811,7 +1926,11 @@
      "detail": "1 título",
      "key": "/pf/renda-fixa:Estimativa pendente::cdbundated00000",
      "side": "pf",
-     "to": "/pf/renda-fixa?t=cdbundated00000"
+     "to": "/pf/renda-fixa?t=cdbundated00000",
+     "opens": {
+      "form": "title",
+      "item": "cdbundated00000"
+     }
     },
     {
      "page": "/pf/renda-fixa",
@@ -1829,7 +1948,11 @@
      "detail": "",
      "key": "/pf/tesouro:Sem data de aplicação::tesundated00000",
      "side": "pf",
-     "to": "/pf/tesouro?t=tesundated00000"
+     "to": "/pf/tesouro?t=tesundated00000",
+     "opens": {
+      "form": "title",
+      "item": "tesundated00000"
+     }
     },
     {
      "page": "/pf/tesouro",
@@ -1848,7 +1971,11 @@
      "detail": "2 títulos",
      "key": "/pf/tesouro:Estimativa pendente::tesundated00000",
      "side": "pf",
-     "to": "/pf/tesouro?t=tesundated00000"
+     "to": "/pf/tesouro?t=tesundated00000",
+     "opens": {
+      "form": "title",
+      "item": "tesundated00000"
+     }
     },
     {
      "page": "/pf/fiis",
@@ -1857,7 +1984,11 @@
      "detail": "De 14/09/2026",
      "key": "/pf/fiis:Cotação antiga::prices",
      "side": "pf",
-     "to": "/pf/fiis?t=prices"
+     "to": "/pf/fiis?t=prices",
+     "opens": {
+      "form": "prices",
+      "item": "prices"
+     }
     }
    ],
    "count": {
@@ -1910,7 +2041,12 @@
      "late": true,
      "key": "/pj/despesas:Atrasada:2026-07:overdue00000000",
      "side": "pj",
-     "to": "/pj/despesas?p=2026-07&t=overdue00000000"
+     "to": "/pj/despesas?p=2026-07&t=overdue00000000",
+     "opens": {
+      "form": "expense",
+      "item": "overdue00000000",
+      "period": "2026-07"
+     }
     },
     {
      "page": "/pj/despesas",
@@ -1922,7 +2058,12 @@
      "late": true,
      "key": "/pj/despesas:Atrasada:2026-09:service00000000",
      "side": "pj",
-     "to": "/pj/despesas?p=2026-09&t=service00000000"
+     "to": "/pj/despesas?p=2026-09&t=service00000000",
+     "opens": {
+      "form": "expense",
+      "item": "service00000000",
+      "period": "2026-09"
+     }
     },
     {
      "page": "/pj/conta",
@@ -2015,7 +2156,12 @@
      "amount": -30,
      "key": "/pj/conta:Sem registro:2026-08:unregistered000",
      "side": "pj",
-     "to": "/pj/conta?p=2026-08&t=unregistered000"
+     "to": "/pj/conta?p=2026-08&t=unregistered000",
+     "opens": {
+      "form": "link",
+      "item": "unregistered000",
+      "period": "2026-08"
+     }
     },
     {
      "page": "/pj/conta",
@@ -2025,7 +2171,12 @@
      "amount": -6,
      "key": "/pj/conta:Diferença:2026-09:energy000000000",
      "side": "pj",
-     "to": "/pj/conta?p=2026-09&t=energy000000000"
+     "to": "/pj/conta?p=2026-09&t=energy000000000",
+     "opens": {
+      "form": "link",
+      "item": "energy000000000",
+      "period": "2026-09"
+     }
     },
     {
      "page": "/pj/conta",
@@ -2035,7 +2186,12 @@
      "amount": -0.01,
      "key": "/pj/conta:Diferença:2026-09:tax000000000000",
      "side": "pj",
-     "to": "/pj/conta?p=2026-09&t=tax000000000000"
+     "to": "/pj/conta?p=2026-09&t=tax000000000000",
+     "opens": {
+      "form": "link",
+      "item": "tax000000000000",
+      "period": "2026-09"
+     }
     },
     {
      "page": "/pj/conta",
@@ -2085,7 +2241,12 @@
      "amount": -1000,
      "key": "/pj/lucros:IRRF fora da regra:2026-06:profitjun000000",
      "side": "pj",
-     "to": "/pj/lucros?p=2026-06&t=profitjun000000"
+     "to": "/pj/lucros?p=2026-06&t=profitjun000000",
+     "opens": {
+      "form": "profit",
+      "item": "profitjun000000",
+      "period": "2026-06"
+     }
     },
     {
      "page": "/pj/impostos",
@@ -2224,7 +2385,12 @@
      "amount": -25.1,
      "key": "/pf/conta:Não identificado:2026-09:unknown20000000",
      "side": "pf",
-     "to": "/pf/conta?p=2026-09&t=unknown20000000"
+     "to": "/pf/conta?p=2026-09&t=unknown20000000",
+     "opens": {
+      "form": "category",
+      "item": "unknown20000000",
+      "period": "2026-09"
+     }
     },
     {
      "page": "/pf/conta",
@@ -2294,7 +2460,12 @@
      "amount": 320,
      "key": "/pf/cartao:Não identificado:2026-10:shop20000000000",
      "side": "pf",
-     "to": "/pf/cartao?p=2026-10&t=shop20000000000"
+     "to": "/pf/cartao?p=2026-10&t=shop20000000000",
+     "opens": {
+      "form": "purchase",
+      "item": "shop20000000000",
+      "period": "2026-10"
+     }
     },
     {
      "page": "/pf/conta-investimento",
@@ -2364,7 +2535,11 @@
      "amount": 77,
      "key": "/pf/conta-investimento:De qual ativo?::asked0000000000",
      "side": "pf",
-     "to": "/pf/conta-investimento?t=asked0000000000"
+     "to": "/pf/conta-investimento?t=asked0000000000",
+     "opens": {
+      "form": "origin",
+      "item": "asked0000000000"
+     }
     },
     {
      "page": "/pf/conta-investimento",
@@ -2374,7 +2549,11 @@
      "amount": 1,
      "key": "/pf/conta-investimento:De qual ativo?::equity000000000",
      "side": "pf",
-     "to": "/pf/conta-investimento?t=equity000000000"
+     "to": "/pf/conta-investimento?t=equity000000000",
+     "opens": {
+      "form": "origin",
+      "item": "equity000000000"
+     }
     },
     {
      "page": "/pf/conta-investimento",
@@ -2394,7 +2573,11 @@
      "detail": "",
      "key": "/pf/renda-fixa:Sem data de aplicação::cdbundated00000",
      "side": "pf",
-     "to": "/pf/renda-fixa?t=cdbundated00000"
+     "to": "/pf/renda-fixa?t=cdbundated00000",
+     "opens": {
+      "form": "title",
+      "item": "cdbundated00000"
+     }
     },
     {
      "page": "/pf/renda-fixa",
@@ -2413,7 +2596,11 @@
      "detail": "1 título",
      "key": "/pf/renda-fixa:Estimativa pendente::cdbundated00000",
      "side": "pf",
-     "to": "/pf/renda-fixa?t=cdbundated00000"
+     "to": "/pf/renda-fixa?t=cdbundated00000",
+     "opens": {
+      "form": "title",
+      "item": "cdbundated00000"
+     }
     },
     {
      "page": "/pf/renda-fixa",
@@ -2431,7 +2618,11 @@
      "detail": "",
      "key": "/pf/tesouro:Sem data de aplicação::tesundated00000",
      "side": "pf",
-     "to": "/pf/tesouro?t=tesundated00000"
+     "to": "/pf/tesouro?t=tesundated00000",
+     "opens": {
+      "form": "title",
+      "item": "tesundated00000"
+     }
     },
     {
      "page": "/pf/tesouro",
@@ -2450,7 +2641,11 @@
      "detail": "2 títulos",
      "key": "/pf/tesouro:Estimativa pendente::tesundated00000",
      "side": "pf",
-     "to": "/pf/tesouro?t=tesundated00000"
+     "to": "/pf/tesouro?t=tesundated00000",
+     "opens": {
+      "form": "title",
+      "item": "tesundated00000"
+     }
     },
     {
      "page": "/pf/fiis",
@@ -2459,7 +2654,11 @@
      "detail": "De 14/09/2026",
      "key": "/pf/fiis:Cotação antiga::prices",
      "side": "pf",
-     "to": "/pf/fiis?t=prices"
+     "to": "/pf/fiis?t=prices",
+     "opens": {
+      "form": "prices",
+      "item": "prices"
+     }
     }
    ],
    "count": {
@@ -2512,7 +2711,12 @@
      "late": true,
      "key": "/pj/despesas:Atrasada:2026-07:overdue00000000",
      "side": "pj",
-     "to": "/pj/despesas?p=2026-07&t=overdue00000000"
+     "to": "/pj/despesas?p=2026-07&t=overdue00000000",
+     "opens": {
+      "form": "expense",
+      "item": "overdue00000000",
+      "period": "2026-07"
+     }
     },
     {
      "page": "/pj/despesas",
@@ -2524,7 +2728,12 @@
      "late": true,
      "key": "/pj/despesas:Atrasada:2026-09:service00000000",
      "side": "pj",
-     "to": "/pj/despesas?p=2026-09&t=service00000000"
+     "to": "/pj/despesas?p=2026-09&t=service00000000",
+     "opens": {
+      "form": "expense",
+      "item": "service00000000",
+      "period": "2026-09"
+     }
     },
     {
      "page": "/pj/despesas",
@@ -2536,7 +2745,12 @@
      "late": true,
      "key": "/pj/despesas:Atrasada:2026-10:service00000000",
      "side": "pj",
-     "to": "/pj/despesas?p=2026-10&t=service00000000"
+     "to": "/pj/despesas?p=2026-10&t=service00000000",
+     "opens": {
+      "form": "expense",
+      "item": "service00000000",
+      "period": "2026-10"
+     }
     },
     {
      "page": "/pj/conta",
@@ -2638,7 +2852,12 @@
      "amount": -30,
      "key": "/pj/conta:Sem registro:2026-08:unregistered000",
      "side": "pj",
-     "to": "/pj/conta?p=2026-08&t=unregistered000"
+     "to": "/pj/conta?p=2026-08&t=unregistered000",
+     "opens": {
+      "form": "link",
+      "item": "unregistered000",
+      "period": "2026-08"
+     }
     },
     {
      "page": "/pj/conta",
@@ -2648,7 +2867,12 @@
      "amount": -6,
      "key": "/pj/conta:Diferença:2026-09:energy000000000",
      "side": "pj",
-     "to": "/pj/conta?p=2026-09&t=energy000000000"
+     "to": "/pj/conta?p=2026-09&t=energy000000000",
+     "opens": {
+      "form": "link",
+      "item": "energy000000000",
+      "period": "2026-09"
+     }
     },
     {
      "page": "/pj/conta",
@@ -2658,7 +2882,12 @@
      "amount": -0.01,
      "key": "/pj/conta:Diferença:2026-09:tax000000000000",
      "side": "pj",
-     "to": "/pj/conta?p=2026-09&t=tax000000000000"
+     "to": "/pj/conta?p=2026-09&t=tax000000000000",
+     "opens": {
+      "form": "link",
+      "item": "tax000000000000",
+      "period": "2026-09"
+     }
     },
     {
      "page": "/pj/conta",
@@ -2708,7 +2937,12 @@
      "amount": -1000,
      "key": "/pj/lucros:IRRF fora da regra:2026-06:profitjun000000",
      "side": "pj",
-     "to": "/pj/lucros?p=2026-06&t=profitjun000000"
+     "to": "/pj/lucros?p=2026-06&t=profitjun000000",
+     "opens": {
+      "form": "profit",
+      "item": "profitjun000000",
+      "period": "2026-06"
+     }
     },
     {
      "page": "/pj/impostos",
@@ -2856,7 +3090,12 @@
      "amount": -25.1,
      "key": "/pf/conta:Não identificado:2026-09:unknown20000000",
      "side": "pf",
-     "to": "/pf/conta?p=2026-09&t=unknown20000000"
+     "to": "/pf/conta?p=2026-09&t=unknown20000000",
+     "opens": {
+      "form": "category",
+      "item": "unknown20000000",
+      "period": "2026-09"
+     }
     },
     {
      "page": "/pf/conta",
@@ -2926,7 +3165,12 @@
      "amount": 320,
      "key": "/pf/cartao:Não identificado:2026-10:shop20000000000",
      "side": "pf",
-     "to": "/pf/cartao?p=2026-10&t=shop20000000000"
+     "to": "/pf/cartao?p=2026-10&t=shop20000000000",
+     "opens": {
+      "form": "purchase",
+      "item": "shop20000000000",
+      "period": "2026-10"
+     }
     },
     {
      "page": "/pf/conta-investimento",
@@ -2996,7 +3240,11 @@
      "amount": 77,
      "key": "/pf/conta-investimento:De qual ativo?::asked0000000000",
      "side": "pf",
-     "to": "/pf/conta-investimento?t=asked0000000000"
+     "to": "/pf/conta-investimento?t=asked0000000000",
+     "opens": {
+      "form": "origin",
+      "item": "asked0000000000"
+     }
     },
     {
      "page": "/pf/conta-investimento",
@@ -3006,7 +3254,11 @@
      "amount": 1,
      "key": "/pf/conta-investimento:De qual ativo?::equity000000000",
      "side": "pf",
-     "to": "/pf/conta-investimento?t=equity000000000"
+     "to": "/pf/conta-investimento?t=equity000000000",
+     "opens": {
+      "form": "origin",
+      "item": "equity000000000"
+     }
     },
     {
      "page": "/pf/conta-investimento",
@@ -3026,7 +3278,11 @@
      "detail": "",
      "key": "/pf/renda-fixa:Sem data de aplicação::cdbundated00000",
      "side": "pf",
-     "to": "/pf/renda-fixa?t=cdbundated00000"
+     "to": "/pf/renda-fixa?t=cdbundated00000",
+     "opens": {
+      "form": "title",
+      "item": "cdbundated00000"
+     }
     },
     {
      "page": "/pf/renda-fixa",
@@ -3045,7 +3301,11 @@
      "detail": "1 título",
      "key": "/pf/renda-fixa:Estimativa pendente::cdbundated00000",
      "side": "pf",
-     "to": "/pf/renda-fixa?t=cdbundated00000"
+     "to": "/pf/renda-fixa?t=cdbundated00000",
+     "opens": {
+      "form": "title",
+      "item": "cdbundated00000"
+     }
     },
     {
      "page": "/pf/renda-fixa",
@@ -3063,7 +3323,11 @@
      "detail": "",
      "key": "/pf/tesouro:Sem data de aplicação::tesundated00000",
      "side": "pf",
-     "to": "/pf/tesouro?t=tesundated00000"
+     "to": "/pf/tesouro?t=tesundated00000",
+     "opens": {
+      "form": "title",
+      "item": "tesundated00000"
+     }
     },
     {
      "page": "/pf/tesouro",
@@ -3082,7 +3346,11 @@
      "detail": "2 títulos",
      "key": "/pf/tesouro:Estimativa pendente::tesundated00000",
      "side": "pf",
-     "to": "/pf/tesouro?t=tesundated00000"
+     "to": "/pf/tesouro?t=tesundated00000",
+     "opens": {
+      "form": "title",
+      "item": "tesundated00000"
+     }
     },
     {
      "page": "/pf/fiis",
@@ -3091,7 +3359,11 @@
      "detail": "De 14/09/2026",
      "key": "/pf/fiis:Cotação antiga::prices",
      "side": "pf",
-     "to": "/pf/fiis?t=prices"
+     "to": "/pf/fiis?t=prices",
+     "opens": {
+      "form": "prices",
+      "item": "prices"
+     }
     }
    ],
    "count": {

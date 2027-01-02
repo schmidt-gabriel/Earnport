@@ -1,10 +1,15 @@
 import { useState, type ButtonHTMLAttributes } from "react";
 import type { BrokerTransaction } from "../lib/account";
+import { localDay } from "../lib/coverage";
+import type { FiiHolding } from "../lib/fiis";
 import type { Investment, Rates } from "../lib/invest";
-import { NO_ASSET } from "../lib/links";
-import { NO_ANSWER, QUESTION, doubtOf, type Candidate } from "../lib/origin";
+import { NO_ASSET, answersOf } from "../lib/links";
+import { NO_ANSWER, QUESTION, candidatesFor, doubtOf, type Candidate } from "../lib/origin";
 import { brl, fmtDate } from "../lib/pb";
+import { titleStates } from "../lib/titles";
+import { RECENT, useCollection } from "../lib/useCollection";
 import { useSubmit } from "../lib/useSubmit";
+import { useRates } from "./invest";
 import { Button, ErrorText, Modal } from "./ui";
 
 // The answer to which title or fund a line of the broker's statement is of (lib/origin.ts).
@@ -82,7 +87,7 @@ export function OriginChips({
 }
 
 /** Every asset a line may be of, to answer, change or undo. */
-export function OriginModal({
+function OriginModal({
   line,
   candidates,
   current,
@@ -145,5 +150,24 @@ export function OriginModal({
         </div>
       </div>
     </Modal>
+  );
+}
+
+/** That dialog with what it needs, for a line of the broker's statement. */
+export function AssetOrigin({ line, onClose }: { line: BrokerTransaction; onClose: () => void }) {
+  const broker = useCollection<BrokerTransaction>("broker_transactions_invest", { sort: "date,position", staleTime: RECENT });
+  const titles = useCollection<Investment>("investments_invest", { sort: "name", staleTime: RECENT }).list.data ?? [];
+  const fiis = useCollection<FiiHolding>("fiis_invest", { sort: "ticker", staleTime: RECENT }).list.data ?? [];
+  const { rates } = useRates(RECENT);
+  const statement = broker.list.data ?? [];
+  return (
+    <OriginModal
+      line={line}
+      candidates={candidatesFor(line, titleStates(titles, statement, localDay(new Date())), fiis)}
+      current={answersOf(statement, { titles, fiis }).get(line.id) ?? ""}
+      confirmed={(t, link) => confirmTie(t, titles.find((i) => i.id === link), rates)}
+      onTie={(t, link) => broker.update.mutateAsync({ id: t.id, data: { link } })}
+      onClose={onClose}
+    />
   );
 }

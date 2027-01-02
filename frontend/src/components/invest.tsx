@@ -26,8 +26,8 @@ import { Badge, Card } from "./ui";
  * IPCA and Selic estimates also in the investment modal, through `saveReference`,
  * unless they come from Banco Central (`fetched`).
  */
-export function useRates() {
-  const { list, record, save } = useInvestSettings();
+export function useRates(staleTime?: number) {
+  const { list, record, save } = useInvestSettings(staleTime);
   const rates = ratesOf(record);
 
   async function saveReference(indexer: "ipca" | "selic", value: number | null) {
