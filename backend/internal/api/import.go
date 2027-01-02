@@ -72,6 +72,7 @@ func readBackup(body io.Reader) (dump backupDump, ignored []string, err error) {
 		if err := json.Unmarshal(content, &records); err != nil || slices.ContainsFunc(records, func(r map[string]any) bool { return r == nil }) {
 			return nil, nil, errForeign
 		}
+		useCurrentCategory(c.Name, records)
 		dump[c.Name] = records
 		total += len(records)
 		delete(collections, c.Name)
@@ -87,6 +88,29 @@ func readBackup(body io.Reader) (dump backupDump, ignored []string, err error) {
 	}
 	slices.Sort(ignored)
 	return dump, ignored, nil
+}
+
+// useCurrentCategory gives the records of Pessoa Física from before the category "Reforma"
+// became "Obra/Reforma" its new name, as the migration did to the stored ones.
+func useCurrentCategory(collection string, records []map[string]any) {
+	field, prefix := "category", ""
+	switch collection {
+	case "card_transactions_invest", "card_rules_invest", "account_transactions_invest", "account_rules_invest":
+	case "recurring_rules_invest":
+		field, prefix = "key", "category:"
+	default:
+		return
+	}
+	const old, current = "Reforma", "Obra/Reforma"
+	// The key is unique: where the file has both, each stays.
+	if prefix != "" && slices.ContainsFunc(records, func(r map[string]any) bool { return r[field] == prefix+current }) {
+		return
+	}
+	for _, r := range records {
+		if r[field] == prefix+old {
+			r[field] = prefix + current
+		}
+	}
 }
 
 type importResult struct {

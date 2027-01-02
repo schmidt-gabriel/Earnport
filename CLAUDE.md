@@ -177,6 +177,9 @@ like any field the schema does not have. One from before the automatic rates tur
 the next update. One from before the weekly notice of what is pending has none of its fields:
 overwriting with it leaves the notice on, for both sides and without a link, even if it was off. The same goes for `bills_notice`.
 
+In a backup from before the CPF category "Reforma" became "Obra/Reforma" the old name is read as the new one
+(`useCurrentCategory`), as the migration did to the stored records; the company's `expenses` have categories of their own.
+
 A backup exported **before** platforms became relations stores platform names and is
 refused by the import (422). Convert it first; names missing from the platform list
 become inactive platforms, listed on stderr:
@@ -583,7 +586,7 @@ from the latest one before it). The account is averaged by calendar month and th
 month, each over its latest 12 complete periods (or as many as there are), and the two add up; the
 "Cartão" payment, refunds and installments stay out of the averages. What repeats: the rule of the
 name, else of the category (`recurring_rules_invest`), else the default: Água, Luz, Contas da casa,
-Mercado, Combustível and Assinaturas repeat, Reforma, Viagem and Compras do not, and in the others a
+Mercado, Combustível and Assinaturas repeat, Obra/Reforma, Viagem and Compras do not, and in the others a
 name does when seen in 3 of the latest 6 periods, the latest among them. A name is `payeeOf()`, all
 its spellings together, in the habit and in the key of its rule (`currentKey()` reads the rules saved
 under one spelling). Água, Luz and Contas da casa divide by the months with a payment. Switching a
