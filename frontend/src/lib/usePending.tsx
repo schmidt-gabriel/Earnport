@@ -4,8 +4,9 @@ import { useLocation } from "react-router-dom";
 import { localDay } from "./coverage";
 import { moduleOf, savedMode, type Mode } from "./mode";
 import { companyPending, personalPending, type CompanyData, type PendingItem, type PersonalData } from "./pending";
+import { FORM_LISTS } from "./pendingForms";
 import { LISTS, type StoredList } from "./pendingLists";
-import { collectionQuery } from "./useCollection";
+import { RECENT, collectionQuery } from "./useCollection";
 
 const queriesOf = (lists: Record<string, StoredList>) =>
   Object.fromEntries(
@@ -17,7 +18,7 @@ const PERSONAL = queriesOf(LISTS.pf);
 // Every list here is always in use, so coming back to the tab would load them all: that
 // is left to the lists of the page on screen. A change made in the app still reloads
 // what it touched.
-const OBSERVED = { staleTime: 60_000, refetchOnWindowFocus: false };
+const OBSERVED = { staleTime: RECENT, refetchOnWindowFocus: false };
 const MINUTE = 60_000;
 
 export interface PendingSide {
@@ -61,6 +62,27 @@ function useSide<Data>(
     }),
     [side, status, data, today, lists, itemsOf],
   );
+}
+
+// The lines of a side as they stand now, asked for again in all that decides about those of
+// this form: the lists above may have been loaded at any time. Anything that saves from
+// Pendências starts here. Throws when a list does not come.
+export function useFreshItems() {
+  const client = useQueryClient();
+  return async ({ side, opens }: PendingItem) => {
+    const lists = side === "pj" ? COMPANY : PERSONAL;
+    await Promise.all(
+      FORM_LISTS[opens!.form].map(async (name) => {
+        const query = lists[name];
+        // One on its way may have been read before the change.
+        await client.cancelQueries({ queryKey: query.queryKey, exact: true });
+        await client.fetchQuery({ ...query, staleTime: 0, retry: false });
+      }),
+    );
+    const data = Object.fromEntries(Object.entries(lists).map(([name, { queryKey }]) => [name, client.getQueryData(queryKey) ?? []]));
+    const today = localDay(new Date());
+    return side === "pj" ? companyPending(data as unknown as CompanyData, today) : personalPending(data as unknown as PersonalData, today);
+  };
 }
 
 export interface Pending {

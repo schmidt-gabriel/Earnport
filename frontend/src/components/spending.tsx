@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { merchantKey } from "../lib/card";
 import { inColumns } from "../lib/columns";
 import { brl, fmtDate, num, pct } from "../lib/pb";
+import { chosenCategory } from "../lib/pendingBatch";
 import { MONTHS, currentOrLatestMonth, isMonth, monthLabel, periodLabel } from "../lib/period";
 import { counted } from "../lib/numberFormat";
+import { CategoryField } from "./CategoryField";
 import { CardIcon, categoryIcon, type IconName } from "./cardIcons";
 import { useSubmit } from "../lib/useSubmit";
-import { Button, Card, CardTitle, ErrorText, Field, Input, Modal, PageHeader, Select } from "./ui";
+import { Button, Card, CardTitle, ErrorText, Modal, PageHeader } from "./ui";
 
 // Pieces shared by the Cartão and Conta pages: period picker, totals, spending
 // by category, top 10 and the category correction.
 
-const NEW_CATEGORY = "\u0000new";
 
 export interface SpendingRow {
   id: string;
@@ -525,8 +525,7 @@ export function CategoryModal({
   onReset: () => Promise<void>;
   onClose: () => void;
 }) {
-  const [selected, setSelected] = useState(current);
-  const [name, setName] = useState("");
+  const [choice, setChoice] = useState({ selected: current, typed: "" });
   const [onlyThis, setOnlyThis] = useState(own);
   const submission = useSubmit();
   const { saving, error } = submission;
@@ -537,12 +536,7 @@ export function CategoryModal({
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    const typed = name.trim();
-    // Typing an existing name in another case must not split the category.
-    const category =
-      selected === NEW_CATEGORY
-        ? (categories.find((c) => merchantKey(c) === merchantKey(typed)) ?? typed)
-        : selected;
+    const category = chosenCategory(choice, categories);
     if (category) run(() => onSave(category, onlyThis));
   }
 
@@ -552,17 +546,7 @@ export function CategoryModal({
         <p className="text-sm tabular-nums text-neutral-500 dark:text-neutral-400">
           {party} · {brl(amount)}
         </p>
-        <Field label="Categoria">
-          <Select value={selected} onChange={(e) => setSelected(e.target.value)}>
-            {categories.map((c) => <option key={c} value={c}>{c}</option>)}
-            <option value={NEW_CATEGORY}>Nova categoria...</option>
-          </Select>
-        </Field>
-        {selected === NEW_CATEGORY && (
-          <Field label="Nome da categoria">
-            <Input required autoFocus maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
-          </Field>
-        )}
+        <CategoryField categories={categories} value={choice} onChange={setChoice} />
         <label className="flex items-center gap-2 text-sm text-neutral-700 dark:text-neutral-300">
           <input type="checkbox" checked={onlyThis} onChange={(e) => setOnlyThis(e.target.checked)} />
           {ownLabel}

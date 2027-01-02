@@ -12,17 +12,14 @@ import {
   INVESTMENTS,
   PROFITS,
   accountCategoryOf,
-  accountCategoryOptions,
   accountRuleMap,
   accountSummary,
   accountUnidentified,
   billDate,
   cardBills,
   closingBalances,
-  directionOf,
   matchProfits,
   matchTransfers,
-  partyKey,
   partyOf,
   topRecipients,
   type AccountGroup,
@@ -33,10 +30,10 @@ import {
   type ProfitMatch,
 } from "../lib/account";
 import { ColumnChart, LineChart } from "../components/charts";
+import { AccountCategory } from "../components/categories";
 import { ImportButton } from "../components/importing";
 import {
   CategoryBreakdown,
-  CategoryModal,
   PeriodHeader,
   StatCards,
   TopSpending,
@@ -50,7 +47,9 @@ import {
   dayMonth,
   same,
 } from "../components/statements";
+import StatementAlerts from "../components/StatementAlerts";
 import { LoadCard } from "../components/loading";
+import { localDay, statementAlerts, statementPeriods } from "../lib/coverage";
 import { brlTick, monthTicks } from "../lib/labels";
 import { loadOf } from "../lib/load";
 import { WARN } from "../lib/tone";
@@ -218,6 +217,7 @@ export default function BankAccount() {
   const last = current.at(-1);
   const summary = accountSummary(current, rules);
   const broker = brokerRecords.list.data ?? [];
+  const today = localDay(new Date());
 
   const flowMonths =
     isMonth(period)
@@ -264,31 +264,6 @@ export default function BankAccount() {
   });
 
   const edit = (id: string) => setEditing(all.find((t) => t.id === id) ?? null);
-  const ruleOf = (t: AccountTransaction) => allRules.find((r) => r.party === partyKey(t));
-  const usedCategories = (direction: "in" | "out") => [
-    ...allRules.filter((r) => r.party.startsWith(`${direction}:`)).map((r) => r.category),
-    ...all.filter((t) => directionOf(t) === direction).map((t) => t.category),
-  ];
-
-  async function setOwnCategory(t: AccountTransaction, category: string) {
-    if ((t.category ?? "") !== category) await transactions.update.mutateAsync({ id: t.id, data: { category } });
-  }
-
-  async function saveCategory(t: AccountTransaction, category: string, onlyThis: boolean) {
-    if (onlyThis) return setOwnCategory(t, category);
-    const rule = ruleOf(t);
-    if (rule) await ruleRecords.update.mutateAsync({ id: rule.id, data: { category } });
-    else await ruleRecords.create.mutateAsync({ party: partyKey(t), category });
-    // Its own correction would keep hiding the rule.
-    await setOwnCategory(t, "");
-  }
-
-  async function resetCategory(t: AccountTransaction) {
-    if (t.category) return setOwnCategory(t, "");
-    const rule = ruleOf(t);
-    if (rule) await ruleRecords.remove.mutateAsync(rule.id);
-  }
-
   return (
     <div className="viz space-y-6">
       <PeriodHeader
@@ -310,6 +285,7 @@ export default function BankAccount() {
         </EmptyCard>
       ) : (
         <>
+          <StatementAlerts items={statementAlerts(statementPeriods(all, today), today, "pf")} />
           <GapWarnings transactions={all} />
           <StatCards
             items={[
@@ -393,20 +369,7 @@ export default function BankAccount() {
           }}
         />
       )}
-      {editing && (
-        <CategoryModal
-          name={partyOf(editing.description)}
-          amount={editing.amount}
-          own={!!editing.category}
-          ownLabel="Só este lançamento"
-          current={accountCategoryOf(editing, rules)}
-          categories={accountCategoryOptions(directionOf(editing), usedCategories(directionOf(editing)))}
-          corrected={!!editing.category || !!ruleOf(editing)}
-          onSave={(category, onlyThis) => saveCategory(editing, category, onlyThis)}
-          onReset={() => resetCategory(editing)}
-          onClose={() => setEditing(null)}
-        />
-      )}
+      {editing && <AccountCategory transaction={editing} onClose={() => setEditing(null)} />}
     </div>
   );
 }

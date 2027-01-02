@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  alertDeadline,
+  alertImport,
+  alertSource,
+  alertText,
   closingDate,
   invoiceAlerts,
   invoicePeriods,
@@ -14,7 +18,7 @@ import { bank, importedAt, purchase } from "./helpers";
 const states = (rows: ReturnType<typeof bank>[], today: string) =>
   statementPeriods(rows, today).map((p) => `${p.month} ${p.state}${p.whole ? " whole" : ""}`);
 const alerts = (rows: ReturnType<typeof bank>[], today: string) =>
-  statementAlerts(statementPeriods(rows, today), today, true).map((a) => [a.month, a.state, a.download]);
+  statementAlerts(statementPeriods(rows, today), today, "pf").map((a) => [a.month, a.state, a.download]);
 
 test("a past month with nothing stored is missing, across the year boundary", () => {
   const rows = [bank("2026-11-01", "A", -1), bank("2027-01-05", "A", -1)];
@@ -64,6 +68,34 @@ test("the current month only alerts while it has nothing", () => {
   assert.deepEqual(alerts([october], "2026-11-25"), [["2026-11", "open", undefined]]);
   assert.deepEqual(alerts([october, bank("2026-11-18", "A", -1)], "2026-11-25"), []);
   assert.deepEqual(statementPeriods([], "2026-11-25"), []);
+});
+
+test("a notice says what is missing, of which account or card, until when and where to import it", () => {
+  const today = "2027-01-02";
+  const told = (list: ReturnType<typeof statementAlerts>) =>
+    list.map((a) => [alertText(a, today), alertSource(a), alertDeadline(a), alertImport(a)]);
+  const rows = [
+    bank("2026-07-05", "A", -1),
+    bank("2026-12-29", "A", -1, { created: importedAt("2026-12-29 12:00") }),
+  ];
+  const periods = statementPeriods(rows, today);
+  const of = (side: "pj" | "pf") => told(statementAlerts(periods, today, side));
+  const conta = ["Conta CPF", "/pf/conta?new=1"];
+  assert.deepEqual(of("pf"), [
+    ["Extrato de agosto/2026 não importado", conta[0], "O banco não exporta mais", conta[1]],
+    ["Extrato de setembro/2026 não importado", conta[0], "O banco não exporta mais", conta[1]],
+    ["Extrato de outubro/2026 não importado", conta[0], "O banco só tem uma parte", conta[1]],
+    ["Extrato de novembro/2026 não importado", conta[0], "Prazo para baixar: 30/01", conta[1]],
+    ["Extrato de dezembro/2026 só até 29/12", conta[0], "Prazo para baixar: 29/03", conta[1]],
+    ["Extrato de janeiro ainda não importado", conta[0], "", conta[1]],
+  ]);
+  // The company's bank has no such limit.
+  assert.deepEqual(of("pj")[4], ["Extrato de dezembro/2026 só até 29/12", "Conta CNPJ", "", "/pj/conta?new=1"]);
+  const period = (month: string, state: "missing" | "partial") => ({ month, state, whole: false, lastDay: "" });
+  assert.deepEqual(told(invoiceAlerts([period("2026-12", "partial"), period("2027-01", "missing")])), [
+    ["Fatura de dezembro/2026 importada antes de fechar", "Cartão CPF", "", "/pf/cartao?new=1"],
+    ["Fatura de janeiro não importada", "Cartão CPF", "", "/pf/cartao?new=1"],
+  ]);
 });
 
 const days = (card_closing_day: number, card_due_day: number): CardDays => ({ card_closing_day, card_due_day });

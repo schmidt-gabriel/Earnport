@@ -125,6 +125,7 @@ The old `FABE_MASTER_*` variables remain accepted during migration.
   (`Data;Estabelecimento;Portador;Valor;Parcela`). A tela mostra os gastos por
   categoria e as parcelas já contratadas das próximas faturas. A categoria é
   inferida pela loja e pode ser corrigida para a loja toda ou só para uma compra.
+  Em Pendências, "Selecionar" dá a mesma categoria a vários nomes de uma vez, aqui e na Conta.
   Sem um mês selecionado, soma as faturas do ano e projeta as próximas: parcelas em aberto
   mais a média das compras à vista das últimas 3 faturas.
 - **Previsão** (`/pf/previsao`): os próximos 6 meses, somando às parcelas do cartão

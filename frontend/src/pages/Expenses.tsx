@@ -8,45 +8,13 @@ import { loadOf } from "../lib/load";
 import { useSubmit } from "../lib/useSubmit";
 import { useYear } from "../lib/year";
 import type { Expense, RecurringService } from "../lib/types";
-import {
-  PAID_ELSEWHERE,
-  duePayments,
-  expenseCategories,
-  expenseIsUsd,
-  expenseLabel,
-  expensePaid,
-  isOverdue,
-  paymentDate,
-  paymentLabel,
-} from "../lib/types";
+import { expenseIsUsd, expenseLabel, expensePaid, isOverdue, paymentLabel, servicesToPay } from "../lib/types";
 import { newDate } from "../lib/period";
-import { brl, usd, fmtDate, toDateInput, fromDateInput } from "../lib/pb";
+import { brl, usd, fmtDate } from "../lib/pb";
 import CompanyHeader from "../components/CompanyHeader";
+import { ExpenseForm, type ExpenseStart } from "../components/ExpenseForm";
 import { LoadCard } from "../components/loading";
-import {
-  AddButton,
-  Badge,
-  Button,
-  EmptyRow,
-  ErrorText,
-  Field,
-  FormActions,
-  Input,
-  Modal,
-  MoneyInput,
-  Select,
-  TableCard,
-} from "../components/ui";
-
-const empty = {
-  date: "",
-  payee: "",
-  category: "",
-  amount: "",
-  currency: "BRL",
-  notes: "",
-  payment_type: "manual",
-};
+import { AddButton, Badge, Button, EmptyRow, ErrorText, TableCard } from "../components/ui";
 
 // Amount in the expense's own currency.
 const fmtAmount = (x: Expense) => (expenseIsUsd(x) ? usd(x.amount) : brl(x.amount));
@@ -56,7 +24,7 @@ const DueBadge = ({ late }: { late: boolean }) => (
 );
 
 export default function Expenses() {
-  const { list, create, update, remove } = useCollection<Expense>("expenses", {
+  const { list, remove } = useCollection<Expense>("expenses", {
     sort: "-date",
   });
   // Recurring services show as "a pagar" rows until their expense exists,
@@ -64,21 +32,8 @@ export default function Expenses() {
   const services = useCollection<RecurringService>("recurring_services", { sort: "exp_day" });
   const { period, setPeriod, periodName } = useYear();
   const today = localDay(new Date());
-  // Saving the form, and deleting a row.
-  const saving = useSubmit();
   const deleting = useSubmit();
-  const [open, setOpen] = useState(false);
-  const [editing, setEditing] = useState<Expense | null>(null);
-  const [form, setForm] = useState<Record<string, string>>(empty);
-  // "Já paga" checkbox; unchecked creates a future expense (a pagar) whose
-  // date is the due date, shown in the "Próximos pagamentos" card of Geral.
-  const [paga, setPaga] = useState(true);
-  // Paid, but not from the company's account: Conta does not look for it there.
-  const [elsewhere, setElsewhere] = useState(false);
-  // True when the modal was opened from an upcoming row's "Registrar": the
-  // expense is necessarily paid, so the checkbox is hidden and the submit
-  // button reads "Registrar".
-  const [registering, setRegistering] = useState(false);
+  const [opened, setOpened] = useState<ExpenseStart | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Reacts to the query string, not just to mounting: the sidebar "+" links
@@ -93,120 +48,22 @@ export default function Expenses() {
   }, [searchParams]);
 
   function openNew() {
-    setEditing(null);
-    setForm({ ...empty, date: newDate(period, today) });
-    setPaga(true);
-    setElsewhere(false);
-    setRegistering(false);
-    saving.reset();
-    setOpen(true);
-  }
-  function openEdit(x: Expense) {
-    setEditing(x);
-    setForm({
-      date: toDateInput(x.date),
-      payee: x.payee ?? "",
-      category: x.category,
-      amount: String(x.amount),
-      currency: expenseIsUsd(x) ? "USD" : "BRL",
-      notes: x.notes ?? "",
-      payment_type: x.payment_type || "manual",
-    });
-    setPaga(expensePaid(x));
-    setElsewhere(!!x.paid_elsewhere);
-    setRegistering(false);
-    saving.reset();
-    setOpen(true);
-  }
-  // "Registrar" on an upcoming service row: opens the new-expense modal
-  // pre-filled as paid, which removes the pending row once saved.
-  function registerUpcoming(u: {
-    date: string;
-    payee: string;
-    category: string;
-    notes: string;
-    amount: number;
-    payment_type: string;
-  }) {
-    setEditing(null);
-    setForm({
-      date: paymentDate(u.date, today),
-      payee: u.payee,
-      category: u.category,
-      amount: u.amount ? String(u.amount) : "",
-      // Recurring services are paid in BRL.
-      currency: "BRL",
-      notes: u.notes,
-      payment_type: u.payment_type,
-    });
-    setPaga(true);
-    setElsewhere(false);
-    setRegistering(true);
-    saving.reset();
-    setOpen(true);
-  }
-  // What the company's statement could show: it has no USD, nor what is still to pay.
-  const canBeElsewhere = paga && form.currency !== "USD";
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    const marked = canBeElsewhere && elsewhere;
-    const data = {
-      date: fromDateInput(form.date),
-      payee: form.payee,
-      category: form.category,
-      amount: Number(form.amount),
-      currency: form.currency === "USD" ? "USD" : "BRL",
-      notes: form.notes,
-      payment_type: form.payment_type,
-      // Once scheduled, stay scheduled so a paid one still shows as "pago"
-      // in the card of Geral instead of vanishing from it.
-      scheduled: (editing?.scheduled ?? false) || !paga,
-      paid: paga,
-      // Only when it changes, so a form left open does not undo a mark made on
-      // Conta meanwhile. What the statement cannot show never keeps one.
-      ...(marked !== !!editing?.paid_elsewhere || (editing && !canBeElsewhere) ? { paid_elsewhere: marked } : {}),
-    };
-    const done = await saving.run(
-      () => (editing ? update.mutateAsync({ id: editing.id, data }) : create.mutateAsync({ id: saving.recordId, ...data })),
-      "Não foi possível salvar a despesa.",
-    );
-    if (done) setOpen(false);
+    setOpened({ date: newDate(period, today) });
   }
 
   const rows = (list.data ?? []).filter((x) => x.date.startsWith(period));
 
-  // Recurring services without an expense in the selected month yet. Each gets
-  // a "Registrar" shortcut that creates the matching expense. A whole year only
-  // offers those of the current month, so a past year offers none.
-  const upcomingIn = (when: string) =>
-    duePayments(services.list.data ?? [], list.data ?? [], when, today)
-      .flatMap(({ service: s, date, paid, overdue }) =>
-        !s || paid
-          ? []
-          : [
-              {
-                key: s.id,
-                date,
-                overdue,
-                payee: s.name,
-                // A service without its own category names the category after itself,
-                // which is what expenses did before they had a payee.
-                category: s.category?.trim() || s.name,
-                notes: "",
-                amount: s.default_amount ?? 0,
-                payment_type: s.payment_type === "auto" ? "auto" : "manual",
-              },
-            ],
-      )
-      .sort((a, b) => (a.date < b.date ? -1 : 1));
+  // Recurring services without an expense in the selected month yet, each with a
+  // "Registrar" shortcut that creates it.
+  const upcomingIn = (when: string) => servicesToPay(services.list.data ?? [], list.data ?? [], when, today);
   const upcoming = upcomingIn(period);
 
   useArrival(!!list.data && !!services.list.data, (p, id) => {
     if (p) setPeriod(p);
     const expense = list.data?.find((x) => x.id === id);
     const service = upcomingIn(p || period).find((u) => u.key === id);
-    if (expense) openEdit(expense);
-    else if (service) registerUpcoming(service);
+    if (expense) setOpened({ expense });
+    else if (service) setOpened({ service });
     return !!expense || !!service;
   });
 
@@ -219,24 +76,6 @@ export default function Expenses() {
     upcoming.reduce((s, u) => s + u.amount, 0);
   const usdTotal = usdRows.filter(expensePaid).reduce((s, x) => s + x.amount, 0);
   const usdPending = usdRows.filter((x) => !expensePaid(x)).reduce((s, x) => s + x.amount, 0);
-
-  // Both fields are free text. Payees suggest the recurring services (a service
-  // is marked paid by an expense naming it as payee) plus the payees already in
-  // use; categories, the known ones plus whatever is already in the data.
-  const suggestions = (values: (string | undefined)[]) =>
-    [...new Set(values.map((v) => v?.trim()).filter((v): v is string => !!v))].sort((a, b) =>
-      a.localeCompare(b, "pt-BR"),
-    );
-  const payeeSuggestions = suggestions([
-    ...(services.list.data ?? []).map((s) => s.name),
-    ...(list.data ?? []).map((x) => x.payee),
-  ]);
-  const categorySuggestions = suggestions(
-    expenseCategories([
-      ...(services.list.data ?? []).map((s) => s.category),
-      ...(list.data ?? []).map((x) => x.category),
-    ]),
-  );
 
   const load = loadOf(list, services.list);
 
@@ -286,7 +125,7 @@ export default function Expenses() {
                 </td>
                 <td data-cell="value" className="px-4 py-3 text-right">{u.amount ? brl(u.amount) : "—"}</td>
                 <td data-cell="actions" className="px-4 py-3 text-right whitespace-nowrap">
-                  <Button variant="ghost" onClick={() => registerUpcoming(u)}>
+                  <Button variant="ghost" onClick={() => setOpened({ service: u })}>
                     Registrar
                   </Button>
                 </td>
@@ -312,7 +151,7 @@ export default function Expenses() {
                   </td>
                   <td data-cell="value" className="px-4 py-3 text-right">{fmtAmount(x)}</td>
                   <td data-cell="actions" className="px-4 py-3 text-right whitespace-nowrap">
-                    <Button variant="ghost" onClick={() => openEdit(x)}>
+                    <Button variant="ghost" onClick={() => setOpened({ expense: x })}>
                       Editar
                     </Button>
                     <Button variant="danger" onClick={() => removeOne(x)}>
@@ -367,121 +206,7 @@ export default function Expenses() {
         </TableCard>
       )}
 
-      {open && (
-        <Modal
-          title={editing ? "Editar despesa" : registering ? "Registrar pagamento" : "Nova despesa"}
-          busy={saving.saving}
-          onClose={() => setOpen(false)}
-        >
-          <form onSubmit={submit} className="space-y-4">
-            <Field label={paga ? "Data" : "Vencimento"}>
-              <Input
-                type="date"
-                required
-                value={form.date}
-                onChange={(e) => setForm({ ...form, date: e.target.value })}
-              />
-            </Field>
-            <Field label="Recebedor" optional>
-              <Input
-                list="expense-payees"
-                maxLength={100}
-                placeholder="Ex.: Saúde Sol"
-                value={form.payee}
-                onChange={(e) => setForm({ ...form, payee: e.target.value })}
-              />
-              <datalist id="expense-payees">
-                {payeeSuggestions.map((n) => (
-                  <option key={n} value={n} />
-                ))}
-              </datalist>
-            </Field>
-            <Field label="Categoria">
-              <Input
-                required
-                list="expense-categories"
-                maxLength={100}
-                placeholder="Selecione ou digite..."
-                value={form.category}
-                onChange={(e) => setForm({ ...form, category: e.target.value })}
-              />
-              <datalist id="expense-categories">
-                {categorySuggestions.map((c) => (
-                  <option key={c} value={c} />
-                ))}
-              </datalist>
-            </Field>
-            <Field label="Moeda">
-              <Select
-                value={form.currency}
-                onChange={(e) => setForm({ ...form, currency: e.target.value })}
-              >
-                <option value="BRL">R$</option>
-                <option value="USD">USD (saldo a trazer)</option>
-              </Select>
-            </Field>
-            <Field label={`Valor (${form.currency === "USD" ? "USD" : "R$"})`}>
-              <MoneyInput
-                required
-                value={form.amount}
-                onChange={(n) => setForm({ ...form, amount: n === null ? "" : String(n) })}
-              />
-            </Field>
-            <Field label="Observação" optional>
-              <Input
-                maxLength={500}
-                value={form.notes}
-                onChange={(e) => setForm({ ...form, notes: e.target.value })}
-              />
-            </Field>
-            <Field label="Pagamento">
-              <Select
-                value={form.payment_type}
-                onChange={(e) => setForm({ ...form, payment_type: e.target.value })}
-              >
-                <option value="manual">Manual</option>
-                <option value="auto">Automático (débito automático)</option>
-              </Select>
-            </Field>
-            {!registering && (
-              <div>
-                <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-neutral-700 dark:text-neutral-300">
-                  <input
-                    type="checkbox"
-                    checked={paga}
-                    onChange={(e) => setPaga(e.target.checked)}
-                    className="cursor-pointer"
-                  />
-                  Já paga
-                </label>
-                {!paga && (
-                  <p className="mt-1.5 text-xs text-neutral-400 dark:text-neutral-500">
-                    Despesa futura: aparece em "Próximos pagamentos", em Geral, até ser marcada
-                    como paga.
-                  </p>
-                )}
-              </div>
-            )}
-            {canBeElsewhere && (
-              <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-neutral-700 dark:text-neutral-300">
-                <input
-                  type="checkbox"
-                  checked={elsewhere}
-                  onChange={(e) => setElsewhere(e.target.checked)}
-                  className="cursor-pointer"
-                />
-                {PAID_ELSEWHERE}
-              </label>
-            )}
-            <FormActions
-              saving={saving.saving}
-              error={saving.error}
-              submit={registering ? "Registrar" : "Salvar"}
-              onCancel={() => setOpen(false)}
-            />
-          </form>
-        </Modal>
-      )}
+      {opened && <ExpenseForm start={opened} onClose={() => setOpened(null)} />}
     </div>
   );
 }

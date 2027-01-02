@@ -66,7 +66,7 @@ func newPendingNotice(sides []pending.Side, appURL string) pendingNotice {
 // samplePending is what the "Testar" button shows, with invented numbers.
 var samplePending = []pending.Side{
 	{Name: "CNPJ", Route: "/pj/pendencias", Pages: []pending.Page{{Page: "Despesas", Count: 7}, {Page: "Conta", Count: 4}}},
-	{Name: "CPF", Route: "/pf/pendencias", Pages: []pending.Page{{Page: "Geral", Count: 1}}},
+	{Name: "CPF", Route: "/pf/pendencias", Pages: []pending.Page{{Page: "Cartão", Count: 1}}},
 }
 
 // pendingWeek names the ISO week of a day, which starts on Monday.

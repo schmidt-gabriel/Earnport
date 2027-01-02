@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { newId, submitter } from "./submit";
 
 // Every write goes through this: a save, a delete, an import (the rules are in
@@ -10,7 +10,7 @@ export function useSubmit() {
   const [run] = useState(() => submitter(show));
   const [recordId, setRecordId] = useState(newId);
 
-  const setError = (text: string) => show((shown) => ({ ...shown, error: text }));
+  const setError = useCallback((text: string) => show((shown) => ({ ...shown, error: text })), []);
   function reset() {
     setError("");
     setRecordId(newId());

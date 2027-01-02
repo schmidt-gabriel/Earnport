@@ -41,6 +41,8 @@ import {
   type PersonalMonth,
 } from "./companyAccount";
 import {
+  alertDeadline,
+  alertImport,
   alertText,
   groupBy,
   invoiceAlerts,
@@ -84,6 +86,17 @@ import {
   type TaxPeriod,
 } from "./types";
 
+// The dialogs that settle a line, those of the pages (components/PendingForm.tsx).
+export type PendingForm =
+  | "expense" // an expense, or the month of a recurring service
+  | "link" // an entry of the company's statement
+  | "profit"
+  | "category" // of an entry of the personal account
+  | "purchase" // the category of a card purchase
+  | "origin" // the asset of a line of the broker's statement
+  | "title"
+  | "prices"; // of every fund
+
 export interface PendingItem {
   key: string; // unique within its side
   side: Mode;
@@ -95,6 +108,10 @@ export interface PendingItem {
   usd?: boolean; // `amount` is in USD
   late?: true; // past its day, and not only to check
   to: string; // the page, on the right period, asked to show the item
+  // The dialog that opens over the list, and the record it is about. Without one the line is
+  // settled on the page it leads to. A line that stands for every entry of a name carries
+  // the key of its category rule as `name`.
+  opens?: { form: PendingForm; item: string; period?: string; name?: string };
 }
 
 // How a row without a form of its own is found on its page (`data-item`). The
@@ -110,9 +127,11 @@ export const anchor = {
   asset: (m: Pick<AssetMatch, "group" | "name" | "date" | "statement" | "registered">) => `asset:${m.group}:${m.name}:${m.date}:${cents(m.statement || m.registered)}`,
 };
 
-type Line = Omit<PendingItem, "key" | "side" | "to"> & {
+type Line = Omit<PendingItem, "key" | "side" | "to" | "opens"> & {
   period?: string;
   item: string;
+  form?: PendingForm;
+  name?: string;
   to?: string; // when it is not settled on the page that shows it
 };
 
@@ -125,22 +144,36 @@ export const formEncode = (text: string) =>
 // Two rows may be alike (the same amount sent twice in a day), so the key counts them.
 function finish(side: Mode, lines: Line[]): PendingItem[] {
   const seen = new Map<string, number>();
-  return lines.map(({ period, item, to, ...line }) => {
+  return lines.map(({ period, item, to, form, name, ...line }) => {
     const base = `${line.page}:${line.kind}:${period ?? ""}:${item}`;
     const nth = (seen.get(base) ?? 0) + 1;
     seen.set(base, nth);
     const query = `${period ? `p=${formEncode(period)}&` : ""}t=${formEncode(item)}`;
-    return { ...line, key: nth > 1 ? `${base}#${nth}` : base, side, to: to ?? `${line.page}?${query}` };
+    return {
+      ...line,
+      key: nth > 1 ? `${base}#${nth}` : base,
+      side,
+      to: to ?? `${line.page}?${query}`,
+      ...(form && { opens: { form, item, ...(period && { period }), ...(name && { name }) } }),
+    };
   });
 }
 
 const entries = (count: number) => `${count} ${count === 1 ? "lançamento" : "lançamentos"}`;
 
 // Months to import: not the one still running, nor what the bank no longer exports.
-const toImport = (alerts: CoverageAlert[], page: string, today: string): Line[] =>
+const toImport = (alerts: CoverageAlert[], today: string): Line[] =>
   alerts
     .filter((a) => a.state !== "open" && a.download !== "gone")
-    .map((a) => ({ page, kind: "Falta importar", label: alertText(a, today), detail: "", period: a.month, item: a.key }));
+    .map((a) => ({
+      page: a.page,
+      kind: "Falta importar",
+      label: alertText(a, today),
+      detail: alertDeadline(a),
+      period: a.month,
+      item: a.key,
+      to: alertImport(a),
+    }));
 
 const gapLines = (rows: Parameters<typeof statementGaps>[0], page: string): Line[] =>
   statementGaps(rows).map((g) => ({
@@ -156,6 +189,7 @@ const gapLines = (rows: Parameters<typeof statementGaps>[0], page: string): Line
 // It opens the latest.
 function unidentified<T extends { id: string; amount: number }>(
   page: string,
+  form: PendingForm,
   rows: T[],
   keyOf: (row: T) => string,
   nameOf: (row: T) => string,
@@ -163,7 +197,7 @@ function unidentified<T extends { id: string; amount: number }>(
   monthOf: (row: T) => string,
 ): Line[] {
   const ordered = [...rows].sort((a, b) => monthOf(a).localeCompare(monthOf(b)) || dateOf(a).localeCompare(dateOf(b)));
-  return [...groupBy(ordered, keyOf).values()].map((group) => {
+  return [...groupBy(ordered, keyOf)].map(([name, group]) => {
     const last = group[group.length - 1];
     return {
       page,
@@ -173,6 +207,8 @@ function unidentified<T extends { id: string; amount: number }>(
       amount: group.reduce((sum, row) => sum + cents(row.amount), 0) / 100,
       period: monthOf(last),
       item: last.id,
+      form,
+      name,
     };
   });
 }
@@ -203,6 +239,7 @@ export function companyPending(data: CompanyData, today: string): PendingItem[] 
     late: true,
     period: date.slice(0, 7),
     item: (expense ?? service!).id,
+    form: "expense",
   }));
 
   const names = new Map(data.platforms.map((p) => [p.id, p.name]));
@@ -218,6 +255,7 @@ export function companyPending(data: CompanyData, today: string): PendingItem[] 
       amount: different ? m.difference : amount,
       period: date.slice(0, 7),
       item: id,
+      form: "link",
     };
   });
   // Nothing imported is not a statement that disagrees.
@@ -248,6 +286,7 @@ export function companyPending(data: CompanyData, today: string): PendingItem[] 
     amount: (cents(d.irrf ?? 0) - cents(expected)) / 100,
     period: d.month.slice(0, 7),
     item: d.id,
+    form: "profit",
   }));
 
   const taxes = taxProblems(data, companyDarfs(data, related.matches, today), today).map((p): Line => ({
@@ -263,7 +302,7 @@ export function companyPending(data: CompanyData, today: string): PendingItem[] 
 
   return finish("pj", [
     ...overdue,
-    ...toImport(statementAlerts(statementPeriods(data.transactions, today), today), ROUTES.pj.account, today),
+    ...toImport(statementAlerts(statementPeriods(data.transactions, today), today, "pj"), today),
     ...personal,
     ...unmatched,
     ...absent,
@@ -288,16 +327,15 @@ export interface PersonalData {
 
 export function personalPending(data: PersonalData, today: string): PendingItem[] {
   const settings = data.settings[0] ?? {};
-  const alerts = [
-    ...statementAlerts(statementPeriods(data.transactions, today), today, true),
-    ...invoiceAlerts(invoicePeriods(data.invoices, data.purchases, settings, today)),
-  ];
+  const statements = statementAlerts(statementPeriods(data.transactions, today), today, "pf");
+  const invoices = invoiceAlerts(invoicePeriods(data.invoices, data.purchases, settings, today));
 
   const states = titleStates(data.investments, data.broker, today);
 
   return finish("pf", [
-    ...toImport(alerts, ROUTES.pf.overview, today),
+    ...toImport(statements, today),
     ...accountLines(data, settings),
+    ...toImport(invoices, today),
     ...cardLines(data),
     ...brokerLines(data, states),
     ...titleLines(heldTitles(states), settings, today),
@@ -325,6 +363,7 @@ function brokerLines({ broker, investments: titles, fiis }: PersonalData, states
       detail: fmtDate(t.date),
       amount: t.amount,
       item: t.id,
+      form: "origin",
     })),
     ...missingCredits(states).map(({ investment, date }): Line => ({
       page,
@@ -360,6 +399,7 @@ function accountLines(data: PersonalData, settings: PersonalData["settings"][num
     ...gapLines(transactions, page),
     ...unidentified(
       page,
+      "category",
       transactions.filter((t) => accountUnidentified(t, rules)),
       partyKey,
       (t) => partyOf(t.description),
@@ -411,6 +451,7 @@ function cardLines({ invoices, purchases, cardRules }: PersonalData): Line[] {
   const months = new Map(invoices.map((i) => [i.id, i.month]));
   return unidentified(
     ROUTES.pf.card,
+    "purchase",
     purchases.filter((p) => months.has(p.invoice) && purchaseUnidentified(p, rules)),
     (p) => merchantKey(p.merchant),
     (p) => p.merchant,
@@ -460,6 +501,7 @@ function priceLines(fiis: FiiHolding[], today: string): Line[] {
     label: one ? old[0].ticker : `${old.length} FIIs`,
     detail: !oldest ? "Sem data" : `${one ? "De" : "A mais antiga de"} ${fmtDate(oldest)}`,
     item: anchor.prices(),
+    form: "prices",
   }];
 }
 
@@ -470,8 +512,9 @@ function titleLines(investments: Investment[], settings: StoredRates, today: str
   const lines = all.flatMap(({ investment: inv, amount, matured }): Line[] => {
     const line = { page: titlePage(inv), label: inv.name, amount: amount || undefined, item: inv.id };
     return [
+      // Nothing in the form settles this one: the statement does.
       ...(matured ? [{ ...line, kind: "Vencido", detail: `${fmtDate(inv.maturity)} · Importe o extrato` }] : []),
-      ...(inv.applied_at ? [] : [{ ...line, kind: "Sem data de aplicação", detail: "" }]),
+      ...(inv.applied_at ? [] : [{ ...line, kind: "Sem data de aplicação", detail: "", form: "title" as const }]),
     ];
   });
   // The rates are shared by every title, so one line stands for all of a page.
@@ -487,6 +530,7 @@ function titleLines(investments: Investment[], settings: StoredRates, today: str
           : "Informe Selic estimada",
       detail: `${pending.length} ${pending.length === 1 ? "título" : "títulos"}`,
       item: pending[0].id,
+      form: "title",
     });
   }
   lines.push(...rateLines(all, settings, today));

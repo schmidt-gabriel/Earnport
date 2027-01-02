@@ -14,6 +14,7 @@ import {
   isTaxExpense,
   notesAfterEdit,
   overduePayments,
+  servicesToPay,
   paymentDate,
   serviceStarted,
   suggestedIrrf,
@@ -125,6 +126,22 @@ test("a payment is late from the day after it was due", () => {
   ]);
   assert.ok(due("2026-09").every(([, , state]) => state === "overdue"));
   assert.ok(due("2026-11").every(([, , state]) => state === "due"));
+});
+
+test("a service to pay starts the expense that settles it, until the month has one", () => {
+  const services = [
+    { ...service("Contador", 31), default_amount: 90, category: " Contabilidade ", payment_type: "auto" as const },
+    service("Aluguel", 5),
+  ];
+  const toPay = (period: string, expenses: Expense[] = []) => servicesToPay(services, expenses, period, TODAY);
+  assert.deepEqual(toPay("2026-09"), [
+    { key: "Aluguel", date: "2026-09-05", overdue: true, payee: "Aluguel", category: "Aluguel", notes: "", amount: 0, payment_type: "manual" },
+    { key: "Contador", date: "2026-09-30", overdue: true, payee: "Contador", category: "Contabilidade", notes: "", amount: 90, payment_type: "auto" },
+  ]);
+  const paid = expense("2026-09-06", { payee: "aluguel", paid: true });
+  assert.deepEqual(toPay("2026-09", [paid]).map((s) => s.key), ["Contador"]);
+  assert.deepEqual(toPay("2026", [paid]).map((s) => s.date), ["2026-10-05", "2026-10-31"]);
+  assert.deepEqual(toPay("2025"), []);
 });
 
 test("a service is not late for what was due before the day it was added", () => {

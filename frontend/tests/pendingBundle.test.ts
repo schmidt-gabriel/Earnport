@@ -8,10 +8,14 @@ const run = <T>(answer: (side: "pj" | "pf", data: string, today: string) => T, s
   answer(side, JSON.stringify(DATA[side]), DAYS[0]);
 
 test("the data the backend is checked with has every kind of line", () => {
-  const kinds = (["pj", "pf"] as const).flatMap((side) => run(items, side).map((i) => `${i.page} ${i.kind}`));
+  const kinds = DAYS.flatMap((today) =>
+    (["pj", "pf"] as const).flatMap((side) => items(side, JSON.stringify(DATA[side]), today).map((i) => `${i.page} ${i.kind}`)),
+  );
   assert.deepEqual([...new Set(kinds)].sort(), [
+    "/pf/cartao Falta importar",
     "/pf/cartao Não identificado",
     "/pf/conta Diferença",
+    "/pf/conta Falta importar",
     "/pf/conta Faltam lançamentos",
     "/pf/conta Fatura não importada",
     "/pf/conta Não chegou na corretora",
@@ -28,7 +32,6 @@ test("the data the backend is checked with has every kind of line", () => {
     "/pf/conta-investimento Não está em Tesouro Direto",
     "/pf/conta-investimento Não está no extrato",
     "/pf/fiis Cotação antiga",
-    "/pf/geral Falta importar",
     "/pf/renda-fixa Estimativa pendente",
     "/pf/renda-fixa Sem data de aplicação",
     "/pf/renda-fixa Taxa antiga",
@@ -48,6 +51,32 @@ test("the data the backend is checked with has every kind of line", () => {
     "/pj/impostos Sem pagamento",
     "/pj/lucros IRRF fora da regra",
   ]);
+});
+
+test("what a form settles opens it over the list, and the rest leads to its page", () => {
+  const all = (["pj", "pf"] as const).flatMap((side) => run(items, side));
+  const forms = new Set(all.flatMap((i) => (i.opens ? [`${i.page} ${i.kind}: ${i.opens.form}`] : [])));
+  assert.deepEqual([...forms].sort(), [
+    "/pf/cartao Não identificado: purchase",
+    "/pf/conta Não identificado: category",
+    "/pf/conta-investimento De qual ativo?: origin",
+    "/pf/fiis Cotação antiga: prices",
+    "/pf/renda-fixa Estimativa pendente: title",
+    "/pf/renda-fixa Sem data de aplicação: title",
+    "/pf/tesouro Estimativa pendente: title",
+    "/pf/tesouro Sem data de aplicação: title",
+    "/pj/conta Diferença: link",
+    "/pj/conta Sem registro: link",
+    "/pj/despesas Atrasada: expense",
+    "/pj/lucros IRRF fora da regra: profit",
+  ]);
+  // The same record the page would show, which the address still asks for.
+  for (const { to, opens } of all) {
+    if (!opens) continue;
+    const query = new URLSearchParams(to.split("?")[1]);
+    assert.equal(opens.item, query.get("t"));
+    assert.equal(opens.period ?? null, query.get("p"));
+  }
 });
 
 test("the notice gets the lines of each page and nothing about them", () => {
