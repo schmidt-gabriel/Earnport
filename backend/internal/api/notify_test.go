@@ -212,7 +212,7 @@ func TestSendTestNotice(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := "Teste do webhook, com números inventados.\nEarnport: 12 pendências.\n" +
-		"CNPJ · Despesas: 7\nCNPJ · Conta: 4\nCPF · Geral: 1\nhttps://app.example.com/pj/pendencias"
+		"CNPJ · Despesas: 7\nCNPJ · Conta: 4\nCPF · Cartão: 1\nhttps://app.example.com/pj/pendencias"
 	if got["event"] != "test" || got["text"] != want {
 		t.Errorf("unexpected payload %v", got)
 	}

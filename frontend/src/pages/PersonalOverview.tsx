@@ -63,7 +63,7 @@ export default function PersonalOverview() {
   const [picked, setPicked] = usePicked();
 
   const { today, dueDay, periods, ...coverage } = usePersonalCoverage();
-  const alerts = [...statementAlerts(periods.statement, today, true), ...invoiceAlerts(periods.invoices)];
+  const alerts = [...statementAlerts(periods.statement, today, "pf"), ...invoiceAlerts(periods.invoices)];
 
   const lists = [transactions.list, accountRules.list, invoices.list, purchases.list, cardRules.list, profits.list];
   const load = loadOf(...lists, ...coverage.lists);

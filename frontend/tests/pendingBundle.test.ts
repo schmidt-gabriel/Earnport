@@ -8,10 +8,14 @@ const run = <T>(answer: (side: "pj" | "pf", data: string, today: string) => T, s
   answer(side, JSON.stringify(DATA[side]), DAYS[0]);
 
 test("the data the backend is checked with has every kind of line", () => {
-  const kinds = (["pj", "pf"] as const).flatMap((side) => run(items, side).map((i) => `${i.page} ${i.kind}`));
+  const kinds = DAYS.flatMap((today) =>
+    (["pj", "pf"] as const).flatMap((side) => items(side, JSON.stringify(DATA[side]), today).map((i) => `${i.page} ${i.kind}`)),
+  );
   assert.deepEqual([...new Set(kinds)].sort(), [
+    "/pf/cartao Falta importar",
     "/pf/cartao Não identificado",
     "/pf/conta Diferença",
+    "/pf/conta Falta importar",
     "/pf/conta Faltam lançamentos",
     "/pf/conta Fatura não importada",
     "/pf/conta Não chegou na corretora",
@@ -28,7 +32,6 @@ test("the data the backend is checked with has every kind of line", () => {
     "/pf/conta-investimento Não está em Tesouro Direto",
     "/pf/conta-investimento Não está no extrato",
     "/pf/fiis Cotação antiga",
-    "/pf/geral Falta importar",
     "/pf/renda-fixa Estimativa pendente",
     "/pf/renda-fixa Sem data de aplicação",
     "/pf/renda-fixa Taxa antiga",

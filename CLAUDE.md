@@ -593,10 +593,11 @@ under one spelling). Água, Luz and Contas da casa divide by the months with a p
 category drops the opposite marks of the names listed in it.
 
 **Falta importar** (`lib/coverage.ts`, pure; `components/StatementAlerts.tsx`) lists the months
-missing or imported halfway: statement and invoices on Geral only, the company's on the CNPJ
-Conta. A past month is complete when something later is stored or when its rows were imported
+missing or imported halfway: the statement on Conta, the invoices on Cartão, both on the CPF Geral, and the company's on the CNPJ
+Conta. Each line says what ("Extrato de" or "Fatura de" a month), of which (`alertSource`, "Conta CPF") and leads to the import form of its
+page (`?new=1`). In Pendências, and so in the weekly notice, it counts for that page, never for Geral. A past month is complete when something later is stored or when its rows were imported
 (`created`: every import recreates them) after it ended. The PF bank only exports 90 days, so the
-line says until when it can be downloaded. An invoice is expected once its closing day has passed
+line says until when it can be downloaded ("Prazo para baixar: 29/03"). An invoice is expected once its closing day has passed
 (Config → Cartão, never guessed) and partial when imported up to that day; without both days
 only a missing invoice is told. The same periods tell the forecast what is complete: never the
 current month, an open invoice or a first month that starts after day 1. `created` is UTC and is

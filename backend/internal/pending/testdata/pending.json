@@ -710,65 +710,65 @@
     {
      "page": "/pj/conta",
      "kind": "Falta importar",
-     "label": "Janeiro sem extrato",
+     "label": "Extrato de janeiro não importado",
      "detail": "",
      "key": "/pj/conta:Falta importar:2026-01:statement:2026-01",
      "side": "pj",
-     "to": "/pj/conta?p=2026-01&t=statement%3A2026-01"
+     "to": "/pj/conta?new=1"
     },
     {
      "page": "/pj/conta",
      "kind": "Falta importar",
-     "label": "Fevereiro sem extrato",
+     "label": "Extrato de fevereiro não importado",
      "detail": "",
      "key": "/pj/conta:Falta importar:2026-02:statement:2026-02",
      "side": "pj",
-     "to": "/pj/conta?p=2026-02&t=statement%3A2026-02"
+     "to": "/pj/conta?new=1"
     },
     {
      "page": "/pj/conta",
      "kind": "Falta importar",
-     "label": "Março sem extrato",
+     "label": "Extrato de março não importado",
      "detail": "",
      "key": "/pj/conta:Falta importar:2026-03:statement:2026-03",
      "side": "pj",
-     "to": "/pj/conta?p=2026-03&t=statement%3A2026-03"
+     "to": "/pj/conta?new=1"
     },
     {
      "page": "/pj/conta",
      "kind": "Falta importar",
-     "label": "Abril sem extrato",
+     "label": "Extrato de abril não importado",
      "detail": "",
      "key": "/pj/conta:Falta importar:2026-04:statement:2026-04",
      "side": "pj",
-     "to": "/pj/conta?p=2026-04&t=statement%3A2026-04"
+     "to": "/pj/conta?new=1"
     },
     {
      "page": "/pj/conta",
      "kind": "Falta importar",
-     "label": "Maio sem extrato",
+     "label": "Extrato de maio não importado",
      "detail": "",
      "key": "/pj/conta:Falta importar:2026-05:statement:2026-05",
      "side": "pj",
-     "to": "/pj/conta?p=2026-05&t=statement%3A2026-05"
+     "to": "/pj/conta?new=1"
     },
     {
      "page": "/pj/conta",
      "kind": "Falta importar",
-     "label": "Junho sem extrato",
+     "label": "Extrato de junho não importado",
      "detail": "",
      "key": "/pj/conta:Falta importar:2026-06:statement:2026-06",
      "side": "pj",
-     "to": "/pj/conta?p=2026-06&t=statement%3A2026-06"
+     "to": "/pj/conta?new=1"
     },
     {
      "page": "/pj/conta",
      "kind": "Falta importar",
-     "label": "Julho sem extrato",
+     "label": "Extrato de julho não importado",
      "detail": "",
      "key": "/pj/conta:Falta importar:2026-07:statement:2026-07",
      "side": "pj",
-     "to": "/pj/conta?p=2026-07&t=statement%3A2026-07"
+     "to": "/pj/conta?new=1"
     },
     {
      "page": "/pj/conta",
@@ -992,24 +992,6 @@
    "side": "pf",
    "items": [
     {
-     "page": "/pf/geral",
-     "kind": "Falta importar",
-     "label": "Fatura de Agosto não importada",
-     "detail": "",
-     "key": "/pf/geral:Falta importar:2026-08:invoice:2026-08",
-     "side": "pf",
-     "to": "/pf/geral?p=2026-08&t=invoice%3A2026-08"
-    },
-    {
-     "page": "/pf/geral",
-     "kind": "Falta importar",
-     "label": "Fatura de Setembro não importada",
-     "detail": "",
-     "key": "/pf/geral:Falta importar:2026-09:invoice:2026-09",
-     "side": "pf",
-     "to": "/pf/geral?p=2026-09&t=invoice%3A2026-09"
-    },
-    {
      "page": "/pf/conta",
      "kind": "Faltam lançamentos",
      "label": "Entre 14/09/2026 e 20/09/2026",
@@ -1093,6 +1075,24 @@
      "key": "/pf/conta:Não está na conta:2026-09:transfer:2026-09-17 12:00:00.000Z:-3300",
      "side": "pf",
      "to": "/pf/conta?p=2026-09&t=transfer%3A2026-09-17+12%3A00%3A00.000Z%3A-3300"
+    },
+    {
+     "page": "/pf/cartao",
+     "kind": "Falta importar",
+     "label": "Fatura de agosto não importada",
+     "detail": "",
+     "key": "/pf/cartao:Falta importar:2026-08:invoice:2026-08",
+     "side": "pf",
+     "to": "/pf/cartao?new=1"
+    },
+    {
+     "page": "/pf/cartao",
+     "kind": "Falta importar",
+     "label": "Fatura de setembro não importada",
+     "detail": "",
+     "key": "/pf/cartao:Falta importar:2026-09:invoice:2026-09",
+     "side": "pf",
+     "to": "/pf/cartao?new=1"
     },
     {
      "page": "/pf/cartao",
@@ -1308,16 +1308,12 @@
     "route": "/pf/pendencias",
     "pages": [
      {
-      "page": "Geral",
-      "count": 2
-     },
-     {
       "page": "Conta",
       "count": 8
      },
      {
       "page": "Cartão",
-      "count": 1
+      "count": 3
      },
      {
       "page": "Conta investimento",
@@ -1380,74 +1376,74 @@
     {
      "page": "/pj/conta",
      "kind": "Falta importar",
-     "label": "Janeiro sem extrato",
+     "label": "Extrato de janeiro não importado",
      "detail": "",
      "key": "/pj/conta:Falta importar:2026-01:statement:2026-01",
      "side": "pj",
-     "to": "/pj/conta?p=2026-01&t=statement%3A2026-01"
+     "to": "/pj/conta?new=1"
     },
     {
      "page": "/pj/conta",
      "kind": "Falta importar",
-     "label": "Fevereiro sem extrato",
+     "label": "Extrato de fevereiro não importado",
      "detail": "",
      "key": "/pj/conta:Falta importar:2026-02:statement:2026-02",
      "side": "pj",
-     "to": "/pj/conta?p=2026-02&t=statement%3A2026-02"
+     "to": "/pj/conta?new=1"
     },
     {
      "page": "/pj/conta",
      "kind": "Falta importar",
-     "label": "Março sem extrato",
+     "label": "Extrato de março não importado",
      "detail": "",
      "key": "/pj/conta:Falta importar:2026-03:statement:2026-03",
      "side": "pj",
-     "to": "/pj/conta?p=2026-03&t=statement%3A2026-03"
+     "to": "/pj/conta?new=1"
     },
     {
      "page": "/pj/conta",
      "kind": "Falta importar",
-     "label": "Abril sem extrato",
+     "label": "Extrato de abril não importado",
      "detail": "",
      "key": "/pj/conta:Falta importar:2026-04:statement:2026-04",
      "side": "pj",
-     "to": "/pj/conta?p=2026-04&t=statement%3A2026-04"
+     "to": "/pj/conta?new=1"
     },
     {
      "page": "/pj/conta",
      "kind": "Falta importar",
-     "label": "Maio sem extrato",
+     "label": "Extrato de maio não importado",
      "detail": "",
      "key": "/pj/conta:Falta importar:2026-05:statement:2026-05",
      "side": "pj",
-     "to": "/pj/conta?p=2026-05&t=statement%3A2026-05"
+     "to": "/pj/conta?new=1"
     },
     {
      "page": "/pj/conta",
      "kind": "Falta importar",
-     "label": "Junho sem extrato",
+     "label": "Extrato de junho não importado",
      "detail": "",
      "key": "/pj/conta:Falta importar:2026-06:statement:2026-06",
      "side": "pj",
-     "to": "/pj/conta?p=2026-06&t=statement%3A2026-06"
+     "to": "/pj/conta?new=1"
     },
     {
      "page": "/pj/conta",
      "kind": "Falta importar",
-     "label": "Julho sem extrato",
+     "label": "Extrato de julho não importado",
      "detail": "",
      "key": "/pj/conta:Falta importar:2026-07:statement:2026-07",
      "side": "pj",
-     "to": "/pj/conta?p=2026-07&t=statement%3A2026-07"
+     "to": "/pj/conta?new=1"
     },
     {
      "page": "/pj/conta",
      "kind": "Falta importar",
-     "label": "Outubro só até 02/10",
+     "label": "Extrato de outubro só até 02/10",
      "detail": "",
      "key": "/pj/conta:Falta importar:2026-10:statement:2026-10",
      "side": "pj",
-     "to": "/pj/conta?p=2026-10&t=statement%3A2026-10"
+     "to": "/pj/conta?new=1"
     },
     {
      "page": "/pj/conta",
@@ -1671,31 +1667,13 @@
    "side": "pf",
    "items": [
     {
-     "page": "/pf/geral",
+     "page": "/pf/conta",
      "kind": "Falta importar",
-     "label": "Outubro só até 14/10, baixe até 12/01",
-     "detail": "",
-     "key": "/pf/geral:Falta importar:2026-10:statement:2026-10",
+     "label": "Extrato de outubro só até 14/10",
+     "detail": "Prazo para baixar: 12/01",
+     "key": "/pf/conta:Falta importar:2026-10:statement:2026-10",
      "side": "pf",
-     "to": "/pf/geral?p=2026-10&t=statement%3A2026-10"
-    },
-    {
-     "page": "/pf/geral",
-     "kind": "Falta importar",
-     "label": "Fatura de Agosto não importada",
-     "detail": "",
-     "key": "/pf/geral:Falta importar:2026-08:invoice:2026-08",
-     "side": "pf",
-     "to": "/pf/geral?p=2026-08&t=invoice%3A2026-08"
-    },
-    {
-     "page": "/pf/geral",
-     "kind": "Falta importar",
-     "label": "Fatura de Setembro não importada",
-     "detail": "",
-     "key": "/pf/geral:Falta importar:2026-09:invoice:2026-09",
-     "side": "pf",
-     "to": "/pf/geral?p=2026-09&t=invoice%3A2026-09"
+     "to": "/pf/conta?new=1"
     },
     {
      "page": "/pf/conta",
@@ -1781,6 +1759,24 @@
      "key": "/pf/conta:Não está na conta:2026-09:transfer:2026-09-17 12:00:00.000Z:-3300",
      "side": "pf",
      "to": "/pf/conta?p=2026-09&t=transfer%3A2026-09-17+12%3A00%3A00.000Z%3A-3300"
+    },
+    {
+     "page": "/pf/cartao",
+     "kind": "Falta importar",
+     "label": "Fatura de agosto não importada",
+     "detail": "",
+     "key": "/pf/cartao:Falta importar:2026-08:invoice:2026-08",
+     "side": "pf",
+     "to": "/pf/cartao?new=1"
+    },
+    {
+     "page": "/pf/cartao",
+     "kind": "Falta importar",
+     "label": "Fatura de setembro não importada",
+     "detail": "",
+     "key": "/pf/cartao:Falta importar:2026-09:invoice:2026-09",
+     "side": "pf",
+     "to": "/pf/cartao?new=1"
     },
     {
      "page": "/pf/cartao",
@@ -1996,16 +1992,12 @@
     "route": "/pf/pendencias",
     "pages": [
      {
-      "page": "Geral",
-      "count": 3
-     },
-     {
       "page": "Conta",
-      "count": 8
+      "count": 9
      },
      {
       "page": "Cartão",
-      "count": 1
+      "count": 3
      },
      {
       "page": "Conta investimento",
@@ -2068,65 +2060,65 @@
     {
      "page": "/pj/conta",
      "kind": "Falta importar",
-     "label": "Janeiro sem extrato",
+     "label": "Extrato de janeiro não importado",
      "detail": "",
      "key": "/pj/conta:Falta importar:2026-01:statement:2026-01",
      "side": "pj",
-     "to": "/pj/conta?p=2026-01&t=statement%3A2026-01"
+     "to": "/pj/conta?new=1"
     },
     {
      "page": "/pj/conta",
      "kind": "Falta importar",
-     "label": "Fevereiro sem extrato",
+     "label": "Extrato de fevereiro não importado",
      "detail": "",
      "key": "/pj/conta:Falta importar:2026-02:statement:2026-02",
      "side": "pj",
-     "to": "/pj/conta?p=2026-02&t=statement%3A2026-02"
+     "to": "/pj/conta?new=1"
     },
     {
      "page": "/pj/conta",
      "kind": "Falta importar",
-     "label": "Março sem extrato",
+     "label": "Extrato de março não importado",
      "detail": "",
      "key": "/pj/conta:Falta importar:2026-03:statement:2026-03",
      "side": "pj",
-     "to": "/pj/conta?p=2026-03&t=statement%3A2026-03"
+     "to": "/pj/conta?new=1"
     },
     {
      "page": "/pj/conta",
      "kind": "Falta importar",
-     "label": "Abril sem extrato",
+     "label": "Extrato de abril não importado",
      "detail": "",
      "key": "/pj/conta:Falta importar:2026-04:statement:2026-04",
      "side": "pj",
-     "to": "/pj/conta?p=2026-04&t=statement%3A2026-04"
+     "to": "/pj/conta?new=1"
     },
     {
      "page": "/pj/conta",
      "kind": "Falta importar",
-     "label": "Maio sem extrato",
+     "label": "Extrato de maio não importado",
      "detail": "",
      "key": "/pj/conta:Falta importar:2026-05:statement:2026-05",
      "side": "pj",
-     "to": "/pj/conta?p=2026-05&t=statement%3A2026-05"
+     "to": "/pj/conta?new=1"
     },
     {
      "page": "/pj/conta",
      "kind": "Falta importar",
-     "label": "Junho sem extrato",
+     "label": "Extrato de junho não importado",
      "detail": "",
      "key": "/pj/conta:Falta importar:2026-06:statement:2026-06",
      "side": "pj",
-     "to": "/pj/conta?p=2026-06&t=statement%3A2026-06"
+     "to": "/pj/conta?new=1"
     },
     {
      "page": "/pj/conta",
      "kind": "Falta importar",
-     "label": "Julho sem extrato",
+     "label": "Extrato de julho não importado",
      "detail": "",
      "key": "/pj/conta:Falta importar:2026-07:statement:2026-07",
      "side": "pj",
-     "to": "/pj/conta?p=2026-07&t=statement%3A2026-07"
+     "to": "/pj/conta?new=1"
     },
     {
      "page": "/pj/conta",
@@ -2350,24 +2342,6 @@
    "side": "pf",
    "items": [
     {
-     "page": "/pf/geral",
-     "kind": "Falta importar",
-     "label": "Fatura de Agosto não importada",
-     "detail": "",
-     "key": "/pf/geral:Falta importar:2026-08:invoice:2026-08",
-     "side": "pf",
-     "to": "/pf/geral?p=2026-08&t=invoice%3A2026-08"
-    },
-    {
-     "page": "/pf/geral",
-     "kind": "Falta importar",
-     "label": "Fatura de Setembro não importada",
-     "detail": "",
-     "key": "/pf/geral:Falta importar:2026-09:invoice:2026-09",
-     "side": "pf",
-     "to": "/pf/geral?p=2026-09&t=invoice%3A2026-09"
-    },
-    {
      "page": "/pf/conta",
      "kind": "Faltam lançamentos",
      "label": "Entre 14/09/2026 e 20/09/2026",
@@ -2451,6 +2425,24 @@
      "key": "/pf/conta:Não está na conta:2026-09:transfer:2026-09-17 12:00:00.000Z:-3300",
      "side": "pf",
      "to": "/pf/conta?p=2026-09&t=transfer%3A2026-09-17+12%3A00%3A00.000Z%3A-3300"
+    },
+    {
+     "page": "/pf/cartao",
+     "kind": "Falta importar",
+     "label": "Fatura de agosto não importada",
+     "detail": "",
+     "key": "/pf/cartao:Falta importar:2026-08:invoice:2026-08",
+     "side": "pf",
+     "to": "/pf/cartao?new=1"
+    },
+    {
+     "page": "/pf/cartao",
+     "kind": "Falta importar",
+     "label": "Fatura de setembro não importada",
+     "detail": "",
+     "key": "/pf/cartao:Falta importar:2026-09:invoice:2026-09",
+     "side": "pf",
+     "to": "/pf/cartao?new=1"
     },
     {
      "page": "/pf/cartao",
@@ -2666,16 +2658,12 @@
     "route": "/pf/pendencias",
     "pages": [
      {
-      "page": "Geral",
-      "count": 2
-     },
-     {
       "page": "Conta",
       "count": 8
      },
      {
       "page": "Cartão",
-      "count": 1
+      "count": 3
      },
      {
       "page": "Conta investimento",
@@ -2755,74 +2743,74 @@
     {
      "page": "/pj/conta",
      "kind": "Falta importar",
-     "label": "Janeiro sem extrato",
+     "label": "Extrato de janeiro não importado",
      "detail": "",
      "key": "/pj/conta:Falta importar:2026-01:statement:2026-01",
      "side": "pj",
-     "to": "/pj/conta?p=2026-01&t=statement%3A2026-01"
+     "to": "/pj/conta?new=1"
     },
     {
      "page": "/pj/conta",
      "kind": "Falta importar",
-     "label": "Fevereiro sem extrato",
+     "label": "Extrato de fevereiro não importado",
      "detail": "",
      "key": "/pj/conta:Falta importar:2026-02:statement:2026-02",
      "side": "pj",
-     "to": "/pj/conta?p=2026-02&t=statement%3A2026-02"
+     "to": "/pj/conta?new=1"
     },
     {
      "page": "/pj/conta",
      "kind": "Falta importar",
-     "label": "Março sem extrato",
+     "label": "Extrato de março não importado",
      "detail": "",
      "key": "/pj/conta:Falta importar:2026-03:statement:2026-03",
      "side": "pj",
-     "to": "/pj/conta?p=2026-03&t=statement%3A2026-03"
+     "to": "/pj/conta?new=1"
     },
     {
      "page": "/pj/conta",
      "kind": "Falta importar",
-     "label": "Abril sem extrato",
+     "label": "Extrato de abril não importado",
      "detail": "",
      "key": "/pj/conta:Falta importar:2026-04:statement:2026-04",
      "side": "pj",
-     "to": "/pj/conta?p=2026-04&t=statement%3A2026-04"
+     "to": "/pj/conta?new=1"
     },
     {
      "page": "/pj/conta",
      "kind": "Falta importar",
-     "label": "Maio sem extrato",
+     "label": "Extrato de maio não importado",
      "detail": "",
      "key": "/pj/conta:Falta importar:2026-05:statement:2026-05",
      "side": "pj",
-     "to": "/pj/conta?p=2026-05&t=statement%3A2026-05"
+     "to": "/pj/conta?new=1"
     },
     {
      "page": "/pj/conta",
      "kind": "Falta importar",
-     "label": "Junho sem extrato",
+     "label": "Extrato de junho não importado",
      "detail": "",
      "key": "/pj/conta:Falta importar:2026-06:statement:2026-06",
      "side": "pj",
-     "to": "/pj/conta?p=2026-06&t=statement%3A2026-06"
+     "to": "/pj/conta?new=1"
     },
     {
      "page": "/pj/conta",
      "kind": "Falta importar",
-     "label": "Julho sem extrato",
+     "label": "Extrato de julho não importado",
      "detail": "",
      "key": "/pj/conta:Falta importar:2026-07:statement:2026-07",
      "side": "pj",
-     "to": "/pj/conta?p=2026-07&t=statement%3A2026-07"
+     "to": "/pj/conta?new=1"
     },
     {
      "page": "/pj/conta",
      "kind": "Falta importar",
-     "label": "Outubro só até 02/10",
+     "label": "Extrato de outubro só até 02/10",
      "detail": "",
      "key": "/pj/conta:Falta importar:2026-10:statement:2026-10",
      "side": "pj",
-     "to": "/pj/conta?p=2026-10&t=statement%3A2026-10"
+     "to": "/pj/conta?new=1"
     },
     {
      "page": "/pj/conta",
@@ -3046,31 +3034,13 @@
    "side": "pf",
    "items": [
     {
-     "page": "/pf/geral",
+     "page": "/pf/conta",
      "kind": "Falta importar",
-     "label": "Outubro só até 14/10, baixe até 12/01",
-     "detail": "",
-     "key": "/pf/geral:Falta importar:2026-10:statement:2026-10",
+     "label": "Extrato de outubro só até 14/10",
+     "detail": "Prazo para baixar: 12/01",
+     "key": "/pf/conta:Falta importar:2026-10:statement:2026-10",
      "side": "pf",
-     "to": "/pf/geral?p=2026-10&t=statement%3A2026-10"
-    },
-    {
-     "page": "/pf/geral",
-     "kind": "Falta importar",
-     "label": "Fatura de Agosto não importada",
-     "detail": "",
-     "key": "/pf/geral:Falta importar:2026-08:invoice:2026-08",
-     "side": "pf",
-     "to": "/pf/geral?p=2026-08&t=invoice%3A2026-08"
-    },
-    {
-     "page": "/pf/geral",
-     "kind": "Falta importar",
-     "label": "Fatura de Setembro não importada",
-     "detail": "",
-     "key": "/pf/geral:Falta importar:2026-09:invoice:2026-09",
-     "side": "pf",
-     "to": "/pf/geral?p=2026-09&t=invoice%3A2026-09"
+     "to": "/pf/conta?new=1"
     },
     {
      "page": "/pf/conta",
@@ -3156,6 +3126,24 @@
      "key": "/pf/conta:Não está na conta:2026-09:transfer:2026-09-17 12:00:00.000Z:-3300",
      "side": "pf",
      "to": "/pf/conta?p=2026-09&t=transfer%3A2026-09-17+12%3A00%3A00.000Z%3A-3300"
+    },
+    {
+     "page": "/pf/cartao",
+     "kind": "Falta importar",
+     "label": "Fatura de agosto não importada",
+     "detail": "",
+     "key": "/pf/cartao:Falta importar:2026-08:invoice:2026-08",
+     "side": "pf",
+     "to": "/pf/cartao?new=1"
+    },
+    {
+     "page": "/pf/cartao",
+     "kind": "Falta importar",
+     "label": "Fatura de setembro não importada",
+     "detail": "",
+     "key": "/pf/cartao:Falta importar:2026-09:invoice:2026-09",
+     "side": "pf",
+     "to": "/pf/cartao?new=1"
     },
     {
      "page": "/pf/cartao",
@@ -3371,16 +3359,12 @@
     "route": "/pf/pendencias",
     "pages": [
      {
-      "page": "Geral",
-      "count": 3
-     },
-     {
       "page": "Conta",
-      "count": 8
+      "count": 9
      },
      {
       "page": "Cartão",
-      "count": 1
+      "count": 3
      },
      {
       "page": "Conta investimento",

@@ -41,6 +41,8 @@ import {
   type PersonalMonth,
 } from "./companyAccount";
 import {
+  alertDeadline,
+  alertImport,
   alertText,
   groupBy,
   invoiceAlerts,
@@ -158,10 +160,18 @@ function finish(side: Mode, lines: Line[]): PendingItem[] {
 const entries = (count: number) => `${count} ${count === 1 ? "lançamento" : "lançamentos"}`;
 
 // Months to import: not the one still running, nor what the bank no longer exports.
-const toImport = (alerts: CoverageAlert[], page: string, today: string): Line[] =>
+const toImport = (alerts: CoverageAlert[], today: string): Line[] =>
   alerts
     .filter((a) => a.state !== "open" && a.download !== "gone")
-    .map((a) => ({ page, kind: "Falta importar", label: alertText(a, today), detail: "", period: a.month, item: a.key }));
+    .map((a) => ({
+      page: a.page,
+      kind: "Falta importar",
+      label: alertText(a, today),
+      detail: alertDeadline(a),
+      period: a.month,
+      item: a.key,
+      to: alertImport(a),
+    }));
 
 const gapLines = (rows: Parameters<typeof statementGaps>[0], page: string): Line[] =>
   statementGaps(rows).map((g) => ({
@@ -289,7 +299,7 @@ export function companyPending(data: CompanyData, today: string): PendingItem[] 
 
   return finish("pj", [
     ...overdue,
-    ...toImport(statementAlerts(statementPeriods(data.transactions, today), today), ROUTES.pj.account, today),
+    ...toImport(statementAlerts(statementPeriods(data.transactions, today), today, "pj"), today),
     ...personal,
     ...unmatched,
     ...absent,
@@ -314,16 +324,15 @@ export interface PersonalData {
 
 export function personalPending(data: PersonalData, today: string): PendingItem[] {
   const settings = data.settings[0] ?? {};
-  const alerts = [
-    ...statementAlerts(statementPeriods(data.transactions, today), today, true),
-    ...invoiceAlerts(invoicePeriods(data.invoices, data.purchases, settings, today)),
-  ];
+  const statements = statementAlerts(statementPeriods(data.transactions, today), today, "pf");
+  const invoices = invoiceAlerts(invoicePeriods(data.invoices, data.purchases, settings, today));
 
   const states = titleStates(data.investments, data.broker, today);
 
   return finish("pf", [
-    ...toImport(alerts, ROUTES.pf.overview, today),
+    ...toImport(statements, today),
     ...accountLines(data, settings),
+    ...toImport(invoices, today),
     ...cardLines(data),
     ...brokerLines(data, states),
     ...titleLines(heldTitles(states), settings, today),

@@ -64,7 +64,7 @@ test("the company statement tells what does not match, whatever the year", () =>
   assert.equal(only(items, "Fora do extrato")[1].to, "/pj/conta?p=2026-09&t=expenses%3Af");
   // From Oct 2025 to Aug 2026.
   assert.equal(only(items, "Falta importar").length, 11);
-  assert.equal(only(items, "Falta importar")[0].label, "Outubro/2025 sem extrato");
+  assert.equal(only(items, "Falta importar")[0].label, "Extrato de outubro/2025 não importado");
 });
 
 test("personal expenses wait for their distribution before 2026 only", () => {
@@ -202,9 +202,22 @@ test("the card groups by store and opens its latest invoice", () => {
 test("months to import leave out the one running and what the bank no longer has", () => {
   const transactions = statement(["2026-05-10", "Saque", -1], ["2026-07-10", "Saque", -1], ["2026-09-10", "Saque", -1, { created: importedAt("2026-09-12 10:00") }]);
   assert.deepEqual(lines(personal({ transactions })), [
-    ["/pf/geral", "Falta importar", "Agosto sem extrato, baixe até 30/10", "", undefined],
-    ["/pf/geral", "Falta importar", "Setembro só até 10/09, baixe até 09/12", "", undefined],
+    ["/pf/conta", "Falta importar", "Extrato de agosto não importado", "Prazo para baixar: 30/10", undefined],
+    ["/pf/conta", "Falta importar", "Extrato de setembro só até 10/09", "Prazo para baixar: 09/12", undefined],
   ]);
+  assert.equal(personal({ transactions })[0].to, "/pf/conta?new=1");
+});
+
+test("an invoice to import is of Cartão, after what Conta has", () => {
+  const transactions = statement(["2026-10-01", "Pix enviado para Fulano", -5]);
+  const invoices = [{ id: "aug", month: "2026-08" }, { id: "oct", month: "2026-10" }];
+  const purchases = [purchase("Loja", 1, { invoice: "aug", category: "Casa" }), purchase("Loja", 1, { invoice: "oct", category: "Casa" })];
+  const items = personal({ transactions, invoices, purchases }).filter((i) => i.kind !== "Sem pagamento no extrato");
+  assert.deepEqual(lines(items).map((l) => l.slice(0, 3)), [
+    ["/pf/conta", "Não identificado", "Fulano"],
+    ["/pf/cartao", "Falta importar", "Fatura de setembro não importada"],
+  ]);
+  assert.equal(items[1].to, "/pf/cartao?new=1");
 });
 
 test("a jump in the balance is told on the page of its statement", () => {
@@ -393,7 +406,7 @@ test("the pages come in the order of the menu", () => {
   const title = { name: "Vencido", indexer: "cdi", rate_pct: 100, amount: 100, applied_at: "2026-09-01 12:00:00.000Z", maturity: "2026-10-01 12:00:00.000Z" } as const;
   const investments: Investment[] = [{ ...title, id: "t", kind: "tesouro" }, { ...title, id: "c", kind: "cdb" }];
   const pages = personal({ transactions, invoices, purchases, broker, investments }).map((i) => i.page);
-  assert.deepEqual([...new Set(pages)].filter((page) => page !== "/pf/geral"), [
+  assert.deepEqual([...new Set(pages)], [
     "/pf/conta", "/pf/cartao", "/pf/conta-investimento", "/pf/renda-fixa", "/pf/tesouro",
   ]);
 });

@@ -563,7 +563,7 @@ export default function CompanyAccount() {
         </EmptyCard>
       ) : (
         <>
-          <StatementAlerts items={statementAlerts(statementPeriods(all, today), today)} />
+          <StatementAlerts items={statementAlerts(statementPeriods(all, today), today, "pj")} />
           <StatCards
             items={[
               { label: "Entradas", value: income, icon: "arrowIn" },

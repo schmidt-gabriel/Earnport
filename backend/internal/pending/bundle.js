@@ -363,6 +363,69 @@ var pending = (() => {
     return [...matches, ...orphans].sort((a, b) => a.date.localeCompare(b.date));
   }
 
+  // src/lib/mode.ts
+  var MODULE_NAME = { pj: "CNPJ", pf: "CPF", config: "Config" };
+
+  // src/lib/routes.ts
+  var ROUTES = {
+    pj: {
+      overview: "/pj/geral",
+      remittances: "/pj/remessas",
+      imports: "/pj/notas-fiscais",
+      expenses: "/pj/despesas",
+      account: "/pj/conta",
+      profits: "/pj/lucros",
+      taxes: "/pj/impostos",
+      comparison: "/pj/comparativo",
+      pending: "/pj/pendencias"
+    },
+    pf: {
+      overview: "/pf/geral",
+      investmentAccount: "/pf/conta-investimento",
+      fixedIncome: "/pf/renda-fixa",
+      tesouro: "/pf/tesouro",
+      fiis: "/pf/fiis",
+      account: "/pf/conta",
+      card: "/pf/cartao",
+      forecast: "/pf/previsao",
+      pending: "/pf/pendencias"
+    }
+  };
+  var RATES_PAGE = "/config/taxas";
+  var { pj, pf } = ROUTES;
+  var PAGE_NAME = {
+    [pj.overview]: "Geral",
+    [pj.remittances]: "Remessas",
+    [pj.imports]: "Notas Fiscais",
+    [pj.expenses]: "Despesas",
+    [pj.account]: "Conta",
+    [pj.profits]: "Distribuição de Lucros",
+    [pj.taxes]: "Impostos",
+    [pj.comparison]: "Comparativo",
+    [pj.pending]: "Pendências",
+    [pf.overview]: "Geral",
+    [pf.investmentAccount]: "Conta investimento",
+    [pf.fixedIncome]: "Renda Fixa",
+    [pf.tesouro]: "Tesouro Direto",
+    [pf.fiis]: "Fundos Imobiliários",
+    [pf.account]: "Conta",
+    [pf.card]: "Cartão",
+    [pf.forecast]: "Previsão",
+    [pf.pending]: "Pendências"
+  };
+  var MOVED = {
+    "/pj": pj.overview,
+    "/pf": pf.overview,
+    "/remessas": pj.remittances,
+    "/importacoes": pj.imports,
+    "/despesas": pj.expenses,
+    "/conta": pj.account,
+    "/lucros": pj.profits,
+    "/impostos": pj.taxes,
+    "/comparativo": pj.comparison,
+    "/pendencias": pj.pending
+  };
+
   // src/lib/coverage.ts
   var pad = (n) => String(n).padStart(2, "0");
   var localDay = (moment) => `${moment.getFullYear()}-${pad(moment.getMonth() + 1)}-${pad(moment.getDate())}`;
@@ -440,32 +503,33 @@ var pending = (() => {
     });
   }
   var EXPORT_DAYS = 90;
+  var dayMonth = (day) => fmtDate(day).slice(0, 5);
   var addDays = (day, count2) => new Date(Date.parse(day) + count2 * 864e5).toISOString().slice(0, 10);
-  function statementAlerts(periods, today, exportable = false) {
+  function statementAlerts(periods, today, side) {
     return periods.flatMap((p) => {
       if (p.state === "complete" || p.state === "open" && p.lastDay) return [];
-      const alert = { key: `statement:${p.month}`, source: "statement", month: p.month, state: p.state, lastDay: p.lastDay };
-      if (!exportable || p.state === "open") return [alert];
+      const alert = { key: `statement:${p.month}`, source: "statement", page: ROUTES[side].account, month: p.month, state: p.state, lastDay: p.lastDay };
+      if (side === "pj" || p.state === "open") return [alert];
       const until = addDays(p.lastDay || `${p.month}-01`, EXPORT_DAYS);
       const lastUntil = addDays(`${addMonths(p.month, 1)}-01`, EXPORT_DAYS - 1);
       return [{ ...alert, download: until >= today ? until : lastUntil >= today ? "part" : "gone" }];
     });
   }
-  function alertText({ source, month, state, lastDay, download }, today) {
-    const dayMonth = (day) => fmtDate(day).slice(0, 5);
-    const name = month.slice(0, 4) === today.slice(0, 4) ? MONTHS[Number(month.slice(5, 7)) - 1] : monthYear(month);
-    if (source === "invoice") {
-      return state === "missing" ? `Fatura de ${name} não importada` : `Fatura de ${name} importada antes de fechar`;
-    }
-    if (state === "open") return `${name} ainda sem extrato`;
-    const stored = `${name} ${state === "partial" ? `só até ${dayMonth(lastDay)}` : "sem extrato"}`;
-    if (!download) return stored;
-    if (download === "part") return `${stored}, o banco só tem uma parte`;
-    if (download === "gone") return `${stored}, o banco não exporta mais`;
-    return `${stored}, baixe até ${dayMonth(download)}`;
+  function alertText({ source, month, state, lastDay }, today) {
+    const name = (month.slice(0, 4) === today.slice(0, 4) ? MONTHS[Number(month.slice(5, 7)) - 1] : monthYear(month)).toLowerCase();
+    if (source === "invoice") return `Fatura de ${name} ${state === "missing" ? "não importada" : "importada antes de fechar"}`;
+    if (state === "partial") return `Extrato de ${name} só até ${dayMonth(lastDay)}`;
+    return `Extrato de ${name} ${state === "open" ? "ainda " : ""}não importado`;
   }
+  function alertDeadline({ download }) {
+    if (!download) return "";
+    if (download === "part") return "O banco só tem uma parte";
+    if (download === "gone") return "O banco não exporta mais";
+    return `Prazo para baixar: ${dayMonth(download)}`;
+  }
+  var alertImport = ({ page }) => `${page}?new=1`;
   var invoiceAlerts = (periods) => periods.flatMap(
-    (p) => p.state === "missing" || p.state === "partial" ? [{ key: `invoice:${p.month}`, source: "invoice", month: p.month, state: p.state, lastDay: p.lastDay }] : []
+    (p) => p.state === "missing" || p.state === "partial" ? [{ key: `invoice:${p.month}`, source: "invoice", page: ROUTES.pf.card, month: p.month, state: p.state, lastDay: p.lastDay }] : []
   );
 
   // src/lib/companyAccount.ts
@@ -968,9 +1032,6 @@ var pending = (() => {
     });
   }
 
-  // src/lib/mode.ts
-  var MODULE_NAME = { pj: "CNPJ", pf: "CPF", config: "Config" };
-
   // src/lib/links.ts
   var NO_ASSET = "none";
   var TAX_DAYS = 7;
@@ -1336,66 +1397,6 @@ var pending = (() => {
   var NO_CREDIT = "Crédito não encontrado";
   var missingCredits = (states) => states.filter((s) => s.state === "redeemed" && s.received === null && !s.investment.credit_elsewhere);
 
-  // src/lib/routes.ts
-  var ROUTES = {
-    pj: {
-      overview: "/pj/geral",
-      remittances: "/pj/remessas",
-      imports: "/pj/notas-fiscais",
-      expenses: "/pj/despesas",
-      account: "/pj/conta",
-      profits: "/pj/lucros",
-      taxes: "/pj/impostos",
-      comparison: "/pj/comparativo",
-      pending: "/pj/pendencias"
-    },
-    pf: {
-      overview: "/pf/geral",
-      investmentAccount: "/pf/conta-investimento",
-      fixedIncome: "/pf/renda-fixa",
-      tesouro: "/pf/tesouro",
-      fiis: "/pf/fiis",
-      account: "/pf/conta",
-      card: "/pf/cartao",
-      forecast: "/pf/previsao",
-      pending: "/pf/pendencias"
-    }
-  };
-  var RATES_PAGE = "/config/taxas";
-  var { pj, pf } = ROUTES;
-  var PAGE_NAME = {
-    [pj.overview]: "Geral",
-    [pj.remittances]: "Remessas",
-    [pj.imports]: "Notas Fiscais",
-    [pj.expenses]: "Despesas",
-    [pj.account]: "Conta",
-    [pj.profits]: "Distribuição de Lucros",
-    [pj.taxes]: "Impostos",
-    [pj.comparison]: "Comparativo",
-    [pj.pending]: "Pendências",
-    [pf.overview]: "Geral",
-    [pf.investmentAccount]: "Conta investimento",
-    [pf.fixedIncome]: "Renda Fixa",
-    [pf.tesouro]: "Tesouro Direto",
-    [pf.fiis]: "Fundos Imobiliários",
-    [pf.account]: "Conta",
-    [pf.card]: "Cartão",
-    [pf.forecast]: "Previsão",
-    [pf.pending]: "Pendências"
-  };
-  var MOVED = {
-    "/pj": pj.overview,
-    "/pf": pf.overview,
-    "/remessas": pj.remittances,
-    "/importacoes": pj.imports,
-    "/despesas": pj.expenses,
-    "/conta": pj.account,
-    "/lucros": pj.profits,
-    "/impostos": pj.taxes,
-    "/comparativo": pj.comparison,
-    "/pendencias": pj.pending
-  };
-
   // src/lib/pending.ts
   var anchor = {
     personal: (m) => `personal:${m.month}`,
@@ -1425,7 +1426,15 @@ var pending = (() => {
     });
   }
   var entries = (count2) => `${count2} ${count2 === 1 ? "lançamento" : "lançamentos"}`;
-  var toImport = (alerts, page, today) => alerts.filter((a) => a.state !== "open" && a.download !== "gone").map((a) => ({ page, kind: "Falta importar", label: alertText(a, today), detail: "", period: a.month, item: a.key }));
+  var toImport = (alerts, today) => alerts.filter((a) => a.state !== "open" && a.download !== "gone").map((a) => ({
+    page: a.page,
+    kind: "Falta importar",
+    label: alertText(a, today),
+    detail: alertDeadline(a),
+    period: a.month,
+    item: a.key,
+    to: alertImport(a)
+  }));
   var gapLines = (rows, page) => statementGaps(rows).map((g) => ({
     page,
     kind: "Faltam lançamentos",
@@ -1519,7 +1528,7 @@ var pending = (() => {
     }));
     return finish("pj", [
       ...overdue,
-      ...toImport(statementAlerts(statementPeriods(data.transactions, today), today), ROUTES.pj.account, today),
+      ...toImport(statementAlerts(statementPeriods(data.transactions, today), today, "pj"), today),
       ...personal,
       ...unmatched,
       ...absent,
@@ -1529,14 +1538,13 @@ var pending = (() => {
   }
   function personalPending(data, today) {
     const settings = data.settings[0] ?? {};
-    const alerts = [
-      ...statementAlerts(statementPeriods(data.transactions, today), today, true),
-      ...invoiceAlerts(invoicePeriods(data.invoices, data.purchases, settings, today))
-    ];
+    const statements = statementAlerts(statementPeriods(data.transactions, today), today, "pf");
+    const invoices = invoiceAlerts(invoicePeriods(data.invoices, data.purchases, settings, today));
     const states = titleStates(data.investments, data.broker, today);
     return finish("pf", [
-      ...toImport(alerts, ROUTES.pf.overview, today),
+      ...toImport(statements, today),
       ...accountLines(data, settings),
+      ...toImport(invoices, today),
       ...cardLines(data),
       ...brokerLines(data, states),
       ...titleLines(heldTitles(states), settings, today),

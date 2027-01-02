@@ -31,7 +31,10 @@ import { useSubmit } from "../lib/useSubmit";
 import { ColumnChart } from "../components/charts";
 import { PurchaseCategory } from "../components/categories";
 import { ImportButton, ImportExample } from "../components/importing";
+import StatementAlerts from "../components/StatementAlerts";
 import { LoadCard } from "../components/loading";
+import { invoiceAlerts, invoicePeriods, localDay } from "../lib/coverage";
+import { useInvestSettings } from "../lib/useInvestSettings";
 import {
   CategoryBreakdown,
   PeriodHeader,
@@ -296,6 +299,7 @@ export default function CreditCard() {
   const invoices = useCollection<CardInvoice>("card_invoices_invest", { sort: "-month" });
   const transactions = useCollection<CardTransaction>("card_transactions_invest", { sort: "date,merchant" });
   const ruleRecords = useCollection<CardRule>("card_rules_invest", { sort: "merchant" });
+  const { list: settings } = useInvestSettings();
   const [picked, setPicked] = usePicked();
   const [importing, setImporting] = useState(false);
   const [editing, setEditing] = useState<CardTransaction | null>(null);
@@ -346,6 +350,9 @@ export default function CreditCard() {
         <ImportButton disabled={!ready} onClick={() => setImporting(true)}>Importar fatura</ImportButton>
       </PeriodHeader>
 
+      {ready && settings.data && (
+        <StatementAlerts items={invoiceAlerts(invoicePeriods(allInvoices, allTransactions, settings.data[0] ?? {}, localDay(new Date())))} />
+      )}
       {!ready ? (
         <LoadCard load={load} what="as faturas" />
       ) : !months.length ? (

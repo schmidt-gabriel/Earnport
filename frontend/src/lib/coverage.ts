@@ -5,7 +5,9 @@
 // text is already the local day. `created` is real UTC and has to be converted.
 import { statementGaps, type StatementRow } from "./account";
 import { addMonths, type CardInvoice, type CardTransaction } from "./card";
+import { MODULE_NAME, moduleOf, type Mode } from "./mode";
 import { MONTHS, fmtDate, monthYear } from "./period";
+import { PAGE_NAME, ROUTES } from "./routes";
 
 // "open" is still running: the current month, or an invoice that has not closed.
 export type PeriodState = "complete" | "partial" | "missing" | "open";
@@ -134,6 +136,7 @@ export const wholeMonths = (periods: Period[]) => periods.filter((p) => p.whole)
 export interface CoverageAlert {
   key: string;
   source: "statement" | "invoice";
+  page: string; // route of the page that imports it
   month: string;
   state: "partial" | "missing" | "open"; // open: nothing yet for the current month, not a problem
   lastDay: string; // of what is stored, on a partial one
@@ -144,15 +147,17 @@ export interface CoverageAlert {
 
 const EXPORT_DAYS = 90;
 
+const dayMonth = (day: string) => fmtDate(day).slice(0, 5);
+
 export const addDays = (day: string, count: number) =>
   new Date(Date.parse(day) + count * 86_400_000).toISOString().slice(0, 10);
 
-// `exportable` is for the bank that only exports the last 90 days.
-export function statementAlerts(periods: Period[], today: string, exportable = false): CoverageAlert[] {
+// Of the account of a side. The bank of the CPF one only exports the last 90 days.
+export function statementAlerts(periods: Period[], today: string, side: Mode): CoverageAlert[] {
   return periods.flatMap((p): CoverageAlert[] => {
     if (p.state === "complete" || (p.state === "open" && p.lastDay)) return [];
-    const alert = { key: `statement:${p.month}`, source: "statement" as const, month: p.month, state: p.state, lastDay: p.lastDay };
-    if (!exportable || p.state === "open") return [alert];
+    const alert = { key: `statement:${p.month}`, source: "statement" as const, page: ROUTES[side].account, month: p.month, state: p.state, lastDay: p.lastDay };
+    if (side === "pj" || p.state === "open") return [alert];
     // The last day stored may itself be cut short.
     const until = addDays(p.lastDay || `${p.month}-01`, EXPORT_DAYS);
     const lastUntil = addDays(`${addMonths(p.month, 1)}-01`, EXPORT_DAYS - 1);
@@ -160,24 +165,31 @@ export function statementAlerts(periods: Period[], today: string, exportable = f
   });
 }
 
-// "Novembro só até 12/11, baixe até 10/02", with the year when it is not today's.
-export function alertText({ source, month, state, lastDay, download }: CoverageAlert, today: string) {
-  const dayMonth = (day: string) => fmtDate(day).slice(0, 5);
-  const name = month.slice(0, 4) === today.slice(0, 4) ? MONTHS[Number(month.slice(5, 7)) - 1] : monthYear(month);
-  if (source === "invoice") {
-    return state === "missing" ? `Fatura de ${name} não importada` : `Fatura de ${name} importada antes de fechar`;
-  }
-  if (state === "open") return `${name} ainda sem extrato`;
-  const stored = `${name} ${state === "partial" ? `só até ${dayMonth(lastDay)}` : "sem extrato"}`;
-  if (!download) return stored;
-  if (download === "part") return `${stored}, o banco só tem uma parte`;
-  if (download === "gone") return `${stored}, o banco não exporta mais`;
-  return `${stored}, baixe até ${dayMonth(download)}`;
+// What is missing: "Extrato de novembro só até 12/11", with the year when it is not today's.
+export function alertText({ source, month, state, lastDay }: CoverageAlert, today: string) {
+  const name = (month.slice(0, 4) === today.slice(0, 4) ? MONTHS[Number(month.slice(5, 7)) - 1] : monthYear(month)).toLowerCase();
+  if (source === "invoice") return `Fatura de ${name} ${state === "missing" ? "não importada" : "importada antes de fechar"}`;
+  if (state === "partial") return `Extrato de ${name} só até ${dayMonth(lastDay)}`;
+  return `Extrato de ${name} ${state === "open" ? "ainda " : ""}não importado`;
 }
+
+// How long the bank still has it, "" when that does not apply.
+export function alertDeadline({ download }: CoverageAlert) {
+  if (!download) return "";
+  if (download === "part") return "O banco só tem uma parte";
+  if (download === "gone") return "O banco não exporta mais";
+  return `Prazo para baixar: ${dayMonth(download)}`;
+}
+
+// What it is missing from, as the menu names it: "Conta CPF", "Cartão CPF" or "Conta CNPJ".
+export const alertSource = ({ page }: CoverageAlert) => `${PAGE_NAME[page]} ${MODULE_NAME[moduleOf(page)]}`;
+
+// Where its file is imported, with the form open.
+export const alertImport = ({ page }: CoverageAlert) => `${page}?new=1`;
 
 export const invoiceAlerts = (periods: Period[]): CoverageAlert[] =>
   periods.flatMap((p) =>
     p.state === "missing" || p.state === "partial"
-      ? [{ key: `invoice:${p.month}`, source: "invoice" as const, month: p.month, state: p.state, lastDay: p.lastDay }]
+      ? [{ key: `invoice:${p.month}`, source: "invoice" as const, page: ROUTES.pf.card, month: p.month, state: p.state, lastDay: p.lastDay }]
       : [],
   );

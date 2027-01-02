@@ -47,7 +47,9 @@ import {
   dayMonth,
   same,
 } from "../components/statements";
+import StatementAlerts from "../components/StatementAlerts";
 import { LoadCard } from "../components/loading";
+import { localDay, statementAlerts, statementPeriods } from "../lib/coverage";
 import { brlTick, monthTicks } from "../lib/labels";
 import { loadOf } from "../lib/load";
 import { WARN } from "../lib/tone";
@@ -215,6 +217,7 @@ export default function BankAccount() {
   const last = current.at(-1);
   const summary = accountSummary(current, rules);
   const broker = brokerRecords.list.data ?? [];
+  const today = localDay(new Date());
 
   const flowMonths =
     isMonth(period)
@@ -282,6 +285,7 @@ export default function BankAccount() {
         </EmptyCard>
       ) : (
         <>
+          <StatementAlerts items={statementAlerts(statementPeriods(all, today), today, "pf")} />
           <GapWarnings transactions={all} />
           <StatCards
             items={[
