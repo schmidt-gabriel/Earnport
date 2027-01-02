@@ -1411,7 +1411,7 @@ var pending = (() => {
   var formEncode = (text) => encodeURIComponent(text.replace(/[\ud800-\udfff]/gu, "�")).replace(/[!'()~]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`).replace(/%20/g, "+");
   function finish(side, lines) {
     const seen = /* @__PURE__ */ new Map();
-    return lines.map(({ period, item, to, form, ...line }) => {
+    return lines.map(({ period, item, to, form, name, ...line }) => {
       const base = `${line.page}:${line.kind}:${period ?? ""}:${item}`;
       const nth = (seen.get(base) ?? 0) + 1;
       seen.set(base, nth);
@@ -1421,7 +1421,7 @@ var pending = (() => {
         key: nth > 1 ? `${base}#${nth}` : base,
         side,
         to: to ?? `${line.page}?${query}`,
-        ...form && { opens: { form, item, ...period && { period } } }
+        ...form && { opens: { form, item, ...period && { period }, ...name && { name } } }
       };
     });
   }
@@ -1445,7 +1445,7 @@ var pending = (() => {
   }));
   function unidentified(page, form, rows, keyOf, nameOf, dateOf, monthOf2) {
     const ordered = [...rows].sort((a, b) => monthOf2(a).localeCompare(monthOf2(b)) || dateOf(a).localeCompare(dateOf(b)));
-    return [...groupBy(ordered, keyOf).values()].map((group) => {
+    return [...groupBy(ordered, keyOf)].map(([name, group]) => {
       const last = group[group.length - 1];
       return {
         page,
@@ -1455,7 +1455,8 @@ var pending = (() => {
         amount: group.reduce((sum2, row) => sum2 + cents(row.amount), 0) / 100,
         period: monthOf2(last),
         item: last.id,
-        form
+        form,
+        name
       };
     });
   }

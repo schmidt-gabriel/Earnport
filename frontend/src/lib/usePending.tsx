@@ -4,6 +4,7 @@ import { useLocation } from "react-router-dom";
 import { localDay } from "./coverage";
 import { moduleOf, savedMode, type Mode } from "./mode";
 import { companyPending, personalPending, type CompanyData, type PendingItem, type PersonalData } from "./pending";
+import { FORM_LISTS, currentItem } from "./pendingForms";
 import { LISTS, type StoredList } from "./pendingLists";
 import { RECENT, collectionQuery } from "./useCollection";
 
@@ -61,6 +62,28 @@ function useSide<Data>(
     }),
     [side, status, data, today, lists, itemsOf],
   );
+}
+
+// A line as it stands now, for its form to open on, or undefined when it was settled
+// meanwhile, on another device or by the backend. The lists above may have been loaded at any
+// time, so what the form needs is always asked for again. Throws when that fails.
+export function useFreshItem() {
+  const client = useQueryClient();
+  return async (item: PendingItem) => {
+    const lists = item.side === "pj" ? COMPANY : PERSONAL;
+    await Promise.all(
+      FORM_LISTS[item.opens!.form].map(async (name) => {
+        const query = lists[name];
+        // One on its way may have been read before the change.
+        await client.cancelQueries({ queryKey: query.queryKey, exact: true });
+        await client.fetchQuery({ ...query, staleTime: 0, retry: false });
+      }),
+    );
+    const data = Object.fromEntries(Object.entries(lists).map(([name, { queryKey }]) => [name, client.getQueryData(queryKey) ?? []]));
+    const today = localDay(new Date());
+    const items = item.side === "pj" ? companyPending(data as unknown as CompanyData, today) : personalPending(data as unknown as PersonalData, today);
+    return currentItem(item, items);
+  };
 }
 
 export interface Pending {

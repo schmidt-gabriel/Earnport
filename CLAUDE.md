@@ -59,13 +59,14 @@ frontend/
                                 # types, theme, useSortPref, mode (CNPJ/CPF/Config), routes (every address and the old ones),
                                 # sidebar (collapsed or not),
                                 # period (years and months, pure), year (period of the CNPJ side),
-                                # invest (renda fixa calculator), useInvestSettings, fiis,
+                                # invest (renda fixa calculator), useInvestSettings, useCompanyRelations (statement against records), fiis,
                                 # card (invoice CSV, category inference),
                                 # coverage (months not imported in full), forecast,
                                 # yearFigures (CNPJ totals of a year and what Comparativo charts),
                                 # taxes (IRRF by month, the next payment, which DARFs were paid and what Impostos asks to check), useTaxYear (the
                                 # assessment of a year and the DARFs, the only place that asks for them),
                                 # pending (what every page flags, one list), pendingLists (what it reads),
+                                # pendingForms (what is loaded again before a form opens there),
                                 # pendingBundle (the same rules for the backend),
                                 # bills (what the company has to pay in a month, for Geral and the webhook notice),
                                 # labels (the axes of a chart and the names at the end of its lines), tone (what each colour says), limits (a total against a limit), confirm (before deleting),
@@ -76,7 +77,9 @@ frontend/
                                 # OverviewSections (year strip + month cards of
                                 # the landing page), CompanyHeader (period of
                                 # the CNPJ pages), charts (SVG chart kit),
-                                # invest (CPF: reference rates + position card)
+                                # invest (CPF: reference rates + position card), the forms shared by a page and
+                                # Pendências (ExpenseForm, ProfitForm, InvestmentForm, CompanyLink, categories, origin,
+                                # FundPrices) and PendingForm, which picks one, StatementAlerts ("Falta importar")
   tests/                        # of the pure modules in src/lib, one file per module
 docker-compose.yml, Makefile      # data backup lives OUTSIDE the repo (see below)
 docker-compose.example.yml        # production, with the images CI publishes
@@ -914,8 +917,10 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   for its preview, which locks nothing, to show "valor previsto" beside a tax without an amount (`forecastOf`).
   What a form settles (`opens`, set with the line) opens that form over the list, which stays where it was and loses the line once
   it is saved. `components/PendingForm.tsx` maps each to the component its own page uses: `ExpenseForm`, `ProfitForm`,
-  `InvestmentForm`, `CompanyLink`, `AccountCategory`/`PurchaseCategory`, `AssetOrigin`, `FundPrices`. Those load what they need by themselves, with
-  `RECENT` (`lib/useCollection.ts`) so that opening one asks for nothing just loaded. Any other line has an arrow and leads to its page.
+  `InvestmentForm`, `CompanyLink`, `AccountCategory`/`PurchaseCategory`, `AssetOrigin`, `FundPrices`. `CompanyLink` reads the statement against
+  the records through `useCompanyRelations`, as Conta does. A form saves every field it started with, so it only opens on what was asked for after the click,
+  however new the lists look: `useFreshItem` (`lib/usePending.tsx`) loads the `FORM_LISTS` of the form (`lib/pendingForms.ts`) and finds the line in them again. One settled
+  meanwhile just leaves the list, and a failure is told under the line, with nothing opened. The forms then use `RECENT` (`lib/useCollection.ts`), not to ask twice. Any other line has an arrow and leads to its page.
   `to` is the address of every line: its page with `?p=` (period) and `?t=` (record or `data-item` of a row), read once by
   `useArrival` (`lib/useArrival.ts`): the page sets the period and opens the record's form, else its row is
   scrolled to and focused; an id that is gone leaves just the period.

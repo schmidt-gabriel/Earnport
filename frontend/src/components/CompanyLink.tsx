@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   KIND_LABEL,
   MARK_LABEL,
@@ -161,10 +162,14 @@ function LinkModal({
 export function CompanyLink({ id, add = false, onClose }: { id: string; add?: boolean; onClose: () => void }) {
   const { transactions, rules, imports, expenses, taxes, related } = useCompanyRelations(RECENT);
   const { records, matches } = related;
-  const match = matches.find((m) => m.transaction.id === id);
+  const found = matches.find((m) => m.transaction.id === id);
+  // Gone from a list loaded again meanwhile, it stays for the form to say it could not save.
+  const [first] = useState(found);
+  const match = found ?? first;
   const [adding, setAdding] = useState<{ transaction: CompanyTransaction; proLabore?: number } | null>(
     add && match ? { transaction: match.transaction } : null,
   );
+  const qc = useQueryClient();
   const ruleOf = (t: CompanyTransaction) => (rules.list.data ?? []).find((r) => r.party === companyKey(t));
 
   // A mark goes to the name or to this transaction only. The name's own mark is
@@ -179,6 +184,7 @@ export function CompanyLink({ id, add = false, onClose }: { id: string; add?: bo
         const usd = imports.list.data?.find((i) => i.id === id)?.amount_usd ?? 0;
         // The effective rate is BRL received / USD sent, as in Notas Fiscais.
         await imports.update.mutateAsync({ id, data: { amount_brl: correction.paid, rate: usd > 0 ? correction.paid / usd : 0 } });
+        void qc.invalidateQueries({ queryKey: ["tax"] }); // expected from the invoices
       }
     }
     const rule = ruleOf(t);

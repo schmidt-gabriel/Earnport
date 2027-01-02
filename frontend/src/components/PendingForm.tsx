@@ -21,7 +21,7 @@ import { AssetOrigin } from "./origin";
 type Opens = NonNullable<PendingItem["opens"]>;
 type Props = Opens & { onClose: () => void };
 
-// What Pendências already loaded, without asking for it again.
+// What Pendências has just loaded (`useFreshItem`), without asking for it twice.
 const useStored = <T extends { id: string }>({ collection, sort }: StoredList) =>
   useCollection<T>(collection, { sort, staleTime: RECENT }).list.data ?? [];
 
@@ -66,7 +66,8 @@ const FORMS: Record<Form, ComponentType<Props>> = {
   prices: PricesForm,
 };
 
-// The dialog of a line of Pendências, the same its page opens, over the list.
+// The dialog of a line of Pendências, the same its page opens, over the list. Only for a line
+// that `useFreshItem` has confirmed: what a form starts with is what it saves.
 export function PendingForm(props: Props) {
   const Form = FORMS[props.form];
   return <Form {...props} />;

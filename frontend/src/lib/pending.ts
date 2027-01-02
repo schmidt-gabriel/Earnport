@@ -109,8 +109,9 @@ export interface PendingItem {
   late?: true; // past its day, and not only to check
   to: string; // the page, on the right period, asked to show the item
   // The dialog that opens over the list, and the record it is about. Without one the line is
-  // settled on the page it leads to.
-  opens?: { form: PendingForm; item: string; period?: string };
+  // settled on the page it leads to. A line that stands for every entry of a name carries
+  // the key of its category rule as `name`.
+  opens?: { form: PendingForm; item: string; period?: string; name?: string };
 }
 
 // How a row without a form of its own is found on its page (`data-item`). The
@@ -130,6 +131,7 @@ type Line = Omit<PendingItem, "key" | "side" | "to" | "opens"> & {
   period?: string;
   item: string;
   form?: PendingForm;
+  name?: string;
   to?: string; // when it is not settled on the page that shows it
 };
 
@@ -142,7 +144,7 @@ export const formEncode = (text: string) =>
 // Two rows may be alike (the same amount sent twice in a day), so the key counts them.
 function finish(side: Mode, lines: Line[]): PendingItem[] {
   const seen = new Map<string, number>();
-  return lines.map(({ period, item, to, form, ...line }) => {
+  return lines.map(({ period, item, to, form, name, ...line }) => {
     const base = `${line.page}:${line.kind}:${period ?? ""}:${item}`;
     const nth = (seen.get(base) ?? 0) + 1;
     seen.set(base, nth);
@@ -152,7 +154,7 @@ function finish(side: Mode, lines: Line[]): PendingItem[] {
       key: nth > 1 ? `${base}#${nth}` : base,
       side,
       to: to ?? `${line.page}?${query}`,
-      ...(form && { opens: { form, item, ...(period && { period }) } }),
+      ...(form && { opens: { form, item, ...(period && { period }), ...(name && { name }) } }),
     };
   });
 }
@@ -195,7 +197,7 @@ function unidentified<T extends { id: string; amount: number }>(
   monthOf: (row: T) => string,
 ): Line[] {
   const ordered = [...rows].sort((a, b) => monthOf(a).localeCompare(monthOf(b)) || dateOf(a).localeCompare(dateOf(b)));
-  return [...groupBy(ordered, keyOf).values()].map((group) => {
+  return [...groupBy(ordered, keyOf)].map(([name, group]) => {
     const last = group[group.length - 1];
     return {
       page,
@@ -206,6 +208,7 @@ function unidentified<T extends { id: string; amount: number }>(
       period: monthOf(last),
       item: last.id,
       form,
+      name,
     };
   });
 }

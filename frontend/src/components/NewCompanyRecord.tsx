@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { PRO_LABORE, companyParty, type CompanyTransaction, type taxExpense } from "../lib/companyAccount";
 import { fmtDate, brl, fromDateInput, quote } from "../lib/pb";
 import { expenseCategories, type Expense, type PlatformRecord, type RecurringService } from "../lib/types";
@@ -30,6 +31,7 @@ export default function NewCompanyRecord({
   tax: ReturnType<typeof taxExpense>;
   onClose: () => void;
 }) {
+  const qc = useQueryClient();
   const expenses = useCollection<Expense>("expenses", { sort: "date", staleTime: RECENT });
   const services = useCollection<RecurringService>("recurring_services", { sort: "exp_day", staleTime: RECENT });
   const imports = useCollection("imports", { sort: "convert_day", staleTime: RECENT });
@@ -80,6 +82,7 @@ export default function NewCompanyRecord({
           id: recordId, platform, amount_usd: Number(usd), convert_day: date, rate, amount_brl: amount, notes: "",
         });
         key = `imports:${recordId}`;
+        void qc.invalidateQueries({ queryKey: ["tax"] }); // expected from the invoices
       }
       setCreated(key);
       if (!proLabore) await transactions.update.mutateAsync({ id: t.id, data: { link: key } });
