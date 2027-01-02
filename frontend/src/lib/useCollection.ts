@@ -8,7 +8,7 @@ type Options = { sort?: string; expand?: string; staleTime?: number };
 
 // `staleTime` of what opens over a page, or stays in use on every one: a list loaded less than
 // a minute ago is not asked for again. A change made in the app still reloads it. It is no proof
-// that the list is current: whoever opens a form over another page asks first (`useFreshItem`).
+// that the list is current: whoever opens a form over another page asks first (`useFreshItems`).
 export const RECENT = 60_000;
 
 // Every record of a collection, as a query: the same options share one cache.

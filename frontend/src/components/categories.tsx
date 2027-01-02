@@ -1,17 +1,15 @@
 import {
-  BILLS,
-  POWER,
-  WATER,
+  accountCategories,
   accountCategoryOf,
-  accountCategoryOptions,
   accountRuleMap,
+  cardCategories,
   directionOf,
   partyKey,
   partyOf,
   type AccountRule,
   type AccountTransaction,
 } from "../lib/account";
-import { categoryOf, categoryOptions, merchantKey, samePurchase, type CardRule, type CardTransaction } from "../lib/card";
+import { categoryOf, merchantKey, samePurchase, type CardRule, type CardTransaction } from "../lib/card";
 import type { ProfitDistribution } from "../lib/types";
 import { RECENT, useCollection } from "../lib/useCollection";
 import { CategoryModal } from "./spending";
@@ -28,10 +26,6 @@ export function AccountCategory({ transaction: t, onClose }: { transaction: Acco
   const rules = accountRuleMap(all, allRules, profits.list.data ?? []);
 
   const ruleOf = (t: AccountTransaction) => allRules.find((r) => r.party === partyKey(t));
-  const usedCategories = (direction: "in" | "out") => [
-    ...allRules.filter((r) => r.party.startsWith(`${direction}:`)).map((r) => r.category),
-    ...all.filter((t) => directionOf(t) === direction).map((t) => t.category),
-  ];
 
   async function setOwnCategory(t: AccountTransaction, category: string) {
     if ((t.category ?? "") !== category) await transactions.update.mutateAsync({ id: t.id, data: { category } });
@@ -52,7 +46,6 @@ export function AccountCategory({ transaction: t, onClose }: { transaction: Acco
     if (rule) await ruleRecords.remove.mutateAsync(rule.id);
   }
 
-  const direction = directionOf(t);
   return (
     <CategoryModal
       name={partyOf(t.description)}
@@ -60,7 +53,7 @@ export function AccountCategory({ transaction: t, onClose }: { transaction: Acco
       own={!!t.category}
       ownLabel="Só este lançamento"
       current={accountCategoryOf(t, rules)}
-      categories={accountCategoryOptions(direction, usedCategories(direction))}
+      categories={accountCategories(directionOf(t), all, allRules)}
       corrected={!!t.category || !!ruleOf(t)}
       onSave={(category, onlyThis) => saveCategory(t, category, onlyThis)}
       onReset={() => resetCategory(t)}
@@ -110,7 +103,7 @@ export function PurchaseCategory({ purchase, onClose }: { purchase: CardTransact
       own={!!purchase.category}
       ownLabel="Só esta compra"
       current={categoryOf(purchase, rules)}
-      categories={categoryOptions([WATER, POWER, BILLS, ...[...allRules, ...allTransactions].map((r) => r.category)])}
+      categories={cardCategories(allTransactions, allRules)}
       corrected={!!purchase.category || !!ruleOf(purchase)}
       onSave={(category, onlyThis) => saveCategory(purchase, category, onlyThis)}
       onReset={() => resetCategory(purchase)}

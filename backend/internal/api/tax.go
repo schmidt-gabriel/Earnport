@@ -161,6 +161,7 @@ func Register(app core.App) {
 			registerImportRoutes(app, e)
 			registerCardRoutes(app, e)
 			registerAccountRoutes(app, e)
+			registerRuleRoutes(app, e)
 
 			return e.Next()
 		},

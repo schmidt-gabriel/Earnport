@@ -50,6 +50,7 @@ backend/
       rates.go                  # reads the reference rates from Banco Central, daily
       card.go                   # /api/card/import (replaces a month's card invoice)
       account.go                # /api/account/import (replaces the period a statement covers)
+      rules.go                  # /api/account/rules, /api/card/rules (the category of many names at once)
 frontend/
   src/pages/                    # Dashboard, Remittances, Imports, Expenses,
                                 # ProfitDistributions, CompanyAccount, Taxes, YearComparison, Pending, Config, Export, Login,
@@ -67,6 +68,7 @@ frontend/
                                 # assessment of a year and the DARFs, the only place that asks for them),
                                 # pending (what every page flags, one list), pendingLists (what it reads),
                                 # pendingForms (what is loaded again before a form opens there),
+                                # pendingBatch (many names given a category at once),
                                 # pendingBundle (the same rules for the backend),
                                 # bills (what the company has to pay in a month, for Geral and the webhook notice),
                                 # labels (the axes of a chart and the names at the end of its lines), tone (what each colour says), limits (a total against a limit), confirm (before deleting),
@@ -79,7 +81,7 @@ frontend/
                                 # the CNPJ pages), charts (SVG chart kit),
                                 # invest (CPF: reference rates + position card), the forms shared by a page and
                                 # Pendências (ExpenseForm, ProfitForm, InvestmentForm, CompanyLink, categories, origin,
-                                # FundPrices) and PendingForm, which picks one, StatementAlerts ("Falta importar")
+                                # FundPrices) and PendingForm, which picks one, selection (rows picked by checkbox), CategoryBatch (the bar of Pendências that uses it), StatementAlerts ("Falta importar")
   tests/                        # of the pure modules in src/lib, one file per module
 docker-compose.yml, Makefile      # data backup lives OUTSIDE the repo (see below)
 docker-compose.example.yml        # production, with the images CI publishes
@@ -919,8 +921,13 @@ per fact. No tooltips, no educational paragraphs. Percentages go through `pct()`
   it is saved. `components/PendingForm.tsx` maps each to the component its own page uses: `ExpenseForm`, `ProfitForm`,
   `InvestmentForm`, `CompanyLink`, `AccountCategory`/`PurchaseCategory`, `AssetOrigin`, `FundPrices`. `CompanyLink` reads the statement against
   the records through `useCompanyRelations`, as Conta does. A form saves every field it started with, so it only opens on what was asked for after the click,
-  however new the lists look: `useFreshItem` (`lib/usePending.tsx`) loads the `FORM_LISTS` of the form (`lib/pendingForms.ts`) and finds the line in them again. One settled
+  however new the lists look: `useFreshItems` (`lib/usePending.tsx`) loads the `FORM_LISTS` of the form (`lib/pendingForms.ts`) and finds the line in them again. One settled
   meanwhile just leaves the list, and a failure is told under the line, with nothing opened. The forms then use `RECENT` (`lib/useCollection.ts`), not to ask twice. Any other line has an arrow and leads to its page.
+  "Selecionar", in the groups of Conta and Cartão, gives many names a category at once (`lib/pendingBatch.ts`, `components/CategoryBatch.tsx`): one
+  group at a time, only lines with `opens.name`, the key of the rule. It saves what the form of one saves by default, a rule per name, so an entry with a
+  category of its own keeps it. Entradas and Saídas have a picker each, with their own categories, and a side left on "Não mudar" stays pending and selected.
+  The button says how many and what ("Salvar 105 em Compras"). All or nothing, through `/api/account/rules` or `/api/card/rules`, as `/api/batch` takes at most 50
+  records: names settled meanwhile are left out by `useFreshItems` and, at the last moment, by the endpoint, which never changes a rule there is.
   `to` is the address of every line: its page with `?p=` (period) and `?t=` (record or `data-item` of a row), read once by
   `useArrival` (`lib/useArrival.ts`): the page sets the period and opens the record's form, else its row is
   scrolled to and focused; an id that is gone leaves just the period.

@@ -8,6 +8,7 @@ import {
   inferCategory,
   merchantKey,
   type CardInvoice,
+  type CardRule,
   type CardTransaction,
 } from "./card";
 import { MAX_DESCRIPTION, calendarDay, checkLength, readCsv } from "./importFile";
@@ -241,6 +242,15 @@ export function accountCategoryOptions(direction: "in" | "out", used: (string | 
   names.delete(UNKNOWN);
   return [...[...names].sort((a, b) => a.localeCompare(b, "pt-BR")), OTHER, UNKNOWN];
 }
+
+// The same with the categories already in use, as every form offers them.
+export const accountCategories = (direction: "in" | "out", transactions: AccountTransaction[], rules: AccountRule[]) =>
+  accountCategoryOptions(direction, [
+    ...rules.filter((r) => r.party.startsWith(`${direction}:`)).map((r) => r.category),
+    ...transactions.filter((t) => directionOf(t) === direction).map((t) => t.category),
+  ]);
+export const cardCategories = (purchases: CardTransaction[], rules: CardRule[]) =>
+  categoryOptions([WATER, POWER, BILLS, ...[...rules, ...purchases].map((r) => r.category)]);
 
 export interface AccountGroup {
   category: string;

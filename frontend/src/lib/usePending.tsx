@@ -4,7 +4,7 @@ import { useLocation } from "react-router-dom";
 import { localDay } from "./coverage";
 import { moduleOf, savedMode, type Mode } from "./mode";
 import { companyPending, personalPending, type CompanyData, type PendingItem, type PersonalData } from "./pending";
-import { FORM_LISTS, currentItem } from "./pendingForms";
+import { FORM_LISTS } from "./pendingForms";
 import { LISTS, type StoredList } from "./pendingLists";
 import { RECENT, collectionQuery } from "./useCollection";
 
@@ -64,15 +64,15 @@ function useSide<Data>(
   );
 }
 
-// A line as it stands now, for its form to open on, or undefined when it was settled
-// meanwhile, on another device or by the backend. The lists above may have been loaded at any
-// time, so what the form needs is always asked for again. Throws when that fails.
-export function useFreshItem() {
+// The lines of a side as they stand now, asked for again in all that decides about those of
+// this form: the lists above may have been loaded at any time. Anything that saves from
+// Pendências starts here. Throws when a list does not come.
+export function useFreshItems() {
   const client = useQueryClient();
-  return async (item: PendingItem) => {
-    const lists = item.side === "pj" ? COMPANY : PERSONAL;
+  return async ({ side, opens }: PendingItem) => {
+    const lists = side === "pj" ? COMPANY : PERSONAL;
     await Promise.all(
-      FORM_LISTS[item.opens!.form].map(async (name) => {
+      FORM_LISTS[opens!.form].map(async (name) => {
         const query = lists[name];
         // One on its way may have been read before the change.
         await client.cancelQueries({ queryKey: query.queryKey, exact: true });
@@ -81,8 +81,7 @@ export function useFreshItem() {
     );
     const data = Object.fromEntries(Object.entries(lists).map(([name, { queryKey }]) => [name, client.getQueryData(queryKey) ?? []]));
     const today = localDay(new Date());
-    const items = item.side === "pj" ? companyPending(data as unknown as CompanyData, today) : personalPending(data as unknown as PersonalData, today);
-    return currentItem(item, items);
+    return side === "pj" ? companyPending(data as unknown as CompanyData, today) : personalPending(data as unknown as PersonalData, today);
   };
 }
 
