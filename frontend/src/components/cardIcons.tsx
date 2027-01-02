@@ -82,7 +82,7 @@ const BY_CATEGORY: Record<string, IconName> = {
   Compras: "bag",
   "Farmácia e beleza": "pill",
   Mercado: "cart",
-  Reforma: "wrench",
+  "Obra/Reforma": "wrench",
   Restaurantes: "utensils",
   Seguro: "shield",
   Viagem: "plane",

@@ -73,6 +73,8 @@ test("the name tells the category, the first match winning", () => {
   for (const [name, category] of Object.entries(expected)) assert.equal(inferCategory(name), category, name);
   assert.deepEqual(categoryOptions(["Pets"]).slice(-2), ["Outros", "Não identificado"]);
   assert.ok(categoryOptions(["Pets"]).includes("Pets"));
+  assert.equal(inferCategory("LOJA DE TINTAS"), "Obra/Reforma");
+  assert.ok(categoryOptions([]).includes("Obra/Reforma") && !categoryOptions([]).includes("Reforma"));
 });
 
 const key = (name: string) => payeeOf(name).key;

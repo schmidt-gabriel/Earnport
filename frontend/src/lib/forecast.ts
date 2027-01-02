@@ -53,7 +53,7 @@ const MONTHLY_BILLS = [WATER, POWER, BILLS];
 const REPEATING = new Set([...MONTHLY_BILLS, "Mercado", "Combustível", "Assinaturas"]);
 // One-off by nature, however many months it takes: works and trips end, and a
 // shop seen every month did not sell the same thing.
-const ONE_OFF = new Set(["Reforma", "Viagem", "Compras"]);
+const ONE_OFF = new Set(["Obra/Reforma", "Viagem", "Compras"]);
 
 interface Spent {
   source: Source;

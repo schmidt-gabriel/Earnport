@@ -76,7 +76,7 @@ test("a habit is a name seen in 3 of the latest 6 periods, the latest among them
 });
 
 test("works, trips and purchases are one-off however often they show up", () => {
-  for (const [merchant, category] of [["LEROY X", "Reforma"], ["HOTEL Y", "Viagem"], ["SHOPEE Z", "Compras"]]) {
+  for (const [merchant, category] of [["LEROY X", "Obra/Reforma"], ["HOTEL Y", "Viagem"], ["SHOPEE Z", "Compras"]]) {
     const invoices = MONTHS.map((month) => ({ month, transactions: [purchase(merchant, 30)] }));
     assert.deepEqual(split({ invoices, months: CARD }), { repeats: [], oneOff: [[category, 30, [merchant]]] });
     const marked = split({ invoices, months: CARD, marks: marks([`category:${category}`, "repeat"]) });

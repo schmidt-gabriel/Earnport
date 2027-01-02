@@ -264,3 +264,50 @@ func TestEveryCollectionIsExported(t *testing.T) {
 		}
 	}
 }
+
+// A backup from before the category "Reforma" was renamed, in both ways of importing.
+func TestImportRenamesTheOldCategory(t *testing.T) {
+	app := newTestApp(t)
+	const old = `{
+		"expenses": [{"id": "expense00000001", "date": "2026-10-05 12:00:00.000Z", "category": "Reforma", "amount": 10}],
+		"card_invoices_invest": [{"id": "invoice00000001", "month": "2026-10"}],
+		"card_transactions_invest": [{"id": "purchase0000001", "invoice": "invoice00000001", "date": "2026-10-05 12:00:00.000Z", "merchant": "LOJA A", "amount": 10, "category": "Reforma"}],
+		"card_rules_invest": [{"id": "cardrule0000001", "merchant": "LOJA A", "category": "Reforma"}, {"id": "cardrule0000002", "merchant": "LOJA B", "category": "reforma"}],
+		"account_transactions_invest": [{"id": "transaction0001", "date": "2026-10-05 12:00:00.000Z", "description": "FULANO", "amount": -10, "category": "Reforma"}],
+		"account_rules_invest": [{"id": "accountrule0001", "party": "out:FULANO", "category": "Reforma"}],
+		"recurring_rules_invest": [{"id": "recurring000001", "key": "category:Reforma", "mark": "repeat"}]
+	}`
+	check := func(when string) {
+		t.Helper()
+		for _, want := range [][4]string{
+			{"expenses", "expense00000001", "category", "Reforma"}, // the company's own
+			{"card_transactions_invest", "purchase0000001", "category", "Obra/Reforma"},
+			{"card_rules_invest", "cardrule0000001", "category", "Obra/Reforma"},
+			{"card_rules_invest", "cardrule0000002", "category", "reforma"},
+			{"account_transactions_invest", "transaction0001", "category", "Obra/Reforma"},
+			{"account_rules_invest", "accountrule0001", "category", "Obra/Reforma"},
+			{"recurring_rules_invest", "recurring000001", "key", "category:Obra/Reforma"},
+		} {
+			r, err := app.FindRecordById(want[0], want[1])
+			if err != nil {
+				t.Fatalf("%s: %s: %v", when, want[0], err)
+			}
+			if got := r.GetString(want[2]); got != want[3] {
+				t.Errorf("%s: %s = %q, want %q", when, want[0], got, want[3])
+			}
+		}
+	}
+	mustImport(t, app, "overwrite", old)
+	check("overwrite")
+	// The rule of the file is the stored one, under another id.
+	result := mustImport(t, app, "append", `{"recurring_rules_invest": [{"id": "recurring000002", "key": "category:Reforma", "mark": "once"}]}`)
+	if result.Kept["recurring_rules_invest"] != 1 || countRecords(t, app, "recurring_rules_invest") != 1 {
+		t.Errorf("append = %+v", result)
+	}
+	check("append")
+	// Both names in the file: the key is unique, so the older one stays as it is.
+	mustImport(t, app, "overwrite", `{"recurring_rules_invest": [{"key": "category:Reforma", "mark": "once"}, {"key": "category:Obra/Reforma", "mark": "once"}]}`)
+	if got := countRecords(t, app, "recurring_rules_invest"); got != 2 {
+		t.Errorf("rules = %d, want 2", got)
+	}
+}
